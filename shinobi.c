@@ -72,6 +72,13 @@ xstrdup(const char *s)
 	return xstrndup(s, strlen(s));
 }
 
+static void
+addnode(struct NodeList *list, struct Node node)
+{
+	list->v = xrealloc(list->v, (list->n + 1) * sizeof(list->v[0]));
+	list->v[list->n++] = node;
+}
+
 static char *
 trimdup(const char *s, size_t n)
 {
@@ -552,11 +559,6 @@ parsecond(const struct PreLine *line, const char *s)
 	} else if (haskw(s, "ifneq")) {
 		state.data.cond.kind = COND_IFNEQ;
 		p = s + 5;
-	} else if (haskw(s, "else")) {
-		state.data.cond.kind = COND_ELSE;
-		p = s + 4;
-		state.data.cond.arg1 = trimdup(p, strlen(p));
-		return state;
 	} else {
 		state.data.cond.kind = COND_ENDIF;
 		return state;
@@ -707,22 +709,18 @@ parseline(const struct PreLine *line)
 	return state;
 }
 
-/*TODO the ast we build is very flat. we probably want actual nested blocks for conditionals*/
-int
-buildast(const char *path, const struct Pre *pre, struct Ast *ast)
+static int
+parseblock(const struct Pre *pre, size_t *i, struct NodeList *out)
 {
 	struct Node state;
 	struct Node *last_rule;
-	size_t i;
 
-	(void)path;
-	memset(ast, 0, sizeof(*ast));
 	last_rule = 0;
-
-	for (i = 0; i < pre->n; i++) {
+	while (*i < pre->n) {
 		struct PreLine *line;
+		char *trim;
 
-		line = &pre->v[i];
+		line = &pre->v[*i];
 		if (line->isrecipe) {
 			if (last_rule) {
 				last_rule->data.rule.recipes.v = xrealloc(last_rule->data.rule.recipes.v,
@@ -730,19 +728,75 @@ buildast(const char *path, const struct Pre *pre, struct Ast *ast)
 				last_rule->data.rule.recipes.v[last_rule->data.rule.recipes.n++] =
 				    xstrndup(line->text + 1, strlen(line->text + 1));
 				last_rule->loc.line1 = line->line1;
+				(*i)++;
 				continue;
 			}
 			memmove(line->text, line->text + 1, strlen(line->text + 1) + 1);
 		}
+		trim = trimdup(line->text, strlen(line->text));
+		if (haskw(trim, "else") || haskw(trim, "endif")) {
+			free(trim);
+			break;
+		}
+		if (haskw(trim, "ifeq") || haskw(trim, "ifneq")) {
+			state = parsecond(line, trim);
+			free(trim);
+			(*i)++;
+			if (parseblock(pre, i, &state.data.cond.thenpart) < 0)
+				return -1;
+			if (*i < pre->n) {
+				struct PreLine *endline;
+				char *endtrim;
+
+				endline = &pre->v[*i];
+				endtrim = trimdup(endline->text, strlen(endline->text));
+				if (haskw(endtrim, "else")) {
+					free(endtrim);
+					(*i)++;
+					if (parseblock(pre, i, &state.data.cond.elsepart) < 0)
+						return -1;
+					if (*i >= pre->n)
+						return -1;
+					endline = &pre->v[*i];
+					endtrim = trimdup(endline->text, strlen(endline->text));
+				}
+				if (!haskw(endtrim, "endif")) {
+					free(endtrim);
+					return -1;
+				}
+				state.loc.line1 = endline->line1;
+				free(endtrim);
+				(*i)++;
+			} else {
+				return -1;
+			}
+			addnode(out, state);
+			last_rule = 0;
+			continue;
+		}
+		free(trim);
 
 		state = parseline(line);
-		ast->v = xrealloc(ast->v, (ast->n + 1) * sizeof(ast->v[0]));
-		ast->v[ast->n++] = state;
+		addnode(out, state);
 		if (state.kind == NODE_RULE)
-			last_rule = &ast->v[ast->n - 1];
+			last_rule = &out->v[out->n - 1];
 		else if (state.kind != NODE_BLANK && state.kind != NODE_COMMENT)
 			last_rule = 0;
+		(*i)++;
 	}
+	return 0;
+}
+
+int
+buildast(const char *path, const struct Pre *pre, struct Ast *ast)
+{
+	size_t i;
+
+	(void)path;
+	memset(ast, 0, sizeof(*ast));
+	i = 0;
+	if (parseblock(pre, &i, (struct NodeList *)ast) < 0)
+		return -1;
 
 	return 0;
 }
@@ -911,6 +965,20 @@ seedenv(struct Env *env)
 }
 
 static void
+freeenv(struct Env *env)
+{
+	size_t i;
+
+	for (i = 0; i < env->n; i++) {
+		free(env->v[i].name);
+		free(env->v[i].val);
+	}
+	free(env->v);
+	env->v = 0;
+	env->n = 0;
+}
+
+static void
 evalassign(struct Env *env, const struct AssignNode *in)
 {
 	struct Var *v;
@@ -947,6 +1015,22 @@ evalassign(struct Env *env, const struct AssignNode *in)
 	}
 }
 
+static int
+testcond(struct Env *env, const struct CondNode *cond)
+{
+	char *a, *b;
+	int ok;
+
+	a = cond->arg1 ? expandstr(env, cond->arg1) : xstrdup("");
+	b = cond->arg2 ? expandstr(env, cond->arg2) : xstrdup("");
+	ok = strcmp(a, b) == 0;
+	free(a);
+	free(b);
+	if (cond->kind == COND_IFNEQ)
+		ok = !ok;
+	return ok;
+}
+
 static void
 copywords(struct StrList *out, const struct StrList *in, struct Env *env)
 {
@@ -971,67 +1055,74 @@ copyrecipes(struct RecipeList *out, const struct RecipeList *in, struct Env *env
 	}
 }
 
-int
-eval(const struct Ast *ast, struct Ast *out)
+static int
+evalnodes(const struct NodeList *in, struct NodeList *out, struct Env *env)
 {
-	struct Env env;
 	size_t i;
 
 	memset(out, 0, sizeof(*out));
-	memset(&env, 0, sizeof(env));
-	seedenv(&env);
-	for (i = 0; i < ast->n; i++) {
-		const struct Node *in;
+	for (i = 0; i < in->n; i++) {
+		const struct Node *src;
 		struct Node node;
 
-		in = &ast->v[i];
+		src = &in->v[i];
 		memset(&node, 0, sizeof(node));
-		node.kind = in->kind;
-		node.loc = in->loc;
-		switch (in->kind) {
+		node.kind = src->kind;
+		node.loc = src->loc;
+		switch (src->kind) {
 		case NODE_BLANK:
 			break;
 		case NODE_COMMENT:
 		case NODE_RAW:
-			node.data.raw.text = xstrdup(in->data.raw.text);
+			node.data.raw.text = xstrdup(src->data.raw.text);
 			break;
 		case NODE_INCLUDE:
-			node.data.include.optional = in->data.include.optional;
-			node.data.include.path = expandstr(&env, in->data.include.path);
+			node.data.include.optional = src->data.include.optional;
+			node.data.include.path = expandstr(env, src->data.include.path);
 			break;
 		case NODE_COND:
-			node.data.cond.kind = in->data.cond.kind;
-			node.data.cond.arg1 = in->data.cond.arg1 ? expandstr(&env, in->data.cond.arg1) : 0;
-			node.data.cond.arg2 = in->data.cond.arg2 ? expandstr(&env, in->data.cond.arg2) : 0;
-			node.data.cond.raw = in->data.cond.raw ? expandstr(&env, in->data.cond.raw) : 0;
-			break;
+			if (testcond(env, &src->data.cond)) {
+				if (evalnodes(&src->data.cond.thenpart, out, env) < 0)
+					return -1;
+			} else {
+				if (evalnodes(&src->data.cond.elsepart, out, env) < 0)
+					return -1;
+			}
+			continue;
 		case NODE_ASSIGN:
-			node.data.assign.lhs = xstrdup(in->data.assign.lhs);
-			node.data.assign.op = in->data.assign.op;
-			node.data.assign.tspec = in->data.assign.tspec;
-			if (in->data.assign.op == ASSIGN_COLON_EQ || in->data.assign.op == ASSIGN_BANG_EQ)
-				node.data.assign.rhs = expandstr(&env, in->data.assign.rhs);
+			node.data.assign.lhs = xstrdup(src->data.assign.lhs);
+			node.data.assign.op = src->data.assign.op;
+			node.data.assign.tspec = src->data.assign.tspec;
+			if (src->data.assign.op == ASSIGN_COLON_EQ || src->data.assign.op == ASSIGN_BANG_EQ)
+				node.data.assign.rhs = expandstr(env, src->data.assign.rhs);
 			else
-				node.data.assign.rhs = xstrdup(in->data.assign.rhs);
-			copywords(&node.data.assign.targets, &in->data.assign.targets, &env);
-			evalassign(&env, &in->data.assign);
+				node.data.assign.rhs = xstrdup(src->data.assign.rhs);
+			copywords(&node.data.assign.targets, &src->data.assign.targets, env);
+			evalassign(env, &src->data.assign);
 			break;
 		case NODE_RULE:
-			copywords(&node.data.rule.targets, &in->data.rule.targets, &env);
-			copywords(&node.data.rule.prereqs, &in->data.rule.prereqs, &env);
-			copywords(&node.data.rule.order_only, &in->data.rule.order_only, &env);
-			copyrecipes(&node.data.rule.recipes, &in->data.rule.recipes, &env);
+			copywords(&node.data.rule.targets, &src->data.rule.targets, env);
+			copywords(&node.data.rule.prereqs, &src->data.rule.prereqs, env);
+			copywords(&node.data.rule.order_only, &src->data.rule.order_only, env);
+			copyrecipes(&node.data.rule.recipes, &src->data.rule.recipes, env);
 			break;
 		}
-		out->v = xrealloc(out->v, (out->n + 1) * sizeof(out->v[0]));
-		out->v[out->n++] = node;
+		addnode(out, node);
 	}
-	for (i = 0; i < env.n; i++) {
-		free(env.v[i].name);
-		free(env.v[i].val);
-	}
-	free(env.v);
 	return 0;
+}
+
+int
+eval(const struct Ast *ast, struct Ast *out)
+{
+	struct Env env;
+	int rc;
+
+	memset(&env, 0, sizeof(env));
+	seedenv(&env);
+	rc = evalnodes((const struct NodeList *)ast, (struct NodeList *)out, &env);
+	freeenv(&env);
+	return rc;
 }
 
 static void
@@ -1054,41 +1145,49 @@ freerec(struct RecipeList *list)
 	free(list->v);
 }
 
-void
-freeast(struct Ast *ast)
+static void
+freenodes(struct NodeList *list)
 {
 	size_t i;
 
-	for (i = 0; i < ast->n; i++) {
-		switch (ast->v[i].kind) {
+	for (i = 0; i < list->n; i++) {
+		switch (list->v[i].kind) {
 		case NODE_COMMENT:
 		case NODE_RAW:
-			free(ast->v[i].data.raw.text);
+			free(list->v[i].data.raw.text);
 			break;
 		case NODE_ASSIGN:
-			free(ast->v[i].data.assign.lhs);
-			free(ast->v[i].data.assign.rhs);
-			freestrs(&ast->v[i].data.assign.targets);
+			free(list->v[i].data.assign.lhs);
+			free(list->v[i].data.assign.rhs);
+			freestrs(&list->v[i].data.assign.targets);
 			break;
 		case NODE_RULE:
-			freestrs(&ast->v[i].data.rule.targets);
-			freestrs(&ast->v[i].data.rule.prereqs);
-			freestrs(&ast->v[i].data.rule.order_only);
-			freerec(&ast->v[i].data.rule.recipes);
+			freestrs(&list->v[i].data.rule.targets);
+			freestrs(&list->v[i].data.rule.prereqs);
+			freestrs(&list->v[i].data.rule.order_only);
+			freerec(&list->v[i].data.rule.recipes);
 			break;
 		case NODE_INCLUDE:
-			free(ast->v[i].data.include.path);
+			free(list->v[i].data.include.path);
 			break;
 		case NODE_COND:
-			free(ast->v[i].data.cond.arg1);
-			free(ast->v[i].data.cond.arg2);
-			free(ast->v[i].data.cond.raw);
+			free(list->v[i].data.cond.arg1);
+			free(list->v[i].data.cond.arg2);
+			free(list->v[i].data.cond.raw);
+			freenodes(&list->v[i].data.cond.thenpart);
+			freenodes(&list->v[i].data.cond.elsepart);
 			break;
 		case NODE_BLANK:
 			break;
 		}
 	}
-	free(ast->v);
-	ast->v = 0;
-	ast->n = 0;
+	free(list->v);
+	list->v = 0;
+	list->n = 0;
+}
+
+void
+freeast(struct Ast *ast)
+{
+	freenodes((struct NodeList *)ast);
 }

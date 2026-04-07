@@ -87,19 +87,23 @@ printwords(const char *name, const struct StrList *list)
 	printf("\n");
 }
 
-/*dump ast, TODO make it actually do something useful*/
-/*also TODO
- * variable eval
- * build a proper graph
- * a lot more
- */
 static void
-dump(const struct Ast *ast)
+indent(size_t n)
+{
+	size_t i;
+
+	for (i = 0; i < n; i++)
+		printf("  ");
+}
+
+static void
+dumpnodes(const struct Node *v, size_t n, size_t depth)
 {
 	size_t i, j;
 
-	for (i = 0; i < ast->n; i++) {
-		const struct Node *s = &ast->v[i];
+	for (i = 0; i < n; i++) {
+		const struct Node *s = &v[i];
+		indent(depth);
 		printf("%d-%d ", s->loc.line0, s->loc.line1);
 		switch (s->kind) {
 		case NODE_BLANK:
@@ -118,6 +122,16 @@ dump(const struct Ast *ast)
 			if (s->data.cond.arg2)
 				printf(" arg2=%s", s->data.cond.arg2);
 			printf("\n");
+			if (s->data.cond.thenpart.n) {
+				indent(depth);
+				puts("then");
+				dumpnodes(s->data.cond.thenpart.v, s->data.cond.thenpart.n, depth + 1);
+			}
+			if (s->data.cond.elsepart.n) {
+				indent(depth);
+				puts("else");
+				dumpnodes(s->data.cond.elsepart.v, s->data.cond.elsepart.n, depth + 1);
+			}
 			break;
 		case NODE_ASSIGN:
 			printf("assign%s lhs=%s op=%s rhs=%s\n",
@@ -141,6 +155,12 @@ dump(const struct Ast *ast)
 			break;
 		}
 	}
+}
+
+static void
+dump(const struct Ast *ast)
+{
+	dumpnodes(ast->v, ast->n, 0);
 }
 
 int

@@ -8,7 +8,7 @@
  * PreLine: one preprocessed line with source location
  * Pre: flattened preprocessed makefile input
  * Node: one parsed syntax node
- * Ast: flat list of parsed nodes in source order
+ * Ast: parsed nodes in source order with nested cond blocks
  */
 
 enum NodeKind {
@@ -84,15 +84,24 @@ struct IncludeNode {
 	char *path;
 };
 
+struct RawNode {
+	char *text;
+};
+
+struct Node;
+
+struct NodeList {
+	struct Node *v;
+	size_t n;
+};
+
 struct CondNode {
 	enum CondKind kind;
 	char *arg1;
 	char *arg2;
 	char *raw;
-};
-
-struct RawNode {
-	char *text;
+	struct NodeList thenpart;
+	struct NodeList elsepart;
 };
 
 struct Node {
