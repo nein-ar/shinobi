@@ -149,6 +149,7 @@ main(int argc, char **argv)
 	const char *path;
 	char *src;
 	struct Ast ast;
+	struct Ast out;
 
 	path = argc > 1 ? argv[1] : "Makefile";
 	src = readfile(path);
@@ -161,7 +162,14 @@ main(int argc, char **argv)
 		free(src);
 		return 1;
 	}
-	dump(&ast);
+	if (eval(&ast, &out) < 0) {
+		fprintf(stderr, "eval error in %s\n", path);
+		freeast(&ast);
+		free(src);
+		return 1;
+	}
+	dump(&out);
+	freeast(&out);
 	freeast(&ast);
 	free(src);
 	return 0;
