@@ -1,5 +1,5 @@
 BIN = shin
-SRCS = main.c shinobi.c
+SRCS = main.c parse.c eval.c util.c
 FMTSRCS = $(SRCS) shinobi.h
 OBJS = $(SRCS:.c=.o)
 

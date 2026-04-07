@@ -1,0 +1,540 @@
+#include "shinobi.h"
+#include "internal.h"
+
+#include <ctype.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/*
+ * eval does the second pass over the built ast
+ *   seed builtins like CC and so on
+ *   apply assignment semantics
+ *   expand plain var refs and simple substitution refs
+ *   execute conditionals and flatten the chosen branch
+ *
+ * right now only a small subset of gmake syntax is handled.
+ */
+
+struct Var {
+	char *name;
+	char *val;
+	int simple;
+};
+
+struct Env {
+	struct Var *v;
+	size_t n;
+};
+
+static struct Var *
+findvar(struct Env *env, const char *name)
+{
+	size_t i;
+
+	for (i = 0; i < env->n; i++) {
+		if (strcmp(env->v[i].name, name) == 0)
+			return &env->v[i];
+	}
+	return 0;
+}
+
+static char *
+cat2(const char *a, const char *b)
+{
+	size_t na, nb;
+	char *s;
+
+	na = strlen(a);
+	nb = strlen(b);
+	s = xmalloc(na + nb + 1);
+	memcpy(s, a, na);
+	memcpy(s + na, b, nb);
+	s[na + nb] = 0;
+	return s;
+}
+
+static int
+isplainvar(const char *s, size_t n)
+{
+	size_t i;
+
+	if (!n)
+		return 0;
+	for (i = 0; i < n; i++) {
+		if (!(isalnum((unsigned char)s[i]) || s[i] == '_'))
+			return 0;
+	}
+	return 1;
+}
+
+static char *
+substword(const char *word, size_t n, const char *from, const char *to)
+{
+	size_t nfrom, nto;
+	const char *pct;
+	char *out;
+
+	nfrom = strlen(from);
+	nto = strlen(to);
+	pct = strchr(from, '%');
+	if (!pct) {
+		if (n < nfrom || memcmp(word + n - nfrom, from, nfrom) != 0)
+			return xstrndup(word, n);
+		out = xmalloc(n - nfrom + nto + 1);
+		memcpy(out, word, n - nfrom);
+		memcpy(out + n - nfrom, to, nto);
+		out[n - nfrom + nto] = 0;
+		return out;
+	}
+	{
+		size_t pre, suf, stem;
+		const char *tpct;
+
+		pre = (size_t)(pct - from);
+		suf = nfrom - pre - 1;
+		if (n < pre + suf)
+			return xstrndup(word, n);
+		if (memcmp(word, from, pre) != 0 || memcmp(word + n - suf, pct + 1, suf) != 0)
+			return xstrndup(word, n);
+		stem = n - pre - suf;
+		tpct = strchr(to, '%');
+		if (!tpct) {
+			out = xstrdup(to);
+			return out;
+		}
+		{
+			size_t tpre, tsuf;
+
+			tpre = (size_t)(tpct - to);
+			tsuf = nto - tpre - 1;
+			out = xmalloc(tpre + stem + tsuf + 1);
+			memcpy(out, to, tpre);
+			memcpy(out + tpre, word + pre, stem);
+			memcpy(out + tpre + stem, tpct + 1, tsuf);
+			out[tpre + stem + tsuf] = 0;
+			return out;
+		}
+	}
+}
+
+static char *
+substval(const char *val, const char *from, const char *to)
+{
+	size_t i, j, n, cap, len, wn;
+	char *out, *part;
+
+	n = strlen(val);
+	cap = n + 1;
+	len = 0;
+	out = xmalloc(cap);
+	for (i = 0; i < n;) {
+		if (isspace((unsigned char)val[i])) {
+			if (len + 2 > cap) {
+				cap *= 2;
+				out = xrealloc(out, cap);
+			}
+			out[len++] = val[i++];
+			continue;
+		}
+		j = i;
+		while (j < n && !isspace((unsigned char)val[j]))
+			j++;
+		part = substword(val + i, j - i, from, to);
+		wn = strlen(part);
+		if (len + wn + 1 > cap) {
+			cap = len + wn + 1;
+			out = xrealloc(out, cap);
+		}
+		memcpy(out + len, part, wn);
+		len += wn;
+		free(part);
+		i = j;
+	}
+	out[len] = 0;
+	return out;
+}
+
+static int
+issubstref(const char *s, size_t n, size_t *colon, size_t *eq)
+{
+	size_t i;
+
+	for (i = 0; i < n; i++) {
+		if (s[i] == ':') {
+			*colon = i;
+			break;
+		}
+		if (!(isalnum((unsigned char)s[i]) || s[i] == '_'))
+			return 0;
+	}
+	if (i == 0 || i >= n)
+		return 0;
+	for (i = *colon + 1; i < n; i++) {
+		if (s[i] == '=') {
+			*eq = i;
+			return i > *colon + 1;
+		}
+	}
+	return 0;
+}
+
+static char *
+expandstr(struct Env *env, const char *s)
+{
+	size_t i, j, k, n, cap, len, inner, start, colon, eq;
+	char close;
+	char *out, *name, *val, *from, *to;
+	struct Var *v;
+
+	n = strlen(s);
+	cap = n + 1;
+	len = 0;
+	out = xmalloc(cap);
+	for (i = 0; i < n; i++) {
+		if (s[i] != '$' || i + 1 >= n || (s[i + 1] != '(' && s[i + 1] != '{')) {
+			if (len + 2 > cap) {
+				cap *= 2;
+				out = xrealloc(out, cap);
+			}
+			out[len++] = s[i];
+			continue;
+		}
+		close = s[i + 1] == '(' ? ')' : '}';
+		start = i;
+		j = i + 2;
+		inner = 1;
+		while (j < n && inner) {
+			if (s[j] == '$' && j + 1 < n && (s[j + 1] == '(' || s[j + 1] == '{')) {
+				inner++;
+				j += 2;
+				continue;
+			}
+			if (s[j] == close)
+				inner--;
+			j++;
+		}
+		if (inner) {
+			if (len + (n - start) + 1 > cap) {
+				cap = len + (n - start) + 1;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, s + start, n - start);
+			len += n - start;
+			break;
+		}
+		if (isplainvar(s + i + 2, j - i - 3)) {
+			name = xstrndup(s + i + 2, j - i - 3);
+			v = findvar(env, name);
+			free(name);
+			val = v ? expandstr(env, v->val) : xstrdup("");
+			k = strlen(val);
+			if (len + k + 1 > cap) {
+				cap = len + k + 1;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, val, k);
+			len += k;
+			free(val);
+		} else if (issubstref(s + i + 2, j - i - 3, &colon, &eq)) {
+			name = xstrndup(s + i + 2, colon);
+			from = xstrndup(s + i + 2 + colon + 1, eq - colon - 1);
+			to = xstrndup(s + i + 2 + eq + 1, j - i - 4 - eq);
+			v = findvar(env, name);
+			free(name);
+			if (v) {
+				char *base;
+
+				base = expandstr(env, v->val);
+				val = substval(base, from, to);
+				free(base);
+			} else {
+				val = xstrdup("");
+			}
+			free(from);
+			free(to);
+			k = strlen(val);
+			if (len + k + 1 > cap) {
+				cap = len + k + 1;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, val, k);
+			len += k;
+			free(val);
+		} else {
+			k = j - start;
+			if (len + k + 1 > cap) {
+				cap = len + k + 1;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, s + start, k);
+			len += k;
+		}
+		i = j - 1;
+	}
+	out[len] = 0;
+	return out;
+}
+
+static void
+setvar(struct Env *env, const char *name, char *val, int simple)
+{
+	struct Var *v;
+
+	v = findvar(env, name);
+	if (v) {
+		free(v->val);
+		v->val = val;
+		v->simple = simple;
+		return;
+	}
+	env->v = xrealloc(env->v, (env->n + 1) * sizeof(env->v[0]));
+	env->v[env->n].name = xstrdup(name);
+	env->v[env->n].val = val;
+	env->v[env->n].simple = simple;
+	env->n++;
+}
+
+static void
+seedenv(struct Env *env)
+{
+	setvar(env, "CC", xstrdup("cc"), 1);
+	setvar(env, "CXX", xstrdup("c++"), 1);
+	setvar(env, "CPP", xstrdup("$(CC) -E"), 0);
+	setvar(env, "AR", xstrdup("ar"), 1);
+	setvar(env, "ARFLAGS", xstrdup("-rv"), 1);
+	setvar(env, "AS", xstrdup("as"), 1);
+	setvar(env, "LD", xstrdup("ld"), 1);
+	setvar(env, "LEX", xstrdup("lex"), 1);
+	setvar(env, "YACC", xstrdup("yacc"), 1);
+	setvar(env, "SHELL", xstrdup("/bin/sh"), 1);
+}
+
+static void
+freeenv(struct Env *env)
+{
+	size_t i;
+
+	for (i = 0; i < env->n; i++) {
+		free(env->v[i].name);
+		free(env->v[i].val);
+	}
+	free(env->v);
+	env->v = 0;
+	env->n = 0;
+}
+
+static void
+evalassign(struct Env *env, const struct AssignNode *in)
+{
+	struct Var *v;
+	char *rhs, *joined;
+
+	if (in->tspec)
+		return;
+	switch (in->op) {
+	case ASSIGN_EQ:
+		setvar(env, in->lhs, xstrdup(in->rhs), 0);
+		break;
+	case ASSIGN_COLON_EQ:
+		setvar(env, in->lhs, expandstr(env, in->rhs), 1);
+		break;
+	case ASSIGN_QMARK_EQ:
+		if (!findvar(env, in->lhs))
+			setvar(env, in->lhs, xstrdup(in->rhs), 0);
+		break;
+	case ASSIGN_PLUS_EQ:
+		v = findvar(env, in->lhs);
+		if (!v) {
+			setvar(env, in->lhs, xstrdup(in->rhs), 0);
+			break;
+		}
+		rhs = v->simple ? expandstr(env, in->rhs) : xstrdup(in->rhs);
+		joined = cat2(v->val, rhs);
+		free(rhs);
+		free(v->val);
+		v->val = joined;
+		break;
+	case ASSIGN_BANG_EQ:
+		setvar(env, in->lhs, expandstr(env, in->rhs), 1);
+		break;
+	}
+}
+
+static int
+testcond(struct Env *env, const struct CondNode *cond)
+{
+	char *a, *b;
+	int ok;
+
+	a = cond->arg1 ? expandstr(env, cond->arg1) : xstrdup("");
+	b = cond->arg2 ? expandstr(env, cond->arg2) : xstrdup("");
+	ok = strcmp(a, b) == 0;
+	free(a);
+	free(b);
+	if (cond->kind == COND_IFNEQ)
+		ok = !ok;
+	return ok;
+}
+
+static void
+copywords(struct StrList *out, const struct StrList *in, struct Env *env)
+{
+	size_t i;
+
+	memset(out, 0, sizeof(*out));
+	for (i = 0; i < in->n; i++) {
+		out->v = xrealloc(out->v, (out->n + 1) * sizeof(out->v[0]));
+		out->v[out->n++] = expandstr(env, in->v[i]);
+	}
+}
+
+static void
+copyrecipes(struct RecipeList *out, const struct RecipeList *in, struct Env *env)
+{
+	size_t i;
+
+	memset(out, 0, sizeof(*out));
+	for (i = 0; i < in->n; i++) {
+		out->v = xrealloc(out->v, (out->n + 1) * sizeof(out->v[0]));
+		out->v[out->n++] = expandstr(env, in->v[i]);
+	}
+}
+
+static int
+evalnodes(const struct NodeList *in, struct NodeList *out, struct Env *env)
+{
+	size_t i;
+
+	memset(out, 0, sizeof(*out));
+	for (i = 0; i < in->n; i++) {
+		const struct Node *src;
+		struct Node node;
+
+		src = &in->v[i];
+		memset(&node, 0, sizeof(node));
+		node.kind = src->kind;
+		node.loc = src->loc;
+		switch (src->kind) {
+		case NODE_BLANK:
+			break;
+		case NODE_COMMENT:
+		case NODE_RAW:
+			node.data.raw.text = xstrdup(src->data.raw.text);
+			break;
+		case NODE_INCLUDE:
+			node.data.include.optional = src->data.include.optional;
+			node.data.include.path = expandstr(env, src->data.include.path);
+			break;
+		case NODE_COND:
+			if (testcond(env, &src->data.cond)) {
+				if (evalnodes(&src->data.cond.thenpart, out, env) < 0)
+					return -1;
+			} else {
+				if (evalnodes(&src->data.cond.elsepart, out, env) < 0)
+					return -1;
+			}
+			continue;
+		case NODE_ASSIGN:
+			node.data.assign.lhs = xstrdup(src->data.assign.lhs);
+			node.data.assign.op = src->data.assign.op;
+			node.data.assign.tspec = src->data.assign.tspec;
+			if (src->data.assign.op == ASSIGN_COLON_EQ || src->data.assign.op == ASSIGN_BANG_EQ)
+				node.data.assign.rhs = expandstr(env, src->data.assign.rhs);
+			else
+				node.data.assign.rhs = xstrdup(src->data.assign.rhs);
+			copywords(&node.data.assign.targets, &src->data.assign.targets, env);
+			evalassign(env, &src->data.assign);
+			break;
+		case NODE_RULE:
+			copywords(&node.data.rule.targets, &src->data.rule.targets, env);
+			copywords(&node.data.rule.prereqs, &src->data.rule.prereqs, env);
+			copywords(&node.data.rule.order_only, &src->data.rule.order_only, env);
+			copyrecipes(&node.data.rule.recipes, &src->data.rule.recipes, env);
+			break;
+		}
+		addnode(out, node);
+	}
+	return 0;
+}
+
+int
+eval(const struct Ast *ast, struct Ast *out)
+{
+	struct Env env;
+	int rc;
+
+	memset(&env, 0, sizeof(env));
+	seedenv(&env);
+	rc = evalnodes((const struct NodeList *)ast, (struct NodeList *)out, &env);
+	freeenv(&env);
+	return rc;
+}
+
+static void
+freestrs(struct StrList *list)
+{
+	size_t i;
+
+	for (i = 0; i < list->n; i++)
+		free(list->v[i]);
+	free(list->v);
+}
+
+static void
+freerec(struct RecipeList *list)
+{
+	size_t i;
+
+	for (i = 0; i < list->n; i++)
+		free(list->v[i]);
+	free(list->v);
+}
+
+static void
+freenodes(struct NodeList *list)
+{
+	size_t i;
+
+	for (i = 0; i < list->n; i++) {
+		switch (list->v[i].kind) {
+		case NODE_COMMENT:
+		case NODE_RAW:
+			free(list->v[i].data.raw.text);
+			break;
+		case NODE_ASSIGN:
+			free(list->v[i].data.assign.lhs);
+			free(list->v[i].data.assign.rhs);
+			freestrs(&list->v[i].data.assign.targets);
+			break;
+		case NODE_RULE:
+			freestrs(&list->v[i].data.rule.targets);
+			freestrs(&list->v[i].data.rule.prereqs);
+			freestrs(&list->v[i].data.rule.order_only);
+			freerec(&list->v[i].data.rule.recipes);
+			break;
+		case NODE_INCLUDE:
+			free(list->v[i].data.include.path);
+			break;
+		case NODE_COND:
+			free(list->v[i].data.cond.arg1);
+			free(list->v[i].data.cond.arg2);
+			free(list->v[i].data.cond.raw);
+			freenodes(&list->v[i].data.cond.thenpart);
+			freenodes(&list->v[i].data.cond.elsepart);
+			break;
+		case NODE_BLANK:
+			break;
+		}
+	}
+	free(list->v);
+	list->v = 0;
+	list->n = 0;
+}
+
+void
+freeast(struct Ast *ast)
+{
+	freenodes((struct NodeList *)ast);
+}
