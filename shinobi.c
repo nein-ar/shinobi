@@ -859,11 +859,122 @@ isplainvar(const char *s, size_t n)
 }
 
 static char *
+substword(const char *word, size_t n, const char *from, const char *to)
+{
+	size_t nfrom, nto;
+	const char *pct;
+	char *out;
+
+	nfrom = strlen(from);
+	nto = strlen(to);
+	pct = strchr(from, '%');
+	if (!pct) {
+		if (n < nfrom || memcmp(word + n - nfrom, from, nfrom) != 0)
+			return xstrndup(word, n);
+		out = xmalloc(n - nfrom + nto + 1);
+		memcpy(out, word, n - nfrom);
+		memcpy(out + n - nfrom, to, nto);
+		out[n - nfrom + nto] = 0;
+		return out;
+	}
+	{
+		size_t pre, suf, stem;
+		const char *tpct;
+
+		pre = (size_t)(pct - from);
+		suf = nfrom - pre - 1;
+		if (n < pre + suf)
+			return xstrndup(word, n);
+		if (memcmp(word, from, pre) != 0 || memcmp(word + n - suf, pct + 1, suf) != 0)
+			return xstrndup(word, n);
+		stem = n - pre - suf;
+		tpct = strchr(to, '%');
+		if (!tpct) {
+			out = xstrdup(to);
+			return out;
+		}
+		{
+			size_t tpre, tsuf;
+
+			tpre = (size_t)(tpct - to);
+			tsuf = nto - tpre - 1;
+			out = xmalloc(tpre + stem + tsuf + 1);
+			memcpy(out, to, tpre);
+			memcpy(out + tpre, word + pre, stem);
+			memcpy(out + tpre + stem, tpct + 1, tsuf);
+			out[tpre + stem + tsuf] = 0;
+			return out;
+		}
+	}
+}
+
+static char *
+substval(const char *val, const char *from, const char *to)
+{
+	size_t i, j, n, cap, len, wn;
+	char *out, *part;
+
+	n = strlen(val);
+	cap = n + 1;
+	len = 0;
+	out = xmalloc(cap);
+	for (i = 0; i < n;) {
+		if (isspace((unsigned char)val[i])) {
+			if (len + 2 > cap) {
+				cap *= 2;
+				out = xrealloc(out, cap);
+			}
+			out[len++] = val[i++];
+			continue;
+		}
+		j = i;
+		while (j < n && !isspace((unsigned char)val[j]))
+			j++;
+		part = substword(val + i, j - i, from, to);
+		wn = strlen(part);
+		if (len + wn + 1 > cap) {
+			cap = len + wn + 1;
+			out = xrealloc(out, cap);
+		}
+		memcpy(out + len, part, wn);
+		len += wn;
+		free(part);
+		i = j;
+	}
+	out[len] = 0;
+	return out;
+}
+
+static int
+issubstref(const char *s, size_t n, size_t *colon, size_t *eq)
+{
+	size_t i;
+
+	for (i = 0; i < n; i++) {
+		if (s[i] == ':') {
+			*colon = i;
+			break;
+		}
+		if (!(isalnum((unsigned char)s[i]) || s[i] == '_'))
+			return 0;
+	}
+	if (i == 0 || i >= n)
+		return 0;
+	for (i = *colon + 1; i < n; i++) {
+		if (s[i] == '=') {
+			*eq = i;
+			return i > *colon + 1;
+		}
+	}
+	return 0;
+}
+
+static char *
 expandstr(struct Env *env, const char *s)
 {
-	size_t i, j, k, n, cap, len, inner, start;
+	size_t i, j, k, n, cap, len, inner, start, colon, eq;
 	char close;
-	char *out, *name, *val;
+	char *out, *name, *val, *from, *to;
 	struct Var *v;
 
 	n = strlen(s);
@@ -907,6 +1018,31 @@ expandstr(struct Env *env, const char *s)
 			v = findvar(env, name);
 			free(name);
 			val = v ? expandstr(env, v->val) : xstrdup("");
+			k = strlen(val);
+			if (len + k + 1 > cap) {
+				cap = len + k + 1;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, val, k);
+			len += k;
+			free(val);
+		} else if (issubstref(s + i + 2, j - i - 3, &colon, &eq)) {
+			name = xstrndup(s + i + 2, colon);
+			from = xstrndup(s + i + 2 + colon + 1, eq - colon - 1);
+			to = xstrndup(s + i + 2 + eq + 1, j - i - 4 - eq);
+			v = findvar(env, name);
+			free(name);
+			if (v) {
+				char *base;
+
+				base = expandstr(env, v->val);
+				val = substval(base, from, to);
+				free(base);
+			} else {
+				val = xstrdup("");
+			}
+			free(from);
+			free(to);
 			k = strlen(val);
 			if (len + k + 1 > cap) {
 				cap = len + k + 1;
