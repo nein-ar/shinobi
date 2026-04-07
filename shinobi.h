@@ -1,0 +1,121 @@
+#ifndef SHINOBI_H
+#define SHINOBI_H
+
+#include <stddef.h>
+
+/*
+ * types
+ * PreLine: one preprocessed line with source location
+ * Pre: flattened preprocessed makefile input
+ * Node: one parsed syntax node
+ * Ast: flat list of parsed nodes in source order
+ */
+
+enum NodeKind {
+	NODE_BLANK,
+	NODE_COMMENT,
+	NODE_ASSIGN,
+	NODE_RULE,
+	NODE_INCLUDE,
+	NODE_COND,
+	NODE_RAW,
+};
+
+enum AssignOp {
+	ASSIGN_EQ,
+	ASSIGN_PLUS_EQ,
+	ASSIGN_COLON_EQ,
+	ASSIGN_QMARK_EQ,
+	ASSIGN_BANG_EQ,
+};
+
+enum CondKind {
+	COND_IFEQ,
+	COND_IFNEQ,
+	COND_ELSE,
+	COND_ENDIF,
+};
+
+struct SrcLoc {
+	int line0;
+	int line1;
+};
+
+struct PreLine {
+	char *path;
+	char *text;
+	int line0;
+	int line1;
+	int isrecipe;
+};
+
+struct Pre {
+	struct PreLine *v;
+	size_t n;
+};
+
+struct StrList {
+	char **v;
+	size_t n;
+};
+
+struct RecipeList {
+	char **v;
+	size_t n;
+};
+
+struct AssignNode {
+	char *lhs;
+	char *rhs;
+	enum AssignOp op;
+	int tspec;
+	struct StrList targets;
+};
+
+struct RuleNode {
+	struct StrList targets;
+	struct StrList prereqs;
+	struct StrList order_only;
+	struct RecipeList recipes;
+};
+
+struct IncludeNode {
+	int optional;
+	char *path;
+};
+
+struct CondNode {
+	enum CondKind kind;
+	char *arg1;
+	char *arg2;
+	char *raw;
+};
+
+struct RawNode {
+	char *text;
+};
+
+struct Node {
+	enum NodeKind kind;
+	struct SrcLoc loc;
+	union StmtData {
+		struct AssignNode assign;
+		struct RuleNode rule;
+		struct IncludeNode include;
+		struct CondNode cond;
+		struct RawNode raw;
+	} data;
+};
+
+struct Ast {
+	struct Node *v;
+	size_t n;
+};
+
+int preproc(const char *path, struct Pre *pre);
+void freepre(struct Pre *pre);
+int buildast(const char *path, const struct Pre *pre, struct Ast *ast);
+int parse(const char *path, const char *src, struct Ast *ast);
+void freeast(struct Ast *ast);
+
+#endif

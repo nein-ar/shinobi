@@ -1,0 +1,6 @@
+shinobi
+-------
+
+a small parser for a small subset of gnu make that dumps a flat ast.
+
+the end goal here is to convert gnu makefiles to ninja.

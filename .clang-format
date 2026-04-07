@@ -1,0 +1,8 @@
+AlignEscapedNewlines: DontAlign
+AlwaysBreakAfterDefinitionReturnType: All
+BreakBeforeBraces: Linux
+ColumnLimit: 0
+IndentWidth: 8
+SortIncludes: false
+TabWidth: 8
+UseTab: ForIndentation

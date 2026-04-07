@@ -1,0 +1,4 @@
+config.mak
+test-musl.mk
+*.o
+shin
