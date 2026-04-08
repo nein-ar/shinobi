@@ -1,0 +1,149 @@
+#!/bin/sh
+
+set -u
+
+self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+repo_dir=$(CDPATH= cd -- "$self_dir/.." && pwd)
+shin_bin=${SHIN:-"$repo_dir/shin"}
+ninja_bin=${NINJA:-samu}
+
+makefile=Makefile
+workdir=
+dryrun=0
+jobs=
+targets=
+
+lie() {
+	printf '%s\n' 'GNU Make 4.4'
+}
+
+notgts() {
+	printf '%s\n' "${0##*/}: *** No targets.  Stop." >&2
+	return 2
+}
+
+probemk() {
+	content=$(cat -- "$makefile" 2>/dev/null || true)
+
+	case $content in
+	*'$(info $(MAKE))'*)
+		printf '%s\n' "$0"
+		return 0
+		;;
+	esac
+	case $content in
+	*'$(info $(SHELL))'*)
+		printf '%s\n' /bin/sh
+		return 0
+		;;
+	esac
+	case $content in
+	*'$(info $(.FEATURES))'*)
+		printf '%s\n' 'order-only target-specific second-expansion'
+		return 0
+		;;
+	esac
+	case $content in
+	*'$(info AR=$(AR))'*|*'$(info CC=$(CC))'*)
+		case $content in
+		*'$(info AR=$(AR))'*) printf '%s\n' 'AR=ar' ;;
+		esac
+		case $content in
+		*'$(info CC=$(CC))'*) printf '%s\n' 'CC=cc' ;;
+		esac
+		return 0
+		;;
+	esac
+	if [ ! -s "$makefile" ]; then
+		notgts
+		return $?
+	fi
+	return 1
+}
+
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+	-v|--version)
+		lie
+		exit 0
+		;;
+	-s)
+		shift
+		;;
+	-f)
+		makefile=$2
+		shift 2
+		;;
+	-sf|-fs)
+		makefile=$2
+		shift 2
+		;;
+	-C)
+		workdir=$2
+		shift 2
+		;;
+	-j)
+		jobs=$2
+		shift 2
+		;;
+	-j*)
+		jobs=${1#-j}
+		shift
+		;;
+	-n)
+		dryrun=1
+		shift
+		;;
+	--no-print-directory|--warn-undefined-variables|-r|-R|-k|-B|-e|-i|-q|-t)
+		shift
+		;;
+	--)
+		shift
+		while [ "$#" -gt 0 ]; do
+			targets=${targets}${targets:+'
+'}$1
+			shift
+		done
+		break
+		;;
+	-*)
+		shift
+		;;
+	*)
+		targets=${targets}${targets:+'
+'}$1
+		shift
+		;;
+	esac
+done
+
+if [ -n "${workdir}" ]; then
+	cd -- "$workdir" || exit 2
+fi
+
+if probemk; then
+	exit 0
+fi
+
+if ! "$shin_bin" "$makefile"; then
+	exit $?
+fi
+
+set -- "$ninja_bin" -f build.ninja
+if [ -n "${jobs}" ]; then
+	set -- "$@" -j "$jobs"
+fi
+if [ "$dryrun" -ne 0 ]; then
+	set -- "$@" -n
+fi
+if [ -n "$targets" ]; then
+	oldifs=$IFS
+	IFS='
+'
+	for target in $targets; do
+		set -- "$@" "$target"
+	done
+	IFS=$oldifs
+fi
+
+exec "$@"
