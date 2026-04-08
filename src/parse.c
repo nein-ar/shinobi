@@ -197,7 +197,7 @@ findtop(const char *s, size_t n, char want)
 	return -1;
 }
 
-static void
+void
 splitwords(struct StrList *out, const char *s, size_t n)
 {
 	size_t i, j, start;
@@ -377,7 +377,7 @@ joinpath(const char *dir, const char *name)
 }
 
 static int
-preprocfile(const char *path, struct Pre *pre, struct Inc *inc)
+preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc)
 {
 	char *src, *dir;
 	const char *p;
@@ -388,9 +388,13 @@ preprocfile(const char *path, struct Pre *pre, struct Inc *inc)
 		fprintf(stderr, "include cycle: %s\n", path);
 		return -1;
 	}
-	src = readfile(path);
-	if (!src)
-		return -1;
+	if (src_override) {
+		src = xstrdup(src_override);
+	} else {
+		src = readfile(path);
+		if (!src)
+			return -1;
+	}
 	inc->v = xrealloc(inc->v, (inc->n + 1) * sizeof(inc->v[0]));
 	inc->v[inc->n++] = xstrdup(path);
 	dir = dirpart(path);
@@ -416,7 +420,7 @@ preprocfile(const char *path, struct Pre *pre, struct Inc *inc)
 					free(line.text);
 					free(trim);
 					free(incarg);
-					rc = preprocfile(full, pre, inc);
+					rc = preprocfile(full, 0, pre, inc);
 					free(full);
 					if (rc < 0 && !opt) {
 						free(dir);
@@ -446,7 +450,7 @@ preproc(const char *path, struct Pre *pre)
 
 	memset(pre, 0, sizeof(*pre));
 	memset(&inc, 0, sizeof(inc));
-	if (preprocfile(path, pre, &inc) < 0) {
+	if (preprocfile(path, 0, pre, &inc) < 0) {
 		free(inc.v);
 		freepre(pre);
 		return -1;
@@ -509,6 +513,12 @@ parsecond(const struct PreLine *line, const char *s)
 	} else if (haskw(s, "ifneq")) {
 		state.data.cond.kind = COND_IFNEQ;
 		p = s + 5;
+	} else if (haskw(s, "ifdef")) {
+		state.data.cond.kind = COND_IFDEF;
+		p = s + 5;
+	} else if (haskw(s, "ifndef")) {
+		state.data.cond.kind = COND_IFNDEF;
+		p = s + 6;
 	} else {
 		state.data.cond.kind = COND_ENDIF;
 		return state;
@@ -519,6 +529,11 @@ parsecond(const struct PreLine *line, const char *s)
 	n = strlen(p);
 	if (!n) {
 		state.data.cond.arg1 = xstrndup("", 0);
+		state.data.cond.arg2 = xstrndup("", 0);
+		return state;
+	}
+	if (state.data.cond.kind == COND_IFDEF || state.data.cond.kind == COND_IFNDEF) {
+		state.data.cond.arg1 = xstrndup(p, n);
 		state.data.cond.arg2 = xstrndup("", 0);
 		return state;
 	}
@@ -583,7 +598,7 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon)
 	return state;
 }
 
-/*unclassified line*/
+/* unclassified line */
 static struct Node
 parseraw(const struct PreLine *line, const char *s)
 {
@@ -626,6 +641,7 @@ parseline(const struct PreLine *line)
 		return state;
 	}
 	if (haskw(trim, "ifeq") || haskw(trim, "ifneq") ||
+	    haskw(trim, "ifdef") || haskw(trim, "ifndef") ||
 	    haskw(trim, "else") || haskw(trim, "endif")) {
 		state = parsecond(line, trim);
 		free(trim);
@@ -688,7 +704,8 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out)
 			free(trim);
 			break;
 		}
-		if (haskw(trim, "ifeq") || haskw(trim, "ifneq")) {
+		if (haskw(trim, "ifeq") || haskw(trim, "ifneq") ||
+		    haskw(trim, "ifdef") || haskw(trim, "ifndef")) {
 			state = parsecond(line, trim);
 			free(trim);
 			(*i)++;
@@ -751,17 +768,22 @@ buildast(const char *path, const struct Pre *pre, struct Ast *ast)
 	return 0;
 }
 
-/* pre procces build ast, */
+/* preprocess and parse */
 int
 parse(const char *path, const char *src, struct Ast *ast)
 {
 	struct Pre pre;
+	struct Inc inc;
 	int rc;
 
-	(void)src;
-	rc = preproc(path, &pre);
-	if (rc < 0)
+	memset(&pre, 0, sizeof(pre));
+	memset(&inc, 0, sizeof(inc));
+	rc = preprocfile(path, src, &pre, &inc);
+	free(inc.v);
+	if (rc < 0) {
+		freepre(&pre);
 		return rc;
+	}
 	rc = buildast(path, &pre, ast);
 	freepre(&pre);
 	return rc;

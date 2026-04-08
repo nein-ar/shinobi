@@ -40,21 +40,6 @@ findvar(struct Env *env, const char *name)
 	return 0;
 }
 
-static char *
-cat2(const char *a, const char *b)
-{
-	size_t na, nb;
-	char *s;
-
-	na = strlen(a);
-	nb = strlen(b);
-	s = xmalloc(na + nb + 1);
-	memcpy(s, a, na);
-	memcpy(s + na, b, nb);
-	s[na + nb] = 0;
-	return s;
-}
-
 static int
 isplainvar(const char *s, size_t n)
 {
@@ -351,7 +336,7 @@ evalassign(struct Env *env, const struct AssignNode *in)
 			break;
 		}
 		rhs = v->simple ? expandstr(env, in->rhs) : xstrdup(in->rhs);
-		joined = cat2(v->val, rhs);
+		joined = cat3(v->val, " ", rhs);
 		free(rhs);
 		free(v->val);
 		v->val = joined;
@@ -365,8 +350,19 @@ evalassign(struct Env *env, const struct AssignNode *in)
 static int
 testcond(struct Env *env, const struct CondNode *cond)
 {
-	char *a, *b;
+	char *a, *b, *name;
+	struct Var *v;
 	int ok;
+
+	if (cond->kind == COND_IFDEF || cond->kind == COND_IFNDEF) {
+		name = expandstr(env, cond->arg1);
+		v = findvar(env, name);
+		ok = v != 0;
+		free(name);
+		if (cond->kind == COND_IFNDEF)
+			ok = !ok;
+		return ok;
+	}
 
 	a = cond->arg1 ? expandstr(env, cond->arg1) : xstrdup("");
 	b = cond->arg2 ? expandstr(env, cond->arg2) : xstrdup("");
@@ -385,8 +381,9 @@ copywords(struct StrList *out, const struct StrList *in, struct Env *env)
 
 	memset(out, 0, sizeof(*out));
 	for (i = 0; i < in->n; i++) {
-		out->v = xrealloc(out->v, (out->n + 1) * sizeof(out->v[0]));
-		out->v[out->n++] = expandstr(env, in->v[i]);
+		char *s = expandstr(env, in->v[i]);
+		splitwords(out, s, strlen(s));
+		free(s);
 	}
 }
 
@@ -473,26 +470,6 @@ eval(const struct Ast *ast, struct Ast *out)
 }
 
 static void
-freestrs(struct StrList *list)
-{
-	size_t i;
-
-	for (i = 0; i < list->n; i++)
-		free(list->v[i]);
-	free(list->v);
-}
-
-static void
-freerec(struct RecipeList *list)
-{
-	size_t i;
-
-	for (i = 0; i < list->n; i++)
-		free(list->v[i]);
-	free(list->v);
-}
-
-static void
 freenodes(struct NodeList *list)
 {
 	size_t i;
@@ -512,7 +489,7 @@ freenodes(struct NodeList *list)
 			freestrs(&list->v[i].data.rule.targets);
 			freestrs(&list->v[i].data.rule.prereqs);
 			freestrs(&list->v[i].data.rule.order_only);
-			freerec(&list->v[i].data.rule.recipes);
+			freerecipes(&list->v[i].data.rule.recipes);
 			break;
 		case NODE_INCLUDE:
 			free(list->v[i].data.include.path);

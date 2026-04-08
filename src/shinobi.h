@@ -32,6 +32,8 @@ enum AssignOp {
 enum CondKind {
 	COND_IFEQ,
 	COND_IFNEQ,
+	COND_IFDEF,
+	COND_IFNDEF,
 	COND_ELSE,
 	COND_ENDIF,
 };
@@ -121,11 +123,25 @@ struct Ast {
 	size_t n;
 };
 
+struct Target {
+	char *name;
+	struct StrList prereqs;
+	struct StrList order_only;
+	struct RecipeList recipes;
+};
+
+struct Graph {
+	struct Target *v;
+	size_t n;
+};
+
 int preproc(const char *path, struct Pre *pre);
 void freepre(struct Pre *pre);
 int buildast(const char *path, const struct Pre *pre, struct Ast *ast);
 int eval(const struct Ast *ast, struct Ast *out);
 int parse(const char *path, const char *src, struct Ast *ast);
 void freeast(struct Ast *ast);
+int buildgraph(const struct Ast *ast, struct Graph *graph);
+void freegraph(struct Graph *graph);
 
 #endif
