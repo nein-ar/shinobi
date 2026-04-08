@@ -32,5 +32,7 @@ void copyenv(struct Env *dst, const struct Env *src);
 void evalassign(struct Env *env, const struct AssignNode *in);
 
 char *fnwildcard(const char *patterns);
+char *fnshell(const char *cmd);
+char *fnfilter(const char *patterns, const char *text);
 
 #endif

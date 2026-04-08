@@ -166,6 +166,28 @@ issubstref(const char *s, size_t n, size_t *colon, size_t *eq)
 	return 0;
 }
 
+static ptrdiff_t
+findargcomma(const char *s, size_t n)
+{
+	size_t i, depth;
+
+	depth = 0;
+	for (i = 0; i < n; i++) {
+		if (s[i] == '$' && i + 1 < n && (s[i + 1] == '(' || s[i + 1] == '{')) {
+			depth++;
+			i++;
+			continue;
+		}
+		if ((s[i] == ')' || s[i] == '}') && depth > 0) {
+			depth--;
+			continue;
+		}
+		if (s[i] == ',' && depth == 0)
+			return (ptrdiff_t)i;
+	}
+	return -1;
+}
+
 char *
 expandstr(struct Env *env, const char *s)
 {
@@ -270,6 +292,61 @@ expandstr(struct Env *env, const char *s)
 			free(pat_raw);
 			val = fnwildcard(pat_exp);
 			free(pat_exp);
+			k = strlen(val);
+			if (len + k + 1 > cap) {
+				cap = len + k + 1;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, val, k);
+			len += k;
+			free(val);
+		} else if (j - i - 3 >= 7 &&
+		           memcmp(s + i + 2, "shell", 5) == 0 &&
+		           isspace((unsigned char)s[i + 7])) {
+			char *cmd_raw, *cmd_exp, *val;
+			size_t cstart;
+
+			cstart = i + 8;
+			cmd_raw = xstrndup(s + cstart, j - 1 - cstart);
+			cmd_exp = expandstr(env, cmd_raw);
+			free(cmd_raw);
+			val = fnshell(cmd_exp);
+			free(cmd_exp);
+			k = strlen(val);
+			if (len + k + 1 > cap) {
+				cap = len + k + 1;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, val, k);
+			len += k;
+			free(val);
+		} else if (j - i - 3 >= 8 &&
+		           memcmp(s + i + 2, "filter", 6) == 0 &&
+		           isspace((unsigned char)s[i + 8])) {
+			char *args_raw, *pat_raw, *text_raw;
+			char *pat_exp, *text_exp, *val;
+			size_t astart;
+			ptrdiff_t comma;
+
+			astart = i + 9;
+			args_raw = xstrndup(s + astart, j - 1 - astart);
+			comma = findargcomma(args_raw, strlen(args_raw));
+			if (comma < 0) {
+				evalerr("malformed function arguments", "$(filter)");
+				free(args_raw);
+				val = xstrdup("");
+			} else {
+				pat_raw = xstrndup(args_raw, (size_t)comma);
+				text_raw = xstrdup(args_raw + comma + 1);
+				free(args_raw);
+				pat_exp = expandstr(env, pat_raw);
+				text_exp = expandstr(env, text_raw);
+				free(pat_raw);
+				free(text_raw);
+				val = fnfilter(pat_exp, text_exp);
+				free(pat_exp);
+				free(text_exp);
+			}
 			k = strlen(val);
 			if (len + k + 1 > cap) {
 				cap = len + k + 1;
