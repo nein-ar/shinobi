@@ -3,3 +3,5 @@ test-musl.mk
 *.o
 shin
 tests/work
+build.ninja
+.ninja_log
