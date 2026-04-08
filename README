@@ -1,5 +1,11 @@
 shinobi
 -------
 
-a small parser for a small subset of gnu make that generates ninja
+a small parser for a small subset of gnu make that generates ninja.
+the end goal is 100% gnu make compatibility.
+
+it is implemented in C. the perl in this repo is just the gnu make 
+test suite.
+
+this is public domain software
 
