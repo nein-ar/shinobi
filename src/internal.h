@@ -3,6 +3,17 @@
 
 #include "shinobi.h"
 
+struct Var {
+	char *name;
+	char *val;
+	int simple;
+};
+
+struct Env {
+	struct Var *v;
+	size_t n;
+};
+
 void *xmalloc(size_t n);
 void *xrealloc(void *p, size_t n);
 char *xstrndup(const char *s, size_t n);
@@ -12,6 +23,13 @@ void splitwords(struct StrList *out, const char *s, size_t n);
 char *cat3(const char *a, const char *b, const char *c);
 void freestrs(struct StrList *list);
 void freerecipes(struct RecipeList *list);
+
+struct Var *findvar(struct Env *env, const char *name);
+char *expandstr(struct Env *env, const char *s);
+void seedenv(struct Env *env);
+void freeenv(struct Env *env);
+void copyenv(struct Env *dst, const struct Env *src);
+void evalassign(struct Env *env, const struct AssignNode *in);
 
 char *fnwildcard(const char *patterns);
 

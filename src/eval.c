@@ -17,17 +17,6 @@
  * right now only a small subset of gmake syntax is handled.
  */
 
-struct Var {
-	char *name;
-	char *val;
-	int simple;
-};
-
-struct Env {
-	struct Var *v;
-	size_t n;
-};
-
 static int evalerrs;
 
 static void
@@ -40,7 +29,7 @@ evalerr(const char *msg, const char *detail)
 	evalerrs++;
 }
 
-static struct Var *
+struct Var *
 findvar(struct Env *env, const char *name)
 {
 	size_t i;
@@ -177,7 +166,7 @@ issubstref(const char *s, size_t n, size_t *colon, size_t *eq)
 	return 0;
 }
 
-static char *
+char *
 expandstr(struct Env *env, const char *s)
 {
 	size_t i, j, k, n, cap, len, inner, start, colon, eq;
@@ -190,6 +179,16 @@ expandstr(struct Env *env, const char *s)
 	len = 0;
 	out = xmalloc(cap);
 	for (i = 0; i < n; i++) {
+		if (s[i] == '$' && i + 1 < n && s[i + 1] == '$') {
+			if (len + 3 > cap) {
+				cap *= 2;
+				out = xrealloc(out, cap);
+			}
+			out[len++] = '$';
+			out[len++] = '$';
+			i++;
+			continue;
+		}
 		if (s[i] != '$' || i + 1 >= n || (s[i + 1] != '(' && s[i + 1] != '{')) {
 			if (len + 2 > cap) {
 				cap *= 2;
@@ -318,7 +317,7 @@ setvar(struct Env *env, const char *name, char *val, int simple)
 	env->n++;
 }
 
-static void
+void
 seedenv(struct Env *env)
 {
 	setvar(env, "CC", xstrdup("cc"), 1);
@@ -333,7 +332,7 @@ seedenv(struct Env *env)
 	setvar(env, "SHELL", xstrdup("/bin/sh"), 1);
 }
 
-static void
+void
 freeenv(struct Env *env)
 {
 	size_t i;
@@ -347,16 +346,28 @@ freeenv(struct Env *env)
 	env->n = 0;
 }
 
-static void
+void
+copyenv(struct Env *dst, const struct Env *src)
+{
+	size_t i;
+
+	memset(dst, 0, sizeof(*dst));
+	if (src->n)
+		dst->v = xrealloc(0, src->n * sizeof(dst->v[0]));
+	for (i = 0; i < src->n; i++) {
+		dst->v[i].name = xstrdup(src->v[i].name);
+		dst->v[i].val = xstrdup(src->v[i].val);
+		dst->v[i].simple = src->v[i].simple;
+	}
+	dst->n = src->n;
+}
+
+void
 evalassign(struct Env *env, const struct AssignNode *in)
 {
 	struct Var *v;
 	char *rhs, *joined;
 
-	if (in->tspec) {
-		evalerr("target-specific assignment", in->lhs);
-		return;
-	}
 	switch (in->op) {
 	case ASSIGN_EQ:
 		setvar(env, in->lhs, xstrdup(in->rhs), 0);
@@ -427,14 +438,14 @@ copywords(struct StrList *out, const struct StrList *in, struct Env *env)
 }
 
 static void
-copyrecipes(struct RecipeList *out, const struct RecipeList *in, struct Env *env)
+copyrecipes(struct RecipeList *out, const struct RecipeList *in)
 {
 	size_t i;
 
 	memset(out, 0, sizeof(*out));
 	for (i = 0; i < in->n; i++) {
 		out->v = xrealloc(out->v, (out->n + 1) * sizeof(out->v[0]));
-		out->v[out->n++] = expandstr(env, in->v[i]);
+		out->v[out->n++] = xstrdup(in->v[i]);
 	}
 }
 
@@ -481,13 +492,14 @@ evalnodes(const struct NodeList *in, struct NodeList *out, struct Env *env)
 			else
 				node.data.assign.rhs = xstrdup(src->data.assign.rhs);
 			copywords(&node.data.assign.targets, &src->data.assign.targets, env);
-			evalassign(env, &src->data.assign);
+			if (!src->data.assign.tspec)
+				evalassign(env, &src->data.assign);
 			break;
 		case NODE_RULE:
 			copywords(&node.data.rule.targets, &src->data.rule.targets, env);
 			copywords(&node.data.rule.prereqs, &src->data.rule.prereqs, env);
 			copywords(&node.data.rule.order_only, &src->data.rule.order_only, env);
-			copyrecipes(&node.data.rule.recipes, &src->data.rule.recipes, env);
+			copyrecipes(&node.data.rule.recipes, &src->data.rule.recipes);
 			break;
 		}
 		addnode(out, node);
