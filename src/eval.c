@@ -28,6 +28,18 @@ struct Env {
 	size_t n;
 };
 
+static int evalerrs;
+
+static void
+evalerr(const char *msg, const char *detail)
+{
+	if (detail)
+		fprintf(stderr, "eval: unsupported: %s: %s\n", msg, detail);
+	else
+		fprintf(stderr, "eval: unsupported: %s\n", msg);
+	evalerrs++;
+}
+
 static struct Var *
 findvar(struct Env *env, const char *name)
 {
@@ -247,7 +259,32 @@ expandstr(struct Env *env, const char *s)
 			memcpy(out + len, val, k);
 			len += k;
 			free(val);
+		} else if (j - i - 3 >= 10 &&
+		           memcmp(s + i + 2, "wildcard", 8) == 0 &&
+		           isspace((unsigned char)s[i + 10])) {
+			char *pat_raw, *pat_exp, *val;
+			size_t pstart;
+
+			pstart = i + 11;
+			pat_raw = xstrndup(s + pstart, j - 1 - pstart);
+			pat_exp = expandstr(env, pat_raw);
+			free(pat_raw);
+			val = fnwildcard(pat_exp);
+			free(pat_exp);
+			k = strlen(val);
+			if (len + k + 1 > cap) {
+				cap = len + k + 1;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, val, k);
+			len += k;
+			free(val);
 		} else {
+			char *unsup;
+
+			unsup = xstrndup(s + start, j - start);
+			evalerr("variable reference or function", unsup);
+			free(unsup);
 			k = j - start;
 			if (len + k + 1 > cap) {
 				cap = len + k + 1;
@@ -316,8 +353,10 @@ evalassign(struct Env *env, const struct AssignNode *in)
 	struct Var *v;
 	char *rhs, *joined;
 
-	if (in->tspec)
+	if (in->tspec) {
+		evalerr("target-specific assignment", in->lhs);
 		return;
+	}
 	switch (in->op) {
 	case ASSIGN_EQ:
 		setvar(env, in->lhs, xstrdup(in->rhs), 0);
@@ -464,8 +503,11 @@ eval(const struct Ast *ast, struct Ast *out)
 
 	memset(&env, 0, sizeof(env));
 	seedenv(&env);
+	evalerrs = 0;
 	rc = evalnodes((const struct NodeList *)ast, (struct NodeList *)out, &env);
 	freeenv(&env);
+	if (rc == 0 && evalerrs)
+		return -1;
 	return rc;
 }
 

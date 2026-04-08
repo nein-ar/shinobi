@@ -13,4 +13,6 @@ char *cat3(const char *a, const char *b, const char *c);
 void freestrs(struct StrList *list);
 void freerecipes(struct RecipeList *list);
 
+char *fnwildcard(const char *patterns);
+
 #endif

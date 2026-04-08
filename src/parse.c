@@ -29,6 +29,25 @@ struct Inc {
 	size_t n;
 };
 
+static int parseerrs;
+
+static void
+parseerr(const struct PreLine *line, const char *msg, const char *detail)
+{
+	if (detail)
+		fprintf(stderr, "%s:%d: unsupported: %s: %s\n",
+		        line->path, line->line0, msg, detail);
+	else
+		fprintf(stderr, "%s:%d: unsupported: %s\n",
+		        line->path, line->line0, msg);
+	parseerrs++;
+}
+
+static const char *const unsupported_kws[] = {
+	"define", "endef", "override", "export", "unexport",
+	"undefine", "vpath", "private", "load", 0
+};
+
 static char *
 trimdup(const char *s, size_t n)
 {
@@ -548,8 +567,14 @@ parsecond(const struct PreLine *line, const char *s)
 				free(state.data.cond.arg2);
 				state.data.cond.arg1 = trimdup(p + 1, mid);
 				state.data.cond.arg2 = trimdup(p + 2 + mid, n - 3 - mid);
+			} else {
+				parseerr(line, "malformed ifeq/ifneq arguments", p);
 			}
 		}
+	} else {
+		parseerr(line, "malformed ifeq/ifneq arguments", p);
+		state.data.cond.arg1 = xstrndup("", 0);
+		state.data.cond.arg2 = xstrndup("", 0);
 	}
 	return state;
 }
@@ -598,17 +623,29 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon)
 	return state;
 }
 
-/* unclassified line */
+/* unclassified line, treat as unsupported syntax */
 static struct Node
 parseraw(const struct PreLine *line, const char *s)
 {
 	struct Node state;
 
+	parseerr(line, "unrecognized line", s);
 	memset(&state, 0, sizeof(state));
-	state.kind = NODE_RAW;
+	state.kind = NODE_BLANK;
 	state.loc.line0 = line->line0;
 	state.loc.line1 = line->line1;
-	state.data.raw.text = xstrndup(s, strlen(s));
+	return state;
+}
+
+static struct Node
+blanknode(const struct PreLine *line)
+{
+	struct Node state;
+
+	memset(&state, 0, sizeof(state));
+	state.kind = NODE_BLANK;
+	state.loc.line0 = line->line0;
+	state.loc.line1 = line->line1;
 	return state;
 }
 
@@ -652,11 +689,29 @@ parseline(const struct PreLine *line)
 		free(trim);
 		return state;
 	}
+	{
+		size_t k;
+
+		for (k = 0; unsupported_kws[k]; k++) {
+			if (haskw(trim, unsupported_kws[k])) {
+				parseerr(line, "directive", unsupported_kws[k]);
+				state = blanknode(line);
+				free(trim);
+				return state;
+			}
+		}
+	}
 
 	colon = findtop(trim, n, ':');
 	as = findassign(trim, n, 0);
 	if (colon >= 0 && as.ok && (size_t)colon < as.pos) {
 		state = parseassign(line, trim, n, (size_t)colon + 1, as, 1, (size_t)colon);
+		free(trim);
+		return state;
+	}
+	if (colon >= 0 && (size_t)colon + 1 < n && trim[colon + 1] == ':') {
+		parseerr(line, "double-colon rule", trim);
+		state = blanknode(line);
 		free(trim);
 		return state;
 	}
@@ -761,8 +816,11 @@ buildast(const char *path, const struct Pre *pre, struct Ast *ast)
 
 	(void)path;
 	memset(ast, 0, sizeof(*ast));
+	parseerrs = 0;
 	i = 0;
 	if (parseblock(pre, &i, (struct NodeList *)ast) < 0)
+		return -1;
+	if (parseerrs)
 		return -1;
 
 	return 0;

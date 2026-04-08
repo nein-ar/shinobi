@@ -1,0 +1,35 @@
+build all: phony shin
+
+rule r1
+  command = clang -static -o $out $in 
+
+build shin: r1 cli/main.o src/parse.o src/eval.o src/graph.o backends/ninja.o src/util.o src/functions.o
+
+rule r2
+  command = clang -O2 -Wall -Wextra -pedantic -Isrc -Ibackends -c -o $out $in
+
+build cli/main.o: r2 cli/main.c
+
+build src/parse.o: r2 src/parse.c
+
+build src/eval.o: r2 src/eval.c
+
+build src/graph.o: r2 src/graph.c
+
+build backends/ninja.o: r2 backends/ninja.c
+
+build src/util.o: r2 src/util.c
+
+build src/functions.o: r2 src/functions.c
+
+rule r3
+  command = clang-format -i cli/main.c src/parse.c src/eval.c src/graph.c backends/ninja.c src/util.c src/functions.c src/shinobi.h src/internal.h backends/ninja.h
+
+build fmt: r3
+
+rule r4
+  command = rm -f shin cli/main.o src/parse.o src/eval.o src/graph.o backends/ninja.o src/util.o src/functions.o
+
+build clean: r4
+
+default all
