@@ -44,9 +44,8 @@ parseerr(const struct PreLine *line, const char *msg, const char *detail)
 }
 
 static const char *const unsupported_kws[] = {
-	"define", "endef", "override", "export", "unexport",
-	"undefine", "vpath", "private", "load", 0
-};
+    "define", "endef", "override", "export", "unexport",
+    "undefine", "vpath", "private", "load", 0};
 
 static char *
 trimdup(const char *s, size_t n)

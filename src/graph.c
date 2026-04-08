@@ -235,8 +235,8 @@ expandauto(const char *s, const struct Target *t, const char *stem)
 	out[len] = 0;
 	return out;
 }
-/* we apply target assignments from the graphstate (gs.tas) to those specific 
- * targets, for some target like 
+/* we apply target assignments from the graphstate (gs.tas) to those specific
+ * targets, for some target like
  *
  * binary : LDFLAGS += -static
  */
@@ -298,7 +298,7 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 		}
 	}
 }
-/* if the target is a pattern rule, store it in the graphstate 
+/* if the target is a pattern rule, store it in the graphstate
  * instead of making a target immediately */
 static void
 addpattern(struct GraphState *gs, const struct RuleNode *rule)

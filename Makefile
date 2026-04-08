@@ -19,5 +19,8 @@ $(BIN): $(OBJS)
 fmt:
 	clang-format -i $(FMTSRCS)
 
+test: $(BIN)
+	tests/shintest.sh
+
 clean:
 	rm -f $(BIN) $(OBJS)
