@@ -148,7 +148,32 @@ applystem(const char *s, const char *stem)
 }
 
 static char *
-expandauto(const char *s, const struct Target *t)
+joinprereqs(const struct Target *t)
+{
+	size_t k;
+	char *joined, *next;
+
+	joined = xstrdup("");
+	for (k = 0; k < t->prereqs.n; k++) {
+		next = joined[0] ? cat3(joined, " ", t->prereqs.v[k]) : xstrdup(t->prereqs.v[k]);
+		free(joined);
+		joined = next;
+	}
+	return joined;
+}
+
+/*
+ * expand gnu make automatic variables 
+ *   $@  target
+ *   $<  first prereq
+ *   $^  all prereqs 
+ *   $+  all prereqs
+ *   $?  all prereqs, let ninja decide 
+ *   $*  stem 
+ *   $$  literal $
+ */
+static char *
+expandauto(const char *s, const struct Target *t, const char *stem)
 {
 	size_t i, n, cap, len;
 	char *out;
@@ -159,36 +184,46 @@ expandauto(const char *s, const struct Target *t)
 	out = xmalloc(cap);
 	for (i = 0; i < n; i++) {
 		if (s[i] == '$' && i + 1 < n) {
-			char *val = 0;
-			int mustfree = 0;
+			const char *val;
+			int mustfree;
 
+			val = 0;
+			mustfree = 0;
+
+			if (s[i + 1] == '$') {
+				if (len + 3 > cap) {
+					cap = len + 3 + (n - i);
+					out = xrealloc(out, cap);
+				}
+				out[len++] = '$';
+				out[len++] = '$';
+				i++;
+				continue;
+			}
 			if (s[i + 1] == '@') {
 				val = t->name;
 			} else if (s[i + 1] == '<') {
 				if (t->prereqs.n > 0)
 					val = t->prereqs.v[0];
-			} else if (s[i + 1] == '^') {
-				size_t k;
-				char *joined = xstrdup("");
-				for (k = 0; k < t->prereqs.n; k++) {
-					char *next = joined[0] ? cat3(joined, " ", t->prereqs.v[k]) : xstrdup(t->prereqs.v[k]);
-					free(joined);
-					joined = next;
-				}
-				val = joined;
+				else
+					val = "";
+			} else if (s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') {
+				val = joinprereqs(t);
 				mustfree = 1;
+			} else if (s[i + 1] == '*') {
+				val = stem ? stem : "";
 			}
 
 			if (val) {
 				size_t vlen = strlen(val);
 				if (len + vlen + 1 > cap) {
-					cap = len + vlen + n - i + 1;
+					cap = len + vlen + (n - i) + 1;
 					out = xrealloc(out, cap);
 				}
 				memcpy(out + len, val, vlen);
 				len += vlen;
 				if (mustfree)
-					free(val);
+					free((char *)val);
 				i++;
 				continue;
 			}
@@ -220,7 +255,7 @@ instantiate(struct Target *t, struct Pattern *p, const char *stem)
 	}
 	for (i = 0; i < p->recipes.n; i++) {
 		char *s = applystem(p->recipes.v[i], stem);
-		char *exp = expandauto(s, t);
+		char *exp = expandauto(s, t, stem);
 		free(s);
 		t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
 		t->recipes.v[t->recipes.n++] = exp;
@@ -267,6 +302,17 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 			}
 		}
 		start = current_n;
+	}
+
+	for (i = 0; i < graph->n; i++) {
+		struct Target *t = &graph->v[i];
+		size_t k;
+
+		for (k = 0; k < t->recipes.n; k++) {
+			char *exp = expandauto(t->recipes.v[k], t, 0);
+			free(t->recipes.v[k]);
+			t->recipes.v[k] = exp;
+		}
 	}
 
 	for (i = 0; i < gs.npats; i++) {
