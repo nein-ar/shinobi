@@ -320,15 +320,16 @@ expandstr(struct Env *env, const char *s)
 			memcpy(out + len, val, k);
 			len += k;
 			free(val);
-		} else if (j - i - 3 >= 8 &&
-		           memcmp(s + i + 2, "filter", 6) == 0 &&
-		           isspace((unsigned char)s[i + 8])) {
+		} else if (j - i - 3 >= 6 &&
+		           memcmp(s + i + 2, "filter", 6) == 0) {
 			char *args_raw, *pat_raw, *text_raw;
 			char *pat_exp, *text_exp, *val;
 			size_t astart;
 			ptrdiff_t comma;
 
-			astart = i + 9;
+			astart = i + 8;
+			while (astart < j - 1 && isspace((unsigned char)s[astart]))
+				astart++;
 			args_raw = xstrndup(s + astart, j - 1 - astart);
 			comma = findargcomma(args_raw, strlen(args_raw));
 			if (comma < 0) {
@@ -347,6 +348,99 @@ expandstr(struct Env *env, const char *s)
 				free(pat_exp);
 				free(text_exp);
 			}
+			k = strlen(val);
+			if (len + k + 1 > cap) {
+				cap = len + k + 1;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, val, k);
+			len += k;
+			free(val);
+		} else if (j - i - 3 >= 10 &&
+		           memcmp(s + i + 2, "filter-out", 10) == 0) {
+			char *args_raw, *pat_raw, *text_raw;
+			char *pat_exp, *text_exp, *val;
+			size_t astart;
+			ptrdiff_t comma;
+
+			astart = i + 12;
+			while (astart < j - 1 && isspace((unsigned char)s[astart]))
+				astart++;
+			args_raw = xstrndup(s + astart, j - 1 - astart);
+			comma = findargcomma(args_raw, strlen(args_raw));
+			if (comma < 0) {
+				evalerr("malformed function arguments", "$(filter-out)");
+				free(args_raw);
+				val = xstrdup("");
+			} else {
+				pat_raw = xstrndup(args_raw, (size_t)comma);
+				text_raw = xstrdup(args_raw + comma + 1);
+				free(args_raw);
+				pat_exp = expandstr(env, pat_raw);
+				text_exp = expandstr(env, text_raw);
+				free(pat_raw);
+				free(text_raw);
+				val = fnfilterout(pat_exp, text_exp);
+				free(pat_exp);
+				free(text_exp);
+			}
+			k = strlen(val);
+			if (len + k + 1 > cap) {
+				cap = len + k + 1;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, val, k);
+			len += k;
+			free(val);
+		} else if (j - i - 3 >= 9 &&
+		           memcmp(s + i + 2, "addprefix", 9) == 0) {
+			char *args_raw, *pre_raw, *names_raw;
+			char *pre_exp, *names_exp, *val;
+			size_t astart;
+			ptrdiff_t comma;
+
+			astart = i + 11;
+			while (astart < j - 1 && isspace((unsigned char)s[astart]))
+				astart++;
+			args_raw = xstrndup(s + astart, j - 1 - astart);
+			comma = findargcomma(args_raw, strlen(args_raw));
+			if (comma < 0) {
+				evalerr("malformed function arguments", "$(addprefix)");
+				free(args_raw);
+				val = xstrdup("");
+			} else {
+				pre_raw = xstrndup(args_raw, (size_t)comma);
+				names_raw = xstrdup(args_raw + comma + 1);
+				free(args_raw);
+				pre_exp = expandstr(env, pre_raw);
+				names_exp = expandstr(env, names_raw);
+				free(pre_raw);
+				free(names_raw);
+				val = fnaddprefix(pre_exp, names_exp);
+				free(pre_exp);
+				free(names_exp);
+			}
+			k = strlen(val);
+			if (len + k + 1 > cap) {
+				cap = len + k + 1;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, val, k);
+			len += k;
+			free(val);
+		} else if (j - i - 3 >= 4 &&
+		           memcmp(s + i + 2, "info", 4) == 0) {
+			char *text_raw, *text_exp, *val;
+			size_t tstart;
+
+			tstart = i + 6;
+			while (tstart < j - 1 && isspace((unsigned char)s[tstart]))
+				tstart++;
+			text_raw = xstrndup(s + tstart, j - 1 - tstart);
+			text_exp = expandstr(env, text_raw);
+			free(text_raw);
+			val = fninfo(text_exp);
+			free(text_exp);
 			k = strlen(val);
 			if (len + k + 1 > cap) {
 				cap = len + k + 1;
@@ -544,9 +638,16 @@ evalnodes(const struct NodeList *in, struct NodeList *out, struct Env *env)
 		case NODE_BLANK:
 			break;
 		case NODE_COMMENT:
-		case NODE_RAW:
 			node.data.raw.text = xstrdup(src->data.raw.text);
 			break;
+		case NODE_RAW: {
+			char *exp;
+
+			exp = expandstr(env, src->data.raw.text);
+			free(exp);
+			node.kind = NODE_BLANK;
+			break;
+		}
 		case NODE_INCLUDE:
 			node.data.include.optional = src->data.include.optional;
 			node.data.include.path = expandstr(env, src->data.include.path);

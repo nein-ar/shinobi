@@ -34,5 +34,8 @@ void evalassign(struct Env *env, const struct AssignNode *in);
 char *fnwildcard(const char *patterns);
 char *fnshell(const char *cmd);
 char *fnfilter(const char *patterns, const char *text);
+char *fnfilterout(const char *patterns, const char *text);
+char *fnaddprefix(const char *prefix, const char *names);
+char *fninfo(const char *text);
 
 #endif

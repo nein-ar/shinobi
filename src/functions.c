@@ -10,23 +10,39 @@
 /* implementations of gnu make builtin functions*/
 
 static int
-matchword(const char *pat, size_t npat, const char *word, size_t nword)
+matchword(const char *patterns, const char *word, size_t nword)
 {
-	const char *pct;
-	size_t pre, suf;
+	size_t p0, p1;
 
-	pct = memchr(pat, '%', npat);
-	if (!pct)
-		return npat == nword && memcmp(pat, word, npat) == 0;
-	pre = (size_t)(pct - pat);
-	suf = npat - pre - 1;
-	if (nword < pre + suf)
-		return 0;
-	if (memcmp(pat, word, pre) != 0)
-		return 0;
-	if (memcmp(pct + 1, word + nword - suf, suf) != 0)
-		return 0;
-	return 1;
+	for (p0 = 0; patterns[p0];) {
+		const char *pat, *pct;
+		size_t npat, pre, suf;
+
+		while (patterns[p0] && isspace((unsigned char)patterns[p0]))
+			p0++;
+		if (!patterns[p0])
+			break;
+		p1 = p0;
+		while (patterns[p1] && !isspace((unsigned char)patterns[p1]))
+			p1++;
+		pat = patterns + p0;
+		npat = p1 - p0;
+		pct = memchr(pat, '%', npat);
+		if (!pct) {
+			if (npat == nword && memcmp(pat, word, npat) == 0)
+				return 1;
+			p0 = p1;
+			continue;
+		}
+		pre = (size_t)(pct - pat);
+		suf = npat - pre - 1;
+		if (nword >= pre + suf &&
+		    memcmp(pat, word, pre) == 0 &&
+		    memcmp(pct + 1, word + nword - suf, suf) == 0)
+			return 1;
+		p0 = p1;
+	}
+	return 0;
 }
 
 char *
@@ -133,7 +149,7 @@ char *
 fnfilter(const char *patterns, const char *text)
 {
 	char *out;
-	size_t cap, len, i, j, p0, p1;
+	size_t cap, len, i, j;
 
 	cap = strlen(text) + 1;
 	if (cap < 64)
@@ -153,19 +169,7 @@ fnfilter(const char *patterns, const char *text)
 		while (text[j] && !isspace((unsigned char)text[j]))
 			j++;
 
-		keep = 0;
-		for (p0 = 0; patterns[p0] && !keep;) {
-			while (patterns[p0] && isspace((unsigned char)patterns[p0]))
-				p0++;
-			if (!patterns[p0])
-				break;
-			p1 = p0;
-			while (patterns[p1] && !isspace((unsigned char)patterns[p1]))
-				p1++;
-			if (matchword(patterns + p0, p1 - p0, text + i, j - i))
-				keep = 1;
-			p0 = p1;
-		}
+		keep = matchword(patterns, text + i, j - i);
 
 		if (keep) {
 			size_t wn, need;
@@ -187,4 +191,101 @@ fnfilter(const char *patterns, const char *text)
 	}
 
 	return out;
+}
+
+char *
+fnfilterout(const char *patterns, const char *text)
+{
+	char *out;
+	size_t cap, len, i, j;
+
+	cap = strlen(text) + 1;
+	if (cap < 64)
+		cap = 64;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+
+	for (i = 0; text[i];) {
+		size_t wn, need;
+
+		while (text[i] && isspace((unsigned char)text[i]))
+			i++;
+		if (!text[i])
+			break;
+		j = i;
+		while (text[j] && !isspace((unsigned char)text[j]))
+			j++;
+		if (matchword(patterns, text + i, j - i)) {
+			i = j;
+			continue;
+		}
+		wn = j - i;
+		need = len + wn + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (len)
+			out[len++] = ' ';
+		memcpy(out + len, text + i, wn);
+		len += wn;
+		out[len] = 0;
+		i = j;
+	}
+
+	return out;
+}
+
+char *
+fnaddprefix(const char *prefix, const char *names)
+{
+	char *out;
+	size_t cap, len, i, j, nprefix;
+
+	nprefix = strlen(prefix);
+	cap = strlen(names) + nprefix + 1;
+	if (cap < 64)
+		cap = 64;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+
+	for (i = 0; names[i];) {
+		size_t wn, need;
+
+		while (names[i] && isspace((unsigned char)names[i]))
+			i++;
+		if (!names[i])
+			break;
+		j = i;
+		while (names[j] && !isspace((unsigned char)names[j]))
+			j++;
+		wn = j - i;
+		need = len + nprefix + wn + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (len)
+			out[len++] = ' ';
+		memcpy(out + len, prefix, nprefix);
+		len += nprefix;
+		memcpy(out + len, names + i, wn);
+		len += wn;
+		out[len] = 0;
+		i = j;
+	}
+
+	return out;
+}
+
+char *
+fninfo(const char *text)
+{
+	fputs(text, stdout);
+	fputc('\n', stdout);
+	return xstrdup("");
 }

@@ -20,6 +20,18 @@ emitrule(FILE *fp, const char *cmd, int id)
 }
 
 static char *
+cleanrecipe(const char *s)
+{
+	while (*s == ' ' || *s == '\t')
+		s++;
+	while (*s == '@' || *s == '+' || *s == '-')
+		s++;
+	while (*s == ' ' || *s == '\t')
+		s++;
+	return xstrdup(s);
+}
+
+static char *
 joinrecipes(const struct Target *t)
 {
 	size_t i;
@@ -27,9 +39,12 @@ joinrecipes(const struct Target *t)
 
 	s = xstrdup("");
 	for (i = 0; i < t->recipes.n; i++) {
+		char *clean;
 		char *next;
 
-		next = s[0] ? cat3(s, " && ", t->recipes.v[i]) : xstrdup(t->recipes.v[i]);
+		clean = cleanrecipe(t->recipes.v[i]);
+		next = s[0] ? cat3(s, " && ", clean) : xstrdup(clean);
+		free(clean);
 		free(s);
 		s = next;
 	}

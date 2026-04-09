@@ -227,6 +227,10 @@ addexprecipes(struct RecipeList *dest, const struct RecipeList *src, struct Env 
 		char *exp;
 
 		exp = expandstr(env, src->v[i]);
+		if (!exp[0]) {
+			free(exp);
+			continue;
+		}
 		dest->v = xrealloc(dest->v, (dest->n + 1) * sizeof(dest->v[0]));
 		dest->v[dest->n++] = exp;
 	}
@@ -400,8 +404,7 @@ addsuffix(struct GraphState *gs, const struct RuleNode *rule)
 	char *from, *to;
 	struct Suffix *sr;
 
-	if (rule->targets.n != 1 || rule->prereqs.n != 0 || rule->order_only.n != 0)
-	{
+	if (rule->targets.n != 1 || rule->prereqs.n != 0 || rule->order_only.n != 0) {
 		addpattern(gs, rule);
 		return;
 	}
@@ -456,6 +459,10 @@ instantiate(struct GraphState *gs, struct Target *t, struct Pattern *p, const ch
 		exp = expandstem(vars, stem);
 		free(vars);
 		free(s);
+		if (!exp[0]) {
+			free(exp);
+			continue;
+		}
 		t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
 		t->recipes.v[t->recipes.n++] = exp;
 	}
@@ -483,6 +490,10 @@ instantiatesuffix(struct GraphState *gs, struct Target *t)
 			vars = expandstr(&env, gs->sufs[i].recipes.v[k]);
 			exp = expandauto(vars, t, stem);
 			free(vars);
+			if (!exp[0]) {
+				free(exp);
+				continue;
+			}
 			t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
 			t->recipes.v[t->recipes.n++] = exp;
 		}

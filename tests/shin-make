@@ -146,4 +146,4 @@ if [ -n "$targets" ]; then
 	IFS=$oldifs
 fi
 
-exec "$@"
+NINJA_STATUS= exec "$@"

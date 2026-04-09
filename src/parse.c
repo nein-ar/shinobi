@@ -601,7 +601,8 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon)
 {
 	struct Node state;
 	const char *rhs;
-	size_t rhsn, split;
+	size_t rhsn, split, semi;
+	char *recipe;
 
 	memset(&state, 0, sizeof(state));
 	state.kind = NODE_RULE;
@@ -612,6 +613,19 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon)
 
 	rhs = s + colon + 1;
 	rhsn = n - colon - 1;
+	semi = (size_t)findtop(rhs, rhsn, ';');
+	if (semi != (size_t)-1) {
+		recipe = trimdup(rhs + semi + 1, rhsn - semi - 1);
+		if (recipe[0]) {
+			state.data.rule.recipes.v =
+			    xrealloc(state.data.rule.recipes.v,
+			             (state.data.rule.recipes.n + 1) * sizeof(state.data.rule.recipes.v[0]));
+			state.data.rule.recipes.v[state.data.rule.recipes.n++] = recipe;
+		} else {
+			free(recipe);
+		}
+		rhsn = semi;
+	}
 	split = (size_t)findtop(rhs, rhsn, '|');
 	if (split != (size_t)-1) {
 		splitwords(&state.data.rule.prereqs, rhs, split);
@@ -619,6 +633,19 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon)
 	} else {
 		splitwords(&state.data.rule.prereqs, rhs, rhsn);
 	}
+	return state;
+}
+
+static struct Node
+parseexpr(const struct PreLine *line, const char *s)
+{
+	struct Node state;
+
+	memset(&state, 0, sizeof(state));
+	state.kind = NODE_RAW;
+	state.loc.line0 = line->line0;
+	state.loc.line1 = line->line1;
+	state.data.raw.text = xstrndup(s, strlen(s));
 	return state;
 }
 
@@ -721,6 +748,11 @@ parseline(const struct PreLine *line)
 	}
 	if (as.ok) {
 		state = parseassign(line, trim, n, 0, as, 0, 0);
+		free(trim);
+		return state;
+	}
+	if (trim[0] == '$' && (trim[1] == '(' || trim[1] == '{')) {
+		state = parseexpr(line, trim);
 		free(trim);
 		return state;
 	}
