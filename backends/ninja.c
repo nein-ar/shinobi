@@ -37,12 +37,70 @@ joinrecipes(const struct Target *t)
 }
 
 static char *
+translateauto(const char *s, const struct Target *t)
+{
+	size_t i, n, cap, len;
+	char *out;
+
+	n = strlen(s);
+	cap = n + 1;
+	len = 0;
+	out = xmalloc(cap);
+	for (i = 0; i < n; i++) {
+		const char *val;
+		size_t vlen;
+
+		if (s[i] != '$' || i + 1 >= n) {
+			if (len + 2 > cap) {
+				cap *= 2;
+				out = xrealloc(out, cap);
+			}
+			out[len++] = s[i];
+			continue;
+		}
+
+		val = 0;
+		if (s[i + 1] == '$') {
+			val = "$$";
+		} else if (s[i + 1] == '@') {
+			val = "$out";
+		} else if (s[i + 1] == '<') {
+			val = t->prereqs.n == 1 ? "$in" : (t->prereqs.n ? t->prereqs.v[0] : "");
+		} else if (s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') {
+			val = "$in";
+		}
+
+		if (!val) {
+			if (len + 2 > cap) {
+				cap *= 2;
+				out = xrealloc(out, cap);
+			}
+			out[len++] = s[i];
+			continue;
+		}
+
+		vlen = strlen(val);
+		if (len + vlen + 1 > cap) {
+			cap = len + vlen + (n - i) + 1;
+			out = xrealloc(out, cap);
+		}
+		memcpy(out + len, val, vlen);
+		len += vlen;
+		i++;
+	}
+	out[len] = 0;
+	return out;
+}
+
+static char *
 rulecmd(const struct Target *t)
 {
-	char *cmd;
+	char *cmd, *xlat;
 
 	cmd = joinrecipes(t);
-	return cmd;
+	xlat = translateauto(cmd, t);
+	free(cmd);
+	return xlat;
 }
 
 static int

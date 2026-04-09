@@ -182,6 +182,42 @@ joinprereqs(const struct Target *t)
 	return joined;
 }
 
+static char *
+expandstem(const char *s, const char *stem)
+{
+	size_t i, n, cap, len;
+	char *out;
+
+	n = strlen(s);
+	cap = n + 1;
+	len = 0;
+	out = xmalloc(cap);
+	for (i = 0; i < n; i++) {
+		if (s[i] == '$' && i + 1 < n && s[i + 1] == '*') {
+			size_t slen;
+
+			slen = stem ? strlen(stem) : 0;
+			if (len + slen + 1 > cap) {
+				cap = len + slen + (n - i) + 1;
+				out = xrealloc(out, cap);
+			}
+			if (slen) {
+				memcpy(out + len, stem, slen);
+				len += slen;
+			}
+			i++;
+			continue;
+		}
+		if (len + 2 > cap) {
+			cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		out[len++] = s[i];
+	}
+	out[len] = 0;
+	return out;
+}
+
 static void
 addexprecipes(struct RecipeList *dest, const struct RecipeList *src, struct Env *env)
 {
@@ -417,7 +453,7 @@ instantiate(struct GraphState *gs, struct Target *t, struct Pattern *p, const ch
 
 		s = applystem(p->recipes.v[i], stem);
 		vars = expandstr(&env, s);
-		exp = expandauto(vars, t, stem);
+		exp = expandstem(vars, stem);
 		free(vars);
 		free(s);
 		t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
@@ -511,17 +547,6 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 			}
 		}
 		start = current_n;
-	}
-
-	for (i = 0; i < graph->n; i++) {
-		struct Target *t = &graph->v[i];
-		size_t k;
-
-		for (k = 0; k < t->recipes.n; k++) {
-			char *exp = expandauto(t->recipes.v[k], t, 0);
-			free(t->recipes.v[k]);
-			t->recipes.v[k] = exp;
-		}
 	}
 
 	for (i = 0; i < gs.npats; i++) {
