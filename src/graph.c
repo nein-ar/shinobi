@@ -47,6 +47,12 @@ struct Pattern {
 	struct RecipeList recipes;
 };
 
+struct Suffix {
+	char *from;
+	char *to;
+	struct RecipeList recipes;
+};
+
 struct TAssign {
 	struct StrList targets;
 	char *lhs;
@@ -61,6 +67,8 @@ struct GraphState {
 	size_t nrules;
 	struct Pattern *pats;
 	size_t npats;
+	struct Suffix *sufs;
+	size_t nsufs;
 	struct TAssign *tas;
 	size_t ntas;
 };
@@ -93,6 +101,19 @@ matchpat(const char *pat, const char *name)
 	if (memcmp(p + 1, name + n - suf, suf) != 0)
 		return 0;
 	return xstrndup(name + pre, n - pre - suf);
+}
+
+static int
+matchsuf(const char *suf, const char *name, char **stem)
+{
+	size_t nsuf, nname;
+
+	nsuf = strlen(suf);
+	nname = strlen(name);
+	if (nname < nsuf || strcmp(name + nname - nsuf, suf) != 0)
+		return 0;
+	*stem = xstrndup(name, nname - nsuf);
+	return 1;
 }
 
 static int
@@ -129,6 +150,21 @@ applystem(const char *s, const char *stem)
 	memcpy(out + pre + stemlen, p + 1, suf);
 	out[pre + stemlen + suf] = 0;
 	return out;
+}
+
+static int
+issuffix(const char *s, char **from, char **to)
+{
+	const char *mid;
+
+	if (!s || s[0] != '.')
+		return 0;
+	mid = strchr(s + 1, '.');
+	if (!mid || mid == s + 1 || !mid[1] || strchr(mid + 1, '.'))
+		return 0;
+	*from = xstrndup(s, (size_t)(mid - s));
+	*to = xstrdup(mid);
+	return 1;
 }
 
 static char *
@@ -323,6 +359,29 @@ addpattern(struct GraphState *gs, const struct RuleNode *rule)
 }
 
 static void
+addsuffix(struct GraphState *gs, const struct RuleNode *rule)
+{
+	char *from, *to;
+	struct Suffix *sr;
+
+	if (rule->targets.n != 1 || rule->prereqs.n != 0 || rule->order_only.n != 0)
+	{
+		addpattern(gs, rule);
+		return;
+	}
+	if (!issuffix(rule->targets.v[0], &from, &to)) {
+		addpattern(gs, rule);
+		return;
+	}
+	gs->sufs = xrealloc(gs->sufs, (gs->nsufs + 1) * sizeof(gs->sufs[0]));
+	sr = &gs->sufs[gs->nsufs++];
+	memset(sr, 0, sizeof(*sr));
+	sr->from = from;
+	sr->to = to;
+	addrecipes(&sr->recipes, &rule->recipes);
+}
+
+static void
 addtassign(struct GraphState *gs, const struct AssignNode *assign)
 {
 	struct TAssign *ta;
@@ -367,6 +426,37 @@ instantiate(struct GraphState *gs, struct Target *t, struct Pattern *p, const ch
 	freeenv(&env);
 }
 
+static int
+instantiatesuffix(struct GraphState *gs, struct Target *t)
+{
+	size_t i, k;
+
+	for (i = 0; i < gs->nsufs; i++) {
+		char *stem, *src;
+		struct Env env;
+
+		if (!matchsuf(gs->sufs[i].to, t->name, &stem))
+			continue;
+		src = cat3(stem, "", gs->sufs[i].from);
+		t->prereqs.v = xrealloc(t->prereqs.v, (t->prereqs.n + 1) * sizeof(t->prereqs.v[0]));
+		t->prereqs.v[t->prereqs.n++] = src;
+		targetenv(gs, &env, t->name);
+		for (k = 0; k < gs->sufs[i].recipes.n; k++) {
+			char *vars, *exp;
+
+			vars = expandstr(&env, gs->sufs[i].recipes.v[k]);
+			exp = expandauto(vars, t, stem);
+			free(vars);
+			t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
+			t->recipes.v[t->recipes.n++] = exp;
+		}
+		freeenv(&env);
+		free(stem);
+		return 1;
+	}
+	return 0;
+}
+
 int
 buildgraph(const struct Ast *ast, struct Graph *graph)
 {
@@ -390,7 +480,7 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 	}
 
 	for (i = 0; i < gs.nrules; i++)
-		addpattern(&gs, gs.rules[i]);
+		addsuffix(&gs, gs.rules[i]);
 
 	start = 0;
 	while (start < graph->n) {
@@ -406,6 +496,8 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 						break;
 					}
 				}
+				if (t->recipes.n == 0)
+					instantiatesuffix(&gs, t);
 			}
 			for (j = 0; j < t->prereqs.n; j++) {
 				if (!findtarget(graph, t->prereqs.v[j])) {
@@ -438,6 +530,11 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 		freestrs(&gs.pats[i].order_only);
 		freerecipes(&gs.pats[i].recipes);
 	}
+	for (i = 0; i < gs.nsufs; i++) {
+		free(gs.sufs[i].from);
+		free(gs.sufs[i].to);
+		freerecipes(&gs.sufs[i].recipes);
+	}
 	for (i = 0; i < gs.ntas; i++) {
 		freestrs(&gs.tas[i].targets);
 		free(gs.tas[i].lhs);
@@ -445,6 +542,7 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 	}
 	free(gs.tas);
 	free(gs.pats);
+	free(gs.sufs);
 	free(gs.rules);
 	freeenv(&gs.env);
 

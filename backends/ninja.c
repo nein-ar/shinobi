@@ -20,23 +20,6 @@ emitrule(FILE *fp, const char *cmd, int id)
 }
 
 static char *
-joinprereqs(const struct Target *t)
-{
-	size_t i;
-	char *s;
-
-	s = xstrdup("");
-	for (i = 0; i < t->prereqs.n; i++) {
-		char *next;
-
-		next = s[0] ? cat3(s, " ", t->prereqs.v[i]) : xstrdup(t->prereqs.v[i]);
-		free(s);
-		s = next;
-	}
-	return s;
-}
-
-static char *
 joinrecipes(const struct Target *t)
 {
 	size_t i;
@@ -54,57 +37,11 @@ joinrecipes(const struct Target *t)
 }
 
 static char *
-replaceall(const char *s, const char *from, const char *to)
-{
-	size_t nfrom, nto, ns, count, i, j;
-	char *out;
-	const char *p;
-
-	if (!from || !from[0])
-		return xstrdup(s);
-	nfrom = strlen(from);
-	nto = strlen(to);
-	ns = strlen(s);
-	count = 0;
-	for (p = s; (p = strstr(p, from)) != 0; p += nfrom)
-		count++;
-	out = xmalloc(ns + count * (nto - nfrom) + 1);
-	for (i = 0, j = 0; i < ns;) {
-		if (i + nfrom <= ns && memcmp(s + i, from, nfrom) == 0) {
-			memcpy(out + j, to, nto);
-			j += nto;
-			i += nfrom;
-			continue;
-		}
-		out[j++] = s[i++];
-	}
-	out[j] = 0;
-	return out;
-}
-
-static char *
 rulecmd(const struct Target *t)
 {
-	char *cmd, *deps, *tmp;
+	char *cmd;
 
 	cmd = joinrecipes(t);
-	if (!cmd[0])
-		return cmd;
-	tmp = replaceall(cmd, t->name, "$out");
-	free(cmd);
-	cmd = tmp;
-	deps = joinprereqs(t);
-	if (deps[0]) {
-		tmp = replaceall(cmd, deps, "$in");
-		free(cmd);
-		cmd = tmp;
-		if (t->prereqs.n == 1) {
-			tmp = replaceall(cmd, t->prereqs.v[0], "$in");
-			free(cmd);
-			cmd = tmp;
-		}
-	}
-	free(deps);
 	return cmd;
 }
 
