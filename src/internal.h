@@ -21,8 +21,13 @@ char *xstrdup(const char *s);
 void addnode(struct NodeList *list, struct Node node);
 void splitwords(struct StrList *out, const char *s, size_t n);
 char *cat3(const char *a, const char *b, const char *c);
+void addwords(struct StrList *dest, const struct StrList *src);
+void addrecipes(struct RecipeList *dest, const struct RecipeList *src);
 void freestrs(struct StrList *list);
 void freerecipes(struct RecipeList *list);
+void envsetvar(struct Env *env, const char *name, char *val, int simple);
+struct Target *findtarget(struct Graph *graph, const char *name);
+const struct Target *findctarget(const struct Graph *graph, const char *name);
 
 struct Var *findvar(struct Env *env, const char *name);
 char *expandstr(struct Env *env, const char *s);

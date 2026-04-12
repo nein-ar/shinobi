@@ -51,6 +51,7 @@ joinrecipes(const struct Target *t)
 	return s;
 }
 
+/*turn remaining automatic vars into ninja equivalents*/ 
 static char *
 translateauto(const char *s, const struct Target *t)
 {
@@ -130,24 +131,12 @@ findrule(struct Rule *rules, size_t n, const char *cmd)
 	return 0;
 }
 
-static const struct Target *
-findtarget(const struct Graph *graph, const char *name)
-{
-	size_t i;
-
-	for (i = 0; i < graph->n; i++) {
-		if (strcmp(graph->v[i].name, name) == 0)
-			return &graph->v[i];
-	}
-	return 0;
-}
-
 static const char *
 defaulttarget(const struct Graph *graph)
 {
 	size_t i;
 
-	if (findtarget(graph, "all"))
+	if (findctarget(graph, "all"))
 		return "all";
 	for (i = 0; i < graph->n; i++) {
 		if (strcmp(graph->v[i].name, "clean") == 0 || strcmp(graph->v[i].name, "fmt") == 0)

@@ -74,6 +74,52 @@ addnode(struct NodeList *list, struct Node node)
 }
 
 void
+addwords(struct StrList *dest, const struct StrList *src)
+{
+	size_t i;
+
+	for (i = 0; i < src->n; i++) {
+		dest->v = xrealloc(dest->v, (dest->n + 1) * sizeof(dest->v[0]));
+		dest->v[dest->n++] = xstrdup(src->v[i]);
+	}
+}
+
+void
+addrecipes(struct RecipeList *dest, const struct RecipeList *src)
+{
+	size_t i;
+
+	for (i = 0; i < src->n; i++) {
+		dest->v = xrealloc(dest->v, (dest->n + 1) * sizeof(dest->v[0]));
+		dest->v[dest->n++] = xstrdup(src->v[i]);
+	}
+}
+
+static const struct Target *
+findtarget0(const struct Graph *graph, const char *name)
+{
+	size_t i;
+
+	for (i = 0; i < graph->n; i++) {
+		if (strcmp(graph->v[i].name, name) == 0)
+			return &graph->v[i];
+	}
+	return 0;
+}
+
+struct Target *
+findtarget(struct Graph *graph, const char *name)
+{
+	return (struct Target *)findtarget0(graph, name);
+}
+
+const struct Target *
+findctarget(const struct Graph *graph, const char *name)
+{
+	return findtarget0(graph, name);
+}
+
+void
 freestrs(struct StrList *list)
 {
 	size_t i;
@@ -99,4 +145,23 @@ freerecipes(struct RecipeList *list)
 	free(list->v);
 	list->v = 0;
 	list->n = 0;
+}
+
+void
+envsetvar(struct Env *env, const char *name, char *val, int simple)
+{
+	struct Var *v;
+
+	v = findvar(env, name);
+	if (v) {
+		free(v->val);
+		v->val = val;
+		v->simple = simple;
+		return;
+	}
+	env->v = xrealloc(env->v, (env->n + 1) * sizeof(env->v[0]));
+	env->v[env->n].name = xstrdup(name);
+	env->v[env->n].val = val;
+	env->v[env->n].simple = simple;
+	env->n++;
 }

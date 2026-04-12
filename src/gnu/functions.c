@@ -285,7 +285,7 @@ fnaddprefix(const char *prefix, const char *names)
 char *
 fninfo(const char *text)
 {
-	fputs(text, stdout);
-	fputc('\n', stdout);
+	fputs(text, stderr);
+	fputc('\n', stderr);
 	return xstrdup("");
 }

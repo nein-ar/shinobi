@@ -469,40 +469,6 @@ expandstr(struct Env *env, const char *s)
 	return out;
 }
 
-static void
-setvar(struct Env *env, const char *name, char *val, int simple)
-{
-	struct Var *v;
-
-	v = findvar(env, name);
-	if (v) {
-		free(v->val);
-		v->val = val;
-		v->simple = simple;
-		return;
-	}
-	env->v = xrealloc(env->v, (env->n + 1) * sizeof(env->v[0]));
-	env->v[env->n].name = xstrdup(name);
-	env->v[env->n].val = val;
-	env->v[env->n].simple = simple;
-	env->n++;
-}
-
-void
-seedenv(struct Env *env)
-{
-	setvar(env, "CC", xstrdup("cc"), 1);
-	setvar(env, "CXX", xstrdup("c++"), 1);
-	setvar(env, "CPP", xstrdup("$(CC) -E"), 0);
-	setvar(env, "AR", xstrdup("ar"), 1);
-	setvar(env, "ARFLAGS", xstrdup("-rv"), 1);
-	setvar(env, "AS", xstrdup("as"), 1);
-	setvar(env, "LD", xstrdup("ld"), 1);
-	setvar(env, "LEX", xstrdup("lex"), 1);
-	setvar(env, "YACC", xstrdup("yacc"), 1);
-	setvar(env, "SHELL", xstrdup("/bin/sh"), 1);
-}
-
 void
 freeenv(struct Env *env)
 {
@@ -541,19 +507,19 @@ evalassign(struct Env *env, const struct AssignNode *in)
 
 	switch (in->op) {
 	case ASSIGN_EQ:
-		setvar(env, in->lhs, xstrdup(in->rhs), 0);
+		envsetvar(env, in->lhs, xstrdup(in->rhs), 0);
 		break;
 	case ASSIGN_COLON_EQ:
-		setvar(env, in->lhs, expandstr(env, in->rhs), 1);
+		envsetvar(env, in->lhs, expandstr(env, in->rhs), 1);
 		break;
 	case ASSIGN_QMARK_EQ:
 		if (!findvar(env, in->lhs))
-			setvar(env, in->lhs, xstrdup(in->rhs), 0);
+			envsetvar(env, in->lhs, xstrdup(in->rhs), 0);
 		break;
 	case ASSIGN_PLUS_EQ:
 		v = findvar(env, in->lhs);
 		if (!v) {
-			setvar(env, in->lhs, xstrdup(in->rhs), 0);
+			envsetvar(env, in->lhs, xstrdup(in->rhs), 0);
 			break;
 		}
 		rhs = v->simple ? expandstr(env, in->rhs) : xstrdup(in->rhs);
@@ -563,7 +529,7 @@ evalassign(struct Env *env, const struct AssignNode *in)
 		v->val = joined;
 		break;
 	case ASSIGN_BANG_EQ:
-		setvar(env, in->lhs, expandstr(env, in->rhs), 1);
+		envsetvar(env, in->lhs, expandstr(env, in->rhs), 1);
 		break;
 	}
 }
