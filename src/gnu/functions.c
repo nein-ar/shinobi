@@ -15,8 +15,10 @@ matchword(const char *patterns, const char *word, size_t nword)
 	size_t p0, p1;
 
 	for (p0 = 0; patterns[p0];) {
-		const char *pat, *pct;
-		size_t npat, pre, suf;
+		const char *pat;
+		char *cooked;
+		size_t npat, i, n, pct, pre, suf;
+		int haspct;
 
 		while (patterns[p0] && isspace((unsigned char)patterns[p0]))
 			p0++;
@@ -27,19 +29,41 @@ matchword(const char *patterns, const char *word, size_t nword)
 			p1++;
 		pat = patterns + p0;
 		npat = p1 - p0;
-		pct = memchr(pat, '%', npat);
-		if (!pct) {
-			if (npat == nword && memcmp(pat, word, npat) == 0)
+		cooked = xmalloc(npat + 1);
+		n = 0;
+		pct = 0;
+		haspct = 0;
+		for (i = 0; i < npat; i++) {
+			if (pat[i] == '\\' && i + 1 < npat && (pat[i + 1] == '\\' || pat[i + 1] == '%')) {
+				cooked[n++] = pat[++i];
+				continue;
+			}
+			if (pat[i] == '%' && !haspct) {
+				pct = n;
+				haspct = 1;
+				continue;
+			}
+			cooked[n++] = pat[i];
+		}
+		cooked[n] = 0;
+		if (!haspct) {
+			if (n == nword && memcmp(cooked, word, n) == 0) {
+				free(cooked);
 				return 1;
+			}
+			free(cooked);
 			p0 = p1;
 			continue;
 		}
-		pre = (size_t)(pct - pat);
-		suf = npat - pre - 1;
+		pre = pct;
+		suf = n - pre;
 		if (nword >= pre + suf &&
-		    memcmp(pat, word, pre) == 0 &&
-		    memcmp(pct + 1, word + nword - suf, suf) == 0)
+		    memcmp(cooked, word, pre) == 0 &&
+		    memcmp(cooked + pre, word + nword - suf, suf) == 0) {
+			free(cooked);
 			return 1;
+		}
+		free(cooked);
 		p0 = p1;
 	}
 	return 0;
