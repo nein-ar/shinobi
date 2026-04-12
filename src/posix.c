@@ -177,8 +177,18 @@ collectsufrule(struct SufRules *rules, const struct RuleNode *rule)
 	if (rule->targets.n != 1 || rule->prereqs.n != 0 || rule->order_only.n != 0)
 		return 0;
 	if (issinglesuf(rule->targets.v[0], &from)) {
+		size_t k;
 		struct SingleSufRule *sr;
 
+		for (k = 0; k < rules->nsinglesuf; k++) {
+			if (strcmp(rules->singlesuf[k].from, from) == 0) {
+				free(from);
+				freerecipes(&rules->singlesuf[k].recipes);
+				memset(&rules->singlesuf[k].recipes, 0, sizeof(rules->singlesuf[k].recipes));
+				addrecipes(&rules->singlesuf[k].recipes, &rule->recipes);
+				return 1;
+			}
+		}
 		rules->singlesuf = xrealloc(rules->singlesuf,
 		                            (rules->nsinglesuf + 1) * sizeof(rules->singlesuf[0]));
 		sr = &rules->singlesuf[rules->nsinglesuf++];
@@ -189,6 +199,21 @@ collectsufrule(struct SufRules *rules, const struct RuleNode *rule)
 	}
 	if (!issuf(rule->targets.v[0], &from, &to))
 		return 0;
+	{
+		size_t k;
+
+		for (k = 0; k < rules->nsufs; k++) {
+			if (strcmp(rules->sufs[k].from, from) == 0 &&
+			    strcmp(rules->sufs[k].to, to) == 0) {
+				free(from);
+				free(to);
+				freerecipes(&rules->sufs[k].recipes);
+				memset(&rules->sufs[k].recipes, 0, sizeof(rules->sufs[k].recipes));
+				addrecipes(&rules->sufs[k].recipes, &rule->recipes);
+				return 1;
+			}
+		}
+	}
 	rules->sufs = xrealloc(rules->sufs, (rules->nsufs + 1) * sizeof(rules->sufs[0]));
 	memset(&rules->sufs[rules->nsufs], 0, sizeof(rules->sufs[rules->nsufs]));
 	rules->sufs[rules->nsufs].from = from;
@@ -213,7 +238,9 @@ instsufrule(const struct SufRules *rules,
 			continue;
 		src = cat3(stem, "", rules->sufs[i].from);
 		t->prereqs.v = xrealloc(t->prereqs.v, (t->prereqs.n + 1) * sizeof(t->prereqs.v[0]));
-		t->prereqs.v[t->prereqs.n++] = src;
+		memmove(t->prereqs.v + 1, t->prereqs.v, t->prereqs.n * sizeof(t->prereqs.v[0]));
+		t->prereqs.v[0] = src;
+		t->prereqs.n++;
 		for (k = 0; k < rules->sufs[i].recipes.n; k++) {
 			char *vars, *exp;
 
@@ -242,7 +269,9 @@ instsufrule(const struct SufRules *rules,
 			continue;
 		}
 		t->prereqs.v = xrealloc(t->prereqs.v, (t->prereqs.n + 1) * sizeof(t->prereqs.v[0]));
-		t->prereqs.v[t->prereqs.n++] = src;
+		memmove(t->prereqs.v + 1, t->prereqs.v, t->prereqs.n * sizeof(t->prereqs.v[0]));
+		t->prereqs.v[0] = src;
+		t->prereqs.n++;
 		for (k = 0; k < rules->singlesuf[i].recipes.n; k++) {
 			char *vars, *exp;
 

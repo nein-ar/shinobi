@@ -185,9 +185,8 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 		for (i = start; i < current_n; i++) {
 			struct Target *t = &graph->v[i];
 			size_t nprereqs;
-			/* for placeholder targets with no recipe or prereqs,
-			 * try a pattern rule or suffix rule */
-			if (t->recipes.n == 0 && t->prereqs.n == 0 && t->order_only.n == 0) {
+			/* for targets with no recipe, try a pattern rule or suffix rule */
+			if (t->recipes.n == 0) {
 				int matched;
 				struct Env env;
 

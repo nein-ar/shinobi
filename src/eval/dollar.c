@@ -291,15 +291,15 @@ struct func {
 };
 
 static const struct func funcs[] = {
-	{"wildcard",   1, {.f1 = fnwildcard}},
-	{"shell",      1, {.f1 = fnshell}},
-	{"sort",       1, {.f1 = fnsort}},
-	{"info",       1, {.f1 = fninfo}},
-	{"filter-out", 2, {.f2 = fnfilterout}},
-	{"filter",     2, {.f2 = fnfilter}},
-	{"addprefix",  2, {.f2 = fnaddprefix}},
-	{"addsuffix",  2, {.f2 = fnaddsuffix}},
-	{0, 0, {.f1 = 0}},
+    {"wildcard", 1, {.f1 = fnwildcard}},
+    {"shell", 1, {.f1 = fnshell}},
+    {"sort", 1, {.f1 = fnsort}},
+    {"info", 1, {.f1 = fninfo}},
+    {"filter-out", 2, {.f2 = fnfilterout}},
+    {"filter", 2, {.f2 = fnfilter}},
+    {"addprefix", 2, {.f2 = fnaddprefix}},
+    {"addsuffix", 2, {.f2 = fnaddsuffix}},
+    {0, 0, {.f1 = 0}},
 };
 
 static char *
