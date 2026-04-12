@@ -147,7 +147,6 @@ evalnodes(const struct NodeList *in, struct NodeList *out, struct Env *env)
 {
 	size_t i;
 
-	memset(out, 0, sizeof(*out));
 	for (i = 0; i < in->n; i++) {
 		const struct Node *src;
 		struct Node node;
@@ -213,6 +212,7 @@ eval(const struct Ast *ast, struct Ast *out)
 	struct Env env;
 	int rc;
 
+	memset(out, 0, sizeof(*out));
 	memset(&env, 0, sizeof(env));
 	seedenv(&env);
 	resetevalerrs();

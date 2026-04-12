@@ -22,13 +22,25 @@ emitrule(FILE *fp, const char *cmd, int id)
 static char *
 cleanrecipe(const char *s)
 {
+	size_t n;
+
 	while (*s == ' ' || *s == '\t')
 		s++;
-	while (*s == '@' || *s == '+' || *s == '-')
-		s++;
+	while (*s == '@' || *s == '+' || *s == '-') {
+		char next = s[1];
+
+		if (next == '@' || next == '+' || next == '-' ||
+		    next == ' ' || next == '\t' || next == '\0')
+			s++;
+		else
+			break;
+	}
 	while (*s == ' ' || *s == '\t')
 		s++;
-	return xstrdup(s);
+	n = strlen(s);
+	while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t'))
+		n--;
+	return xstrndup(s, n);
 }
 
 static char *

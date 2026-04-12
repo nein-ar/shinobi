@@ -259,11 +259,19 @@ expandsubstref(struct Env *env, const char *s, size_t colon, size_t eq, size_t n
 	char *name, *from, *to, *val;
 	struct Var *v;
 
-	name = xstrndup(s, colon);
-	from = xstrndup(s + colon + 1, eq - colon - 1);
-	to = xstrndup(s + eq + 1, n - eq - 1);
-	v = findvar(env, name);
-	free(name);
+	{
+		char *toraw, *fromraw;
+
+		name = xstrndup(s, colon);
+		fromraw = xstrndup(s + colon + 1, eq - colon - 1);
+		toraw = xstrndup(s + eq + 1, n - eq - 1);
+		from = expandstr(env, fromraw);
+		to = expandstr(env, toraw);
+		free(fromraw);
+		free(toraw);
+		v = findvar(env, name);
+		free(name);
+	}
 	if (v) {
 		char *base;
 
@@ -280,6 +288,7 @@ expandsubstref(struct Env *env, const char *s, size_t colon, size_t eq, size_t n
 
 typedef char *(*fn1_t)(const char *);
 typedef char *(*fn2_t)(const char *, const char *);
+typedef char *(*fn3_t)(const char *, const char *, const char *);
 
 struct func {
 	const char *name;
@@ -287,19 +296,26 @@ struct func {
 	union {
 		fn1_t f1;
 		fn2_t f2;
+		fn3_t f3;
 	} fn;
 };
 
 static const struct func funcs[] = {
-    {"wildcard", 1, {.f1 = fnwildcard}},
-    {"shell", 1, {.f1 = fnshell}},
-    {"sort", 1, {.f1 = fnsort}},
-    {"info", 1, {.f1 = fninfo}},
-    {"filter-out", 2, {.f2 = fnfilterout}},
-    {"filter", 2, {.f2 = fnfilter}},
-    {"addprefix", 2, {.f2 = fnaddprefix}},
-    {"addsuffix", 2, {.f2 = fnaddsuffix}},
-    {0, 0, {.f1 = 0}},
+	{"wildcard",   1, {.f1 = fnwildcard}},
+	{"shell",      1, {.f1 = fnshell}},
+	{"sort",       1, {.f1 = fnsort}},
+	{"info",       1, {.f1 = fninfo}},
+	{"notdir",     1, {.f1 = fnnotdir}},
+	{"dir",        1, {.f1 = fndir}},
+	{"basename",   1, {.f1 = fnbasename}},
+	{"filter-out", 2, {.f2 = fnfilterout}},
+	{"filter",     2, {.f2 = fnfilter}},
+	{"addprefix",  2, {.f2 = fnaddprefix}},
+	{"addsuffix",  2, {.f2 = fnaddsuffix}},
+	{"subst",      3, {.f3 = fnsubst}},
+	{"patsubst",   3, {.f3 = fnpatsubst}},
+	{"if",         3, {.f3 = fnif}},
+	{0, 0, {.f1 = 0}},
 };
 
 static char *
@@ -325,7 +341,7 @@ funcref(struct Env *env, const char *s, size_t n)
 			free(raw);
 			val = f->fn.f1(exp);
 			free(exp);
-		} else {
+		} else if (f->arity == 2) {
 			char *args, *lhs_raw, *rhs_raw, *lhs_exp, *rhs_exp, *detail;
 			ptrdiff_t comma;
 
@@ -348,6 +364,41 @@ funcref(struct Env *env, const char *s, size_t n)
 			val = f->fn.f2(lhs_exp, rhs_exp);
 			free(lhs_exp);
 			free(rhs_exp);
+		} else {
+			char *args, *a1r, *a2r, *a3r, *a1e, *a2e, *a3e, *detail;
+			ptrdiff_t c1, c2;
+			size_t rest;
+
+			args = xstrndup(s + start, n - start);
+			c1 = findargcomma(args, strlen(args));
+			if (c1 < 0) {
+				detail = cat3("$(", f->name, ")");
+				evalerr("malformed function arguments", detail);
+				free(detail);
+				free(args);
+				return xstrdup("");
+			}
+			a1r = xstrndup(args, (size_t)c1);
+			rest = (size_t)c1 + 1;
+			c2 = findargcomma(args + rest, strlen(args + rest));
+			if (c2 < 0) {
+				a2r = xstrdup(args + rest);
+				a3r = xstrdup("");
+			} else {
+				a2r = xstrndup(args + rest, (size_t)c2);
+				a3r = xstrdup(args + rest + (size_t)c2 + 1);
+			}
+			free(args);
+			a1e = expandstr(env, a1r);
+			a2e = expandstr(env, a2r);
+			a3e = expandstr(env, a3r);
+			free(a1r);
+			free(a2r);
+			free(a3r);
+			val = f->fn.f3(a1e, a2e, a3e);
+			free(a1e);
+			free(a2e);
+			free(a3e);
 		}
 		return val;
 	}
