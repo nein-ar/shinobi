@@ -1,4 +1,5 @@
 #include "shinobi.h"
+#include "graphviz.h"
 #include "ninja.h"
 
 #include <stdio.h>
@@ -212,6 +213,7 @@ main(int argc, char **argv)
 	const char *path;
 	char *src;
 	int dump_ast;
+	int dump_dot;
 	int dump_graph;
 	int have_path;
 	int i;
@@ -221,11 +223,14 @@ main(int argc, char **argv)
 
 	path = "Makefile";
 	dump_ast = 0;
+	dump_dot = 0;
 	dump_graph = 0;
 	have_path = 0;
 	for (i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "-a") == 0) {
 			dump_ast = 1;
+		} else if (strcmp(argv[i], "-d") == 0) {
+			dump_dot = 1;
 		} else if (strcmp(argv[i], "-g") == 0) {
 			dump_graph = 1;
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
@@ -269,6 +274,16 @@ main(int argc, char **argv)
 	}
 	if (dump_graph)
 		dumpgraph(&graph);
+	if (dump_dot) {
+		if (gengraphviz(&graph, "build.dot") < 0) {
+			fprintf(stderr, "graphviz generation error\n");
+			freegraph(&graph);
+			freeast(&out);
+			freeast(&ast);
+			free(src);
+			return 1;
+		}
+	}
 	if (genninja(&graph, "build.ninja") < 0) {
 		fprintf(stderr, "ninja generation error\n");
 		freegraph(&graph);
