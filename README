@@ -1,10 +1,20 @@
 shinobi
 -------
 
-a small parser for a small subset of gnu make that generates ninja.
-the end goal is 100% gnu make compatibility.
+shinobi is a compiler for makefiles. it parses, expands, and generates
+build graphs. the graph can then be used to emit some backend. right
+now there is two backends, ninja (for actually building stuff) and 
+graphviz dot, for vizualisation.
 
-it is implemented in C. the perl in this repo is just the gnu make 
+the end goal is to be 99% compatible with both posix and gnu style
+makefiles. right now this is not close to being true; only a subset 
+of make grammar is supported, enough to parse very simple makefiles
+(like this project's own makefile)
+
+if you want to help out, there's lots to do. feel free to make a 
+contibution.
+
+it is implemented in C99. the perl in this repo is just the gnu make 
 test suite.
 
 this is public domain software
