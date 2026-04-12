@@ -135,7 +135,7 @@ pattargetexists(const struct Graph *graph, const char *name)
 	t = findctarget(graph, name);
 	if (!t)
 		return 0;
-	return t->recipes.n > 0 || t->prereqs.n > 0 || t->order_only.n > 0;
+	return t->recipes.n > 0;
 }
 
 static int
@@ -171,12 +171,17 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 			free(stem);
 			continue;
 		}
-		for (j = 0; j < rules->v[i].prereqs.n; j++) {
-			char *s;
-
-			s = applystem(rules->v[i].prereqs.v[j], stem);
-			t->prereqs.v = xrealloc(t->prereqs.v, (t->prereqs.n + 1) * sizeof(t->prereqs.v[0]));
-			t->prereqs.v[t->prereqs.n++] = s;
+		/* prepend so $< is the pattern source, not an extra dep
+		 * added by an explicit rule for the same target */
+		if (rules->v[i].prereqs.n > 0) {
+			size_t np = rules->v[i].prereqs.n;
+			t->prereqs.v = xrealloc(t->prereqs.v,
+			                        (t->prereqs.n + np) * sizeof(t->prereqs.v[0]));
+			memmove(t->prereqs.v + np, t->prereqs.v,
+			        t->prereqs.n * sizeof(t->prereqs.v[0]));
+			for (j = 0; j < np; j++)
+				t->prereqs.v[j] = applystem(rules->v[i].prereqs.v[j], stem);
+			t->prereqs.n += np;
 		}
 		for (j = 0; j < rules->v[i].order_only.n; j++) {
 			char *s;

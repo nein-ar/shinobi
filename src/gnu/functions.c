@@ -427,3 +427,265 @@ fninfo(const char *text)
 	fputc('\n', stderr);
 	return xstrdup("");
 }
+
+char *
+fnnotdir(const char *names)
+{
+	size_t i, j, k, len, cap, need, wn;
+	const char *slash;
+	char *out;
+
+	cap = strlen(names) + 1;
+	if (cap < 16)
+		cap = 16;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+	for (i = 0; names[i];) {
+		while (names[i] && isspace((unsigned char)names[i]))
+			i++;
+		if (!names[i])
+			break;
+		j = i;
+		while (names[j] && !isspace((unsigned char)names[j]))
+			j++;
+		slash = 0;
+		for (k = i; k < j; k++) {
+			if (names[k] == '/')
+				slash = names + k;
+		}
+		wn = slash ? (size_t)(names + j - slash - 1) : j - i;
+		need = len + wn + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (len)
+			out[len++] = ' ';
+		memcpy(out + len, slash ? slash + 1 : names + i, wn);
+		len += wn;
+		out[len] = 0;
+		i = j;
+	}
+	return out;
+}
+
+char *
+fndir(const char *names)
+{
+	size_t i, j, k, len, cap, need, dlen;
+	const char *slash;
+	char *out;
+
+	cap = strlen(names) + 1;
+	if (cap < 16)
+		cap = 16;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+	for (i = 0; names[i];) {
+		while (names[i] && isspace((unsigned char)names[i]))
+			i++;
+		if (!names[i])
+			break;
+		j = i;
+		while (names[j] && !isspace((unsigned char)names[j]))
+			j++;
+		slash = 0;
+		for (k = i; k < j; k++) {
+			if (names[k] == '/')
+				slash = names + k;
+		}
+		dlen = slash ? (size_t)(slash - (names + i)) + 1 : 2;
+		need = len + dlen + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (len)
+			out[len++] = ' ';
+		if (slash) {
+			memcpy(out + len, names + i, dlen);
+		} else {
+			memcpy(out + len, "./", 2);
+		}
+		len += dlen;
+		out[len] = 0;
+		i = j;
+	}
+	return out;
+}
+
+char *
+fnbasename(const char *names)
+{
+	size_t i, j, k, len, cap, need, wn;
+	const char *fnstart, *dot;
+	char *out;
+
+	cap = strlen(names) + 1;
+	if (cap < 16)
+		cap = 16;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+	for (i = 0; names[i];) {
+		while (names[i] && isspace((unsigned char)names[i]))
+			i++;
+		if (!names[i])
+			break;
+		j = i;
+		while (names[j] && !isspace((unsigned char)names[j]))
+			j++;
+		wn = j - i;
+		fnstart = names + i;
+		dot = 0;
+		for (k = i; k < j; k++) {
+			if (names[k] == '/')
+				fnstart = names + k + 1;
+			else if (names[k] == '.' && names + k > fnstart)
+				dot = names + k;
+		}
+		if (dot)
+			wn = (size_t)(dot - (names + i));
+		need = len + wn + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (len)
+			out[len++] = ' ';
+		memcpy(out + len, names + i, wn);
+		len += wn;
+		out[len] = 0;
+		i = j;
+	}
+	return out;
+}
+
+char *
+fnsubst(const char *from, const char *to, const char *text)
+{
+	size_t nfrom, nto, i, len, cap, need;
+	char *out;
+
+	nfrom = strlen(from);
+	nto = strlen(to);
+	if (!nfrom)
+		return xstrdup(text);
+	cap = strlen(text) + 1;
+	if (cap < 16)
+		cap = 16;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+	for (i = 0; text[i];) {
+		if (strncmp(text + i, from, nfrom) == 0) {
+			need = len + nto + 1;
+			if (need > cap) {
+				while (cap < need)
+					cap *= 2;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, to, nto);
+			len += nto;
+			i += nfrom;
+		} else {
+			need = len + 2;
+			if (need > cap) {
+				cap *= 2;
+				out = xrealloc(out, cap);
+			}
+			out[len++] = text[i++];
+		}
+	}
+	out[len] = 0;
+	return out;
+}
+
+static char *
+patsubstword(const char *word, size_t wn, const char *pattern, const char *replacement)
+{
+	size_t npat, nrep, pre, suf, stem, rpre, rsuf;
+	const char *pct, *rpct;
+	char *out;
+
+	npat = strlen(pattern);
+	nrep = strlen(replacement);
+	pct = strchr(pattern, '%');
+	if (!pct) {
+		if (wn == npat && memcmp(word, pattern, wn) == 0)
+			return xstrdup(replacement);
+		return xstrndup(word, wn);
+	}
+	pre = (size_t)(pct - pattern);
+	suf = npat - pre - 1;
+	if (wn < pre + suf)
+		return xstrndup(word, wn);
+	if (memcmp(word, pattern, pre) != 0 || memcmp(word + wn - suf, pct + 1, suf) != 0)
+		return xstrndup(word, wn);
+	stem = wn - pre - suf;
+	rpct = strchr(replacement, '%');
+	if (!rpct)
+		return xstrdup(replacement);
+	rpre = (size_t)(rpct - replacement);
+	rsuf = nrep - rpre - 1;
+	out = xmalloc(rpre + stem + rsuf + 1);
+	memcpy(out, replacement, rpre);
+	memcpy(out + rpre, word + pre, stem);
+	memcpy(out + rpre + stem, rpct + 1, rsuf);
+	out[rpre + stem + rsuf] = 0;
+	return out;
+}
+
+char *
+fnpatsubst(const char *pattern, const char *replacement, const char *text)
+{
+	size_t i, j, wlen, len, cap, need;
+	char *w, *out;
+
+	cap = strlen(text) + 1;
+	if (cap < 16)
+		cap = 16;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+	for (i = 0; text[i];) {
+		while (text[i] && isspace((unsigned char)text[i]))
+			i++;
+		if (!text[i])
+			break;
+		j = i;
+		while (text[j] && !isspace((unsigned char)text[j]))
+			j++;
+		w = patsubstword(text + i, j - i, pattern, replacement);
+		wlen = strlen(w);
+		need = len + wlen + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (len)
+			out[len++] = ' ';
+		memcpy(out + len, w, wlen);
+		len += wlen;
+		out[len] = 0;
+		free(w);
+		i = j;
+	}
+	return out;
+}
+
+char *
+fnif(const char *cond, const char *then, const char *otherwise)
+{
+	const char *p;
+
+	for (p = cond; *p && isspace((unsigned char)*p); p++)
+		;
+	return xstrdup(*p ? then : otherwise);
+}

@@ -46,5 +46,11 @@ char *fnaddprefix(const char *prefix, const char *names);
 char *fnaddsuffix(const char *suffix, const char *names);
 char *fnsort(const char *text);
 char *fninfo(const char *text);
+char *fnnotdir(const char *names);
+char *fndir(const char *names);
+char *fnbasename(const char *names);
+char *fnsubst(const char *from, const char *to, const char *text);
+char *fnpatsubst(const char *pattern, const char *replacement, const char *text);
+char *fnif(const char *cond, const char *then, const char *otherwise);
 
 #endif

@@ -280,10 +280,12 @@ readline(const char **src, int *lineno, struct PreLine *line)
 		len += chunk;
 		buf[len] = 0;
 
-		if (line->isrecipe || !hascont(buf, len))
+		if (!hascont(buf, len))
 			break;
 		len--;
 		buf[len++] = ' ';
+		while (*p == ' ' || *p == '\t')
+			p++;
 		line1++;
 		first = 0;
 		if (!*p)
