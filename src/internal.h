@@ -31,6 +31,8 @@ const struct Target *findctarget(const struct Graph *graph, const char *name);
 
 struct Var *findvar(struct Env *env, const char *name);
 char *expandstr(struct Env *env, const char *s);
+void resetevalerrs(void);
+int getevalerrs(void);
 void seedenv(struct Env *env);
 void freeenv(struct Env *env);
 void copyenv(struct Env *dst, const struct Env *src);
@@ -41,6 +43,8 @@ char *fnshell(const char *cmd);
 char *fnfilter(const char *patterns, const char *text);
 char *fnfilterout(const char *patterns, const char *text);
 char *fnaddprefix(const char *prefix, const char *names);
+char *fnaddsuffix(const char *suffix, const char *names);
+char *fnsort(const char *text);
 char *fninfo(const char *text);
 
 #endif

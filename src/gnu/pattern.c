@@ -1,5 +1,6 @@
 #include "gnu/pattern.h"
 
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -124,8 +125,39 @@ collectpat(struct PatRules *rules, const struct RuleNode *rule)
 	}
 }
 
+static int
+pattargetexists(const struct Graph *graph, const char *name)
+{
+	const struct Target *t;
+
+	if (access(name, F_OK) == 0)
+		return 1;
+	t = findctarget(graph, name);
+	if (!t)
+		return 0;
+	return t->recipes.n > 0 || t->prereqs.n > 0 || t->order_only.n > 0;
+}
+
+static int
+patruleviable(const struct PatRule *rule, const struct Graph *graph, const char *stem)
+{
+	size_t i;
+
+	for (i = 0; i < rule->prereqs.n; i++) {
+		char *s;
+		int ok;
+
+		s = applystem(rule->prereqs.v[i], stem);
+		ok = pattargetexists(graph, s);
+		free(s);
+		if (!ok)
+			return 0;
+	}
+	return 1;
+}
+
 int
-instpatrule(const struct PatRules *rules, struct Target *t, struct Env *env)
+instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct Env *env)
 {
 	size_t i, j;
 
@@ -135,6 +167,10 @@ instpatrule(const struct PatRules *rules, struct Target *t, struct Env *env)
 		stem = matchpat(rules->v[i].target, t->name);
 		if (!stem)
 			continue;
+		if (!patruleviable(&rules->v[i], graph, stem)) {
+			free(stem);
+			continue;
+		}
 		for (j = 0; j < rules->v[i].prereqs.n; j++) {
 			char *s;
 

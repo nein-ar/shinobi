@@ -307,6 +307,120 @@ fnaddprefix(const char *prefix, const char *names)
 }
 
 char *
+fnaddsuffix(const char *suffix, const char *names)
+{
+	char *out;
+	size_t cap, len, i, j, nsuffix;
+
+	nsuffix = strlen(suffix);
+	cap = strlen(names) + nsuffix + 1;
+	if (cap < 64)
+		cap = 64;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+
+	for (i = 0; names[i];) {
+		size_t wn, need;
+
+		while (names[i] && isspace((unsigned char)names[i]))
+			i++;
+		if (!names[i])
+			break;
+		j = i;
+		while (names[j] && !isspace((unsigned char)names[j]))
+			j++;
+		wn = j - i;
+		need = len + wn + nsuffix + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (len)
+			out[len++] = ' ';
+		memcpy(out + len, names + i, wn);
+		len += wn;
+		memcpy(out + len, suffix, nsuffix);
+		len += nsuffix;
+		out[len] = 0;
+		i = j;
+	}
+
+	return out;
+}
+
+static int
+cmpstr(const void *a, const void *b)
+{
+	const char *const *sa;
+	const char *const *sb;
+
+	sa = a;
+	sb = b;
+	return strcmp(*sa, *sb);
+}
+
+char *
+fnsort(const char *text)
+{
+	char **words;
+	char *out;
+	size_t i, j, n, cap, len;
+
+	words = 0;
+	n = 0;
+	for (i = 0; text[i];) {
+		size_t start;
+
+		while (text[i] && isspace((unsigned char)text[i]))
+			i++;
+		if (!text[i])
+			break;
+		start = i;
+		while (text[i] && !isspace((unsigned char)text[i]))
+			i++;
+		words = xrealloc(words, (n + 1) * sizeof(words[0]));
+		words[n++] = xstrndup(text + start, i - start);
+	}
+
+	if (n == 0)
+		return xstrdup("");
+
+	qsort(words, n, sizeof(words[0]), cmpstr);
+
+	cap = strlen(text) + 1;
+	if (cap < 64)
+		cap = 64;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+	for (i = 0; i < n; i++) {
+		size_t wn, need;
+
+		if (i > 0 && strcmp(words[i - 1], words[i]) == 0)
+			continue;
+		wn = strlen(words[i]);
+		need = len + wn + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (len)
+			out[len++] = ' ';
+		memcpy(out + len, words[i], wn);
+		len += wn;
+		out[len] = 0;
+	}
+
+	for (j = 0; j < n; j++)
+		free(words[j]);
+	free(words);
+	return out;
+}
+
+char *
 fninfo(const char *text)
 {
 	fputs(text, stderr);

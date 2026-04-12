@@ -192,7 +192,7 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 				struct Env env;
 
 				targetenv(&gs, &env, t->name);
-				instpatrule(&gs.patterns, t, &env);
+				instpatrule(&gs.patterns, graph, t, &env);
 				matched = t->recipes.n > 0;
 				if (!matched) {
 					instsufrule(&gs.sufs, graph, t, &env);
