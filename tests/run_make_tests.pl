@@ -242,7 +242,7 @@ sub create_command {
 sub run_make_with_options {
   my ($filename, $options, $logname, $expected_code, $timeout, @call) = @_;
   @call = caller unless @call;
-  my $code;
+  my ($code, $testid);
   my $command = create_command($options);
 
   $expected_code = 0 unless defined($expected_code);
@@ -296,6 +296,10 @@ sub run_make_with_options {
 
   my $cmdstr = cmd2str($command);
   $command_string = "# $call[1]:$call[2]:\n$cmdstr\n";
+  $testid = $filename // '';
+  $testid =~ s!.*/!!;
+  $testid =~ s!\.[^.]+$!!;
+  $testid = 'unknown' if !$testid;
 
   if ($valgrind) {
     print VALGRIND "\n\nExecuting: $cmdstr\n";
@@ -334,7 +338,7 @@ sub run_make_with_options {
   }
 
   if ($code != $expected_code) {
-    print "Error running @make_command (expected $expected_code; got $code)\n$call[1]:$call[2]: $cmdstr\n";
+    print "  $testid: exit $code, expected $expected_code [$call[1]:$call[2]]\n";
     $test_passed = 0;
     &create_file(get_runfile(), $command_string);
     # If it's a SIGINT, stop here
