@@ -91,10 +91,9 @@ targetenv(struct GraphState *gs, struct Env *env, const char *name)
 	applytassigns(gs, env, name);
 }
 
-
-/* add an explicit target rule to the graph, and add all 
- * non-pattern prereqs also as placeholder nodes. later 
- * we discorver how to build them if they need to be built */ 
+/* add an explicit target rule to the graph, and add all
+ * non-pattern prereqs also as placeholder nodes. later
+ * we discorver how to build them if they need to be built */
 static void
 addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 {
@@ -142,7 +141,7 @@ addtassign(struct GraphState *gs, const struct AssignNode *assign)
 
 /*generate the graph from the evaluated ast
  * get the env and target specific assignments,
- * then expand placeholder targets until all prereqs 
+ * then expand placeholder targets until all prereqs
  * we can find are in the graph. */
 int
 buildgraph(const struct Ast *ast, struct Graph *graph)

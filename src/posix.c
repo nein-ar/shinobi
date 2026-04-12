@@ -70,7 +70,6 @@ joinprereqs(const struct Target *t)
 	return joined;
 }
 
-
 /*
  * expand automatic variables like so:
  *   $@  target

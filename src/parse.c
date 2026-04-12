@@ -735,6 +735,11 @@ parseline(const struct PreLine *line)
 		free(trim);
 		return state;
 	}
+	if (as.ok && (colon < 0 || as.pos <= (size_t)colon)) {
+		state = parseassign(line, trim, n, 0, as, 0, 0);
+		free(trim);
+		return state;
+	}
 	if (colon >= 0 && (size_t)colon + 1 < n && trim[colon + 1] == ':') {
 		parseerr(line, "double-colon rule", trim);
 		state = blanknode(line);
@@ -743,11 +748,6 @@ parseline(const struct PreLine *line)
 	}
 	if (colon >= 0) {
 		state = parserule(line, trim, n, (size_t)colon);
-		free(trim);
-		return state;
-	}
-	if (as.ok) {
-		state = parseassign(line, trim, n, 0, as, 0, 0);
 		free(trim);
 		return state;
 	}

@@ -51,7 +51,7 @@ joinrecipes(const struct Target *t)
 	return s;
 }
 
-/*turn remaining automatic vars into ninja equivalents*/ 
+/*turn remaining automatic vars into ninja equivalents*/
 static char *
 translateauto(const char *s, const struct Target *t)
 {
