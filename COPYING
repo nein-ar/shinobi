@@ -15,6 +15,6 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ------------------------------
 
-the 'tests/' directory is licensed under a GPLv3 license. it is not part 
+the 'tests/' directory is licensed under a GPLv2 license. it is not part 
 of shinobi or any distributed binaries in any way, shape, or form. it is
 used for development and testing purposes.
