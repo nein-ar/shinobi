@@ -543,9 +543,10 @@ fnbasename(const char *names)
 		fnstart = names + i;
 		dot = 0;
 		for (k = i; k < j; k++) {
-			if (names[k] == '/')
+			if (names[k] == '/') {
 				fnstart = names + k + 1;
-			else if (names[k] == '.' && names + k > fnstart)
+				dot = 0;
+			} else if (names[k] == '.' && names + k > fnstart)
 				dot = names + k;
 		}
 		if (dot)

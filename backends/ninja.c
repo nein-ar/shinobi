@@ -26,15 +26,8 @@ cleanrecipe(const char *s)
 
 	while (*s == ' ' || *s == '\t')
 		s++;
-	while (*s == '@' || *s == '+' || *s == '-') {
-		char next = s[1];
-
-		if (next == '@' || next == '+' || next == '-' ||
-		    next == ' ' || next == '\t' || next == '\0')
-			s++;
-		else
-			break;
-	}
+	while (*s == '@' || *s == '+' || *s == '-')
+		s++;
 	while (*s == ' ' || *s == '\t')
 		s++;
 	n = strlen(s);
