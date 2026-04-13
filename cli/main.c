@@ -11,7 +11,7 @@
 static void
 usage(FILE *fp, const char *argv0)
 {
-	fprintf(fp, "usage: %s [-ag] [makefile]\n", argv0);
+	fprintf(fp, "usage: %s [-agd] [-C dir] [makefile]\n", argv0);
 }
 
 static char *
