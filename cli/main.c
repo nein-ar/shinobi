@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <unistd.h>
+
 static void
 usage(FILE *fp, const char *argv0)
 {
@@ -236,6 +238,9 @@ main(int argc, char **argv)
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
 			usage(stdout, argv[0]);
 			return 0;
+		} else if (strcmp(argv[i], "-C")==0) {
+		  chdir(argv[i+1]);
+		  ++i;
 		} else if (argv[i][0] == '-') {
 			usage(stderr, argv[0]);
 			return 1;
