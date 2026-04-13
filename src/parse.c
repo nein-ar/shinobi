@@ -733,9 +733,13 @@ parseline(const struct PreLine *line)
 	colon = findtop(trim, n, ':');
 	as = findassign(trim, n, 0);
 	if (colon >= 0 && as.ok && (size_t)colon < as.pos) {
-		state = parseassign(line, trim, n, (size_t)colon + 1, as, 1, (size_t)colon);
-		free(trim);
-		return state;
+		/* some inline rule like 'all: ; @echo hi' */
+		ptrdiff_t semi = findtop(trim + colon + 1, as.pos - (size_t)colon - 1, ';');
+		if (semi < 0) {
+			state = parseassign(line, trim, n, (size_t)colon + 1, as, 1, (size_t)colon);
+			free(trim);
+			return state;
+		}
 	}
 	if (as.ok && (colon < 0 || as.pos <= (size_t)colon)) {
 		state = parseassign(line, trim, n, 0, as, 0, 0);

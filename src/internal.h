@@ -52,5 +52,10 @@ char *fnbasename(const char *names);
 char *fnsubst(const char *from, const char *to, const char *text);
 char *fnpatsubst(const char *pattern, const char *replacement, const char *text);
 char *fnif(const char *cond, const char *then, const char *otherwise);
+char *fnwords(const char *text);
+char *fnword(const char *n, const char *list);
+char *fnwordlist(const char *s, const char *e, const char *list);
+char *fnfirstword(const char *list);
+char *fnlastword(const char *list);
 
 #endif

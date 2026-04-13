@@ -315,6 +315,11 @@ static const struct func funcs[] = {
 	{"subst",      3, {.f3 = fnsubst}},
 	{"patsubst",   3, {.f3 = fnpatsubst}},
 	{"if",         3, {.f3 = fnif}},
+	{"words",      1, {.f1 = fnwords}},
+	{"word",       2, {.f2 = fnword}},
+	{"wordlist",   3, {.f3 = fnwordlist}},
+	{"firstword",  1, {.f1 = fnfirstword}},
+	{"lastword",   1, {.f1 = fnlastword}},
 	{0, 0, {.f1 = 0}},
 };
 
@@ -440,8 +445,23 @@ expandstr(struct Env *env, const char *s)
 			i++;
 			continue;
 		}
-		if (s[i] != '$' || i + 1 >= n || (s[i + 1] != '(' && s[i + 1] != '{')) {
+		if (s[i] != '$' || i + 1 >= n) {
 			bufappendc(&out, s[i]);
+			continue;
+		}
+		if (s[i + 1] != '(' && s[i + 1] != '{') {
+			/* leave automatic variables for expandauto and translateauto */
+			if (s[i + 1] == '@' || s[i + 1] == '<' || s[i + 1] == '^' ||
+			    s[i + 1] == '+' || s[i + 1] == '?' || s[i + 1] == '*' ||
+			    s[i + 1] == '%') {
+				bufappendc(&out, s[i]);
+				continue;
+			}
+			/* some single char variable like $x */
+			val = expandvarref(env, s + i + 1, 1);
+			bufappend(&out, val);
+			free(val);
+			i++;
 			continue;
 		}
 		close = s[i + 1] == '(' ? ')' : '}';

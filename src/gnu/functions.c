@@ -690,3 +690,148 @@ fnif(const char *cond, const char *then, const char *otherwise)
 		;
 	return xstrdup(*p ? then : otherwise);
 }
+
+char *
+fnwords(const char *text)
+{
+	size_t n;
+	char buf[32];
+
+	n = 0;
+	while (*text) {
+		while (*text && isspace((unsigned char)*text))
+			text++;
+		if (!*text)
+			break;
+		n++;
+		while (*text && !isspace((unsigned char)*text))
+			text++;
+	}
+	snprintf(buf, sizeof(buf), "%zu", n);
+	return xstrdup(buf);
+}
+
+char *
+fnword(const char *n, const char *list)
+{
+	size_t idx, i, wstart;
+	char *end;
+
+	while (isspace((unsigned char)*n))
+		n++;
+	if (!*n)
+		return xstrdup("");
+	idx = (size_t)strtoul(n, &end, 10);
+	if (end == n || idx == 0)
+		return xstrdup("");
+
+	i = 0;
+	while (list[i]) {
+		while (list[i] && isspace((unsigned char)list[i]))
+			i++;
+		if (!list[i])
+			break;
+		wstart = i;
+		while (list[i] && !isspace((unsigned char)list[i]))
+			i++;
+		if (--idx == 0)
+			return xstrndup(list + wstart, i - wstart);
+	}
+	return xstrdup("");
+}
+
+char *
+fnwordlist(const char *s, const char *e, const char *list)
+{
+	size_t start, end, n, i, wstart, wlen, len, cap, need;
+	char *out, *ep;
+
+	while (isspace((unsigned char)*s))
+		s++;
+	while (isspace((unsigned char)*e))
+		e++;
+	if (!*s || !*e)
+		return xstrdup("");
+	start = (size_t)strtoul(s, &ep, 10);
+	if (ep == s || start == 0)
+		return xstrdup("");
+	end = (size_t)strtoul(e, &ep, 10);
+	if (ep == e)
+		return xstrdup("");
+	if (start > end)
+		return xstrdup("");
+
+	cap = strlen(list) + 1;
+	if (cap < 16)
+		cap = 16;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+
+	n = 0;
+	i = 0;
+	while (list[i]) {
+		while (list[i] && isspace((unsigned char)list[i]))
+			i++;
+		if (!list[i])
+			break;
+		wstart = i;
+		while (list[i] && !isspace((unsigned char)list[i]))
+			i++;
+		wlen = i - wstart;
+		n++;
+		if (n < start)
+			continue;
+		if (n > end)
+			break;
+		need = len + wlen + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (len)
+			out[len++] = ' ';
+		memcpy(out + len, list + wstart, wlen);
+		len += wlen;
+		out[len] = 0;
+	}
+	return out;
+}
+
+char *
+fnfirstword(const char *list)
+{
+	size_t i, j;
+
+	for (i = 0; list[i] && isspace((unsigned char)list[i]); i++)
+		;
+	if (!list[i])
+		return xstrdup("");
+	for (j = i; list[j] && !isspace((unsigned char)list[j]); j++)
+		;
+	return xstrndup(list + i, j - i);
+}
+
+char *
+fnlastword(const char *list)
+{
+	const char *last;
+	size_t lastlen;
+	const char *p;
+
+	last = 0;
+	lastlen = 0;
+	p = list;
+	while (*p) {
+		while (*p && isspace((unsigned char)*p))
+			p++;
+		if (!*p)
+			break;
+		last = p;
+		while (*p && !isspace((unsigned char)*p))
+			p++;
+		lastlen = (size_t)(p - last);
+	}
+	return last ? xstrndup(last, lastlen) : xstrdup("");
+}
