@@ -11,16 +11,7 @@
 static void
 usage(FILE *fp, const char *argv0)
 {
-	fprintf(fp, "usage: %s [-agdh] [-C dir] [makefile]\n", argv0);
-
-    fputchar(fp, '\n');
-  
-    fprintf(fp, "a makefile compiler\n\n");
-    fprintf(fp, "\t-h\t print program usage and description\n");
-    fprintf(fp, "\t-a\t dump ast\n");
-    fprintf(fp, "\t-g\t dump graphviz dot\n");
-    fprintf(fp, "\t-d\t dump graph\n");
-    fprintf(fp, "\t-C\t directory to change to for makefile\n");
+	fprintf(fp, "usage: %s [-agd] [-C dir] [makefile]\n", argv0);
 }
 
 static char *
