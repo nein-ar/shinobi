@@ -237,8 +237,6 @@ main(int argc, char **argv)
 			usage(stdout, argv[0]);
 			return 0;
 		} else if (strcmp(argv[i], "-C")==0) {
-		  chdir(argv[i+1]);
-
 		  if(i+1 <= argc) {
 		    ++i;
 		  } else {
@@ -246,10 +244,12 @@ main(int argc, char **argv)
 		    usage(stderr, argv[0]);
 		    return 1;
 		  }
-		} else if (strcmp(argv[i], "-f")==0) {
-		  path=argv[i+1];
-		  ++i;
 
+		  if (chdir(argv[i+1]) != 0) {
+		    fprintf("failed to chdir to %s", argv[i+1]);
+		    return 1;
+		  }
+		} else if (strcmp(argv[i], "-f")==0) {
 		  if(i+1 <= argc) {
 		    ++i;
 		  } else {
@@ -257,6 +257,9 @@ main(int argc, char **argv)
 		    usage(stderr, argv[0]);
 		    return 1;
 		  }
+
+		  path=argv[i+1];
+		  ++i;
 		} else if (argv[i][0] == '-') {
 			usage(stderr, argv[0]);
 			return 1;
