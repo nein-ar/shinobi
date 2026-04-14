@@ -248,12 +248,7 @@ main(int argc, char **argv)
 	}
 	src = readfile(path);
 	if (!src) {
-	  /*
-		fprintf(stderr, "could not read %s\n", path);
-		return 1;
-	  */
-	  /* maybe the makefile is named differently?
-	   * this is a little ignorant. i wont tell you why */
+	  /* iterate through possible makefile names */
 
 	  char* mks[]={
 	    "makefile",
@@ -271,7 +266,7 @@ main(int argc, char **argv)
 		if(mks[mk+1]==NULL && !src)
 		  {
 		    fprintf(stderr, "could not find a makefile\n");
-		    exit(1);
+		    return 1;
 		  }
 	      }
 	}
