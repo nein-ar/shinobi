@@ -227,7 +227,6 @@ main(int argc, char **argv)
 	dump_ast = 0;
 	dump_dot = 0;
 	dump_graph = 0;
-	have_path = 0;
 	for (i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "-a") == 0) {
 			dump_ast = 1;
@@ -248,14 +247,35 @@ main(int argc, char **argv)
 			usage(stderr, argv[0]);
 			return 1;
 		} else {
-			path = argv[i];
-			have_path = 1;
+		  // stub fn
 		}
 	}
 	src = readfile(path);
 	if (!src) {
+	  /*
 		fprintf(stderr, "could not read %s\n", path);
 		return 1;
+	  */
+	  /* maybe the makefile is named differently?
+	   * this is a little ignorant. i wont tell you why */
+
+	  char* mks[]={
+	    "makefile",
+	    "GNUmakefile",
+	    "gnumakefile",
+	    NULL
+
+	    /* https://www.gnu.org/software/make/manual/html_node/Makefile-Names.html */
+	  }
+
+	    for(size_t mk=0; mks[mk]!=NULL; ++mk)
+	      {
+		path=mks[mk];
+		src=readfile(path);
+
+		if(src) break;
+		// error later
+	      }
 	}
 	if (parse(path, src, &ast) < 0) {
 		fprintf(stderr, "parse error in %s\n", path);
