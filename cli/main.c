@@ -217,7 +217,6 @@ main(int argc, char **argv)
 	int dump_ast;
 	int dump_dot;
 	int dump_graph;
-	int have_path;
 	int i;
 	struct Ast ast;
 	struct Ast out;
@@ -243,9 +242,6 @@ main(int argc, char **argv)
 		} else if (argv[i][0] == '-') {
 			usage(stderr, argv[0]);
 			return 1;
-		} else if (have_path) {
-			usage(stderr, argv[0]);
-			return 1;
 		} else {
 		  // stub fn
 		}
@@ -262,11 +258,8 @@ main(int argc, char **argv)
 	  char* mks[]={
 	    "makefile",
 	    "GNUmakefile",
-	    "gnumakefile",
 	    NULL
-
-	    /* https://www.gnu.org/software/make/manual/html_node/Makefile-Names.html */
-	  }
+	  };
 
 	    for(size_t mk=0; mks[mk]!=NULL; ++mk)
 	      {
@@ -274,13 +267,19 @@ main(int argc, char **argv)
 		src=readfile(path);
 
 		if(src) break;
-		// error later
+		
+		if(mks[mk+1]==NULL && !src)
+		  {
+		    fprintf(stderr, "could not find a makefile\n");
+		    exit(1);
+		  }
 	      }
 	}
 	if (parse(path, src, &ast) < 0) {
 		fprintf(stderr, "parse error in %s\n", path);
 		free(src);
 		return 1;
+		
 	}
 	if (eval(&ast, &out) < 0) {
 		fprintf(stderr, "eval error in %s\n", path);
