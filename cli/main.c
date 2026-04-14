@@ -264,7 +264,8 @@ main(int argc, char **argv)
 			usage(stderr, argv[0]);
 			return 1;
 		} else {
-		  // stub fn
+		  usage(stderr, argv[0]);
+		  return 1;
 		}
 	}
 	src = readfile(path);
