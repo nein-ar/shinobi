@@ -239,6 +239,9 @@ main(int argc, char **argv)
 		} else if (strcmp(argv[i], "-C")==0) {
 		  chdir(argv[i+1]);
 		  ++i;
+		} else if (strcmp(argv[i], "-f")==0) {
+		  path=argv[i+1];
+		  ++i;
 		} else if (argv[i][0] == '-') {
 			usage(stderr, argv[0]);
 			return 1;
