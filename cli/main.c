@@ -238,10 +238,25 @@ main(int argc, char **argv)
 			return 0;
 		} else if (strcmp(argv[i], "-C")==0) {
 		  chdir(argv[i+1]);
-		  ++i;
+
+		  if(i+1 <= argc) {
+		    ++i;
+		  } else {
+		    fprintf(stderr, "specify a directory\n\n");
+		    usage(stderr, argv[0]);
+		    return 1;
+		  }
 		} else if (strcmp(argv[i], "-f")==0) {
 		  path=argv[i+1];
 		  ++i;
+
+		  if(i+1 <= argc) {
+		    ++i;
+		  } else {
+		    fprintf(stderr, "specify a file\n\n");
+		    usage(stderr, argv[0]);
+		    return 1;
+		  }
 		} else if (argv[i][0] == '-') {
 			usage(stderr, argv[0]);
 			return 1;
