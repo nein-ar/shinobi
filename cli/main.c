@@ -217,7 +217,6 @@ main(int argc, char **argv)
 	int dump_ast;
 	int dump_dot;
 	int dump_graph;
-	int have_path;
 	int i;
 	struct Ast ast;
 	struct Ast out;
@@ -227,7 +226,6 @@ main(int argc, char **argv)
 	dump_ast = 0;
 	dump_dot = 0;
 	dump_graph = 0;
-	have_path = 0;
 	for (i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "-a") == 0) {
 			dump_ast = 1;
@@ -239,28 +237,66 @@ main(int argc, char **argv)
 			usage(stdout, argv[0]);
 			return 0;
 		} else if (strcmp(argv[i], "-C")==0) {
-		  chdir(argv[i+1]);
+		  if(i+1 <= argc) {
+		    ++i;
+		  } else {
+		    fprintf(stderr, "specify a directory\n\n");
+		    usage(stderr, argv[0]);
+		    return 1;
+		  }
+
+		  if (chdir(argv[i+1]) != 0) {
+		    fprintf("failed to chdir to %s", argv[i+1]);
+		    return 1;
+		  }
+		} else if (strcmp(argv[i], "-f")==0) {
+		  if(i+1 <= argc) {
+		    ++i;
+		  } else {
+		    fprintf(stderr, "specify a file\n\n");
+		    usage(stderr, argv[0]);
+		    return 1;
+		  }
+
+		  path=argv[i+1];
 		  ++i;
 		} else if (argv[i][0] == '-') {
 			usage(stderr, argv[0]);
 			return 1;
-		} else if (have_path) {
-			usage(stderr, argv[0]);
-			return 1;
 		} else {
-			path = argv[i];
-			have_path = 1;
+		  usage(stderr, argv[0]);
+		  return 1;
 		}
 	}
 	src = readfile(path);
 	if (!src) {
-		fprintf(stderr, "could not read %s\n", path);
-		return 1;
+	  /* iterate through possible makefile names */
+
+	  char* mks[]={
+	    "makefile",
+	    "GNUmakefile",
+	    NULL
+	  };
+
+	    for(size_t mk=0; mks[mk]!=NULL; ++mk)
+	      {
+		path=mks[mk];
+		src=readfile(path);
+
+		if(src) break;
+		
+		if(mks[mk+1]==NULL && !src)
+		  {
+		    fprintf(stderr, "could not find a makefile\n");
+		    return 1;
+		  }
+	      }
 	}
 	if (parse(path, src, &ast) < 0) {
 		fprintf(stderr, "parse error in %s\n", path);
 		free(src);
 		return 1;
+		
 	}
 	if (eval(&ast, &out) < 0) {
 		fprintf(stderr, "eval error in %s\n", path);
