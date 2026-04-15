@@ -17,9 +17,6 @@ all: $(BIN)
 $(BIN): $(OBJS)
 	$(CC) $(LDFLAGS) -o $(BIN) $(OBJS) $(LDLIBS)
 
-.c.o:
-	$(CC) $(CFLAGS) -c -o $@ $<
-
 fmt:
 	clang-format -i $(FMTSRCS)
 

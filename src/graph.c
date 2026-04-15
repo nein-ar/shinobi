@@ -24,7 +24,68 @@ struct GraphState {
 	struct SufRules sufs;
 	struct TAssign *tas;
 	size_t ntas;
+	int saw_suffixes;
 };
+
+static int
+isonesuffix(const char *s, char **from)
+{
+	if (!s || s[0] != '.')
+		return 0;
+	if (!s[1] || strchr(s + 1, '.'))
+		return 0;
+	*from = xstrdup(s);
+	return 1;
+}
+
+static int
+istwosuffix(const char *s, char **from, char **to)
+{
+	const char *mid;
+
+	if (!s || s[0] != '.')
+		return 0;
+	mid = strchr(s + 1, '.');
+	if (!mid || mid == s + 1 || !mid[1] || strchr(mid + 1, '.'))
+		return 0;
+	*from = xstrndup(s, (size_t)(mid - s));
+	*to = xstrdup(mid);
+	return 1;
+}
+
+static void
+seedsufs(struct SufRules *rules, const struct RuleNode *rule)
+{
+	char *from, *to;
+
+	if (rule->targets.n != 1 || rule->prereqs.n != 0 || rule->order_only.n != 0)
+		return;
+	if (isonesuffix(rule->targets.v[0], &from)) {
+		struct StrList list;
+
+		memset(&list, 0, sizeof(list));
+		list.v = &from;
+		list.n = 1;
+		addsufs(&rules->active, &list);
+		free(from);
+		return;
+	}
+	if (!istwosuffix(rule->targets.v[0], &from, &to))
+		return;
+	{
+		char *tmp[2];
+		struct StrList list;
+
+		tmp[0] = from;
+		tmp[1] = to;
+		memset(&list, 0, sizeof(list));
+		list.v = tmp;
+		list.n = 2;
+		addsufs(&rules->active, &list);
+	}
+	free(from);
+	free(to);
+}
 
 static void
 collectrule(struct GraphState *gs, const struct RuleNode *rule)
@@ -153,6 +214,7 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 	memset(&gs, 0, sizeof(gs));
 	gs.graph = graph;
 	seedenv(&gs.env);
+	imprules(&gs.sufs);
 
 	/* get the state, env vars in gs.env, target-specific var in gs.tas,
 	 * and rules in gs.rules */
@@ -163,8 +225,21 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 			else
 				evalassign(&gs.env, &ast->v[i].data.assign);
 		} else if (ast->v[i].kind == NODE_RULE) {
+			if (issufrule(&ast->v[i].data.rule)) {
+				gs.saw_suffixes = 1;
+				if (ast->v[i].data.rule.prereqs.n == 0)
+					clearsufs(&gs.sufs.active);
+				else
+					addsufs(&gs.sufs.active, &ast->v[i].data.rule.prereqs);
+				continue;
+			}
 			collectrule(&gs, &ast->v[i].data.rule);
 		}
+	}
+
+	if (!gs.saw_suffixes) {
+		for (i = 0; i < gs.nrules; i++)
+			seedsufs(&gs.sufs, gs.rules[i]);
 	}
 
 	for (i = 0; i < gs.nrules; i++) {

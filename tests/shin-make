@@ -12,6 +12,7 @@ workdir=
 dryrun=0
 jobs=
 targets=
+vars=
 
 lie() {
 	printf '%s\n' 'GNU Make 4.4'
@@ -110,8 +111,16 @@ while [ "$#" -gt 0 ]; do
 		shift
 		;;
 	*)
-		targets=${targets}${targets:+'
+		case $1 in
+		*=*)
+			vars=${vars}${vars:+'
 '}$1
+			;;
+		*)
+			targets=${targets}${targets:+'
+'}$1
+			;;
+		esac
 		shift
 		;;
 	esac
@@ -125,7 +134,18 @@ if probemk; then
 	exit 0
 fi
 
-if ! "$shin_bin" "$makefile"; then
+set -- "$shin_bin" -f "$makefile"
+if [ -n "$vars" ]; then
+	oldifs=$IFS
+	IFS='
+'
+	for var in $vars; do
+		set -- "$@" "$var"
+	done
+	IFS=$oldifs
+fi
+
+if ! "$@"; then
 	exit $?
 fi
 

@@ -1,0 +1,3 @@
+implement .POSIX
+handle recursive ${MAKE} as subninja
+

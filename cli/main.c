@@ -48,6 +48,51 @@ readfile(const char *path)
 	return buf;
 }
 
+static int
+isvarassign(const char *s)
+{
+	const char *eq;
+
+	eq = strchr(s, '=');
+	if (!eq || eq == s)
+		return 0;
+	return 1;
+}
+
+static char *
+appendassigns(char *src, char **assigns, size_t nassigns)
+{
+	size_t i, len, extra;
+	char *out;
+
+	if (nassigns == 0)
+		return src;
+	len = strlen(src);
+	extra = len > 0 && src[len - 1] != '\n' ? 1 : 0;
+	for (i = 0; i < nassigns; i++)
+		extra += strlen(assigns[i]) + 1;
+	out = malloc(len + extra + 1);
+	if (!out) {
+		free(src);
+		return 0;
+	}
+	memcpy(out, src, len);
+	extra = len;
+	if (extra > 0 && out[extra - 1] != '\n')
+		out[extra++] = '\n';
+	for (i = 0; i < nassigns; i++) {
+		size_t n;
+
+		n = strlen(assigns[i]);
+		memcpy(out + extra, assigns[i], n);
+		extra += n;
+		out[extra++] = '\n';
+	}
+	out[extra] = 0;
+	free(src);
+	return out;
+}
+
 static const char *
 assignopname(enum AssignOp op)
 {
@@ -218,6 +263,8 @@ main(int argc, char **argv)
 	int dump_dot;
 	int dump_graph;
 	int i;
+	char **assigns;
+	size_t nassigns;
 	struct Ast ast;
 	struct Ast out;
 	struct Graph graph;
@@ -226,6 +273,8 @@ main(int argc, char **argv)
 	dump_ast = 0;
 	dump_dot = 0;
 	dump_graph = 0;
+	assigns = 0;
+	nassigns = 0;
 	for (i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "-a") == 0) {
 			dump_ast = 1;
@@ -256,6 +305,13 @@ main(int argc, char **argv)
 		  }
 		  ++i;
 		  path = argv[i];
+		} else if (isvarassign(argv[i])) {
+		  assigns = realloc(assigns, (nassigns + 1) * sizeof(assigns[0]));
+		  if (!assigns) {
+		    fprintf(stderr, "out of memory\n");
+		    return 1;
+		  }
+		  assigns[nassigns++] = argv[i];
 		} else if (argv[i][0] == '-') {
 			usage(stderr, argv[0]);
 			return 1;
@@ -287,6 +343,12 @@ main(int argc, char **argv)
 		    return 1;
 		  }
 	      }
+	}
+	src = appendassigns(src, assigns, nassigns);
+	free(assigns);
+	if (!src) {
+	  fprintf(stderr, "out of memory\n");
+	  return 1;
 	}
 	if (parse(path, src, &ast) < 0) {
 		fprintf(stderr, "parse error in %s\n", path);

@@ -5,6 +5,90 @@
 #include <string.h>
 
 static int
+sufeq(const char *a, const char *b)
+{
+	return strcmp(a, b) == 0;
+}
+
+static int
+sufidx(const struct SuffixList *list, const char *suf)
+{
+	size_t i;
+
+	for (i = 0; i < list->n; i++) {
+		if (sufeq(list->v[i], suf))
+			return (int)i;
+	}
+	return -1;
+}
+
+static int
+sufactive(const struct SuffixList *list, const char *suf)
+{
+	return sufidx(list, suf) >= 0;
+}
+
+static void
+addimprecipe(struct RecipeList *recipes, const char *line)
+{
+	recipes->v = xrealloc(recipes->v, (recipes->n + 1) * sizeof(recipes->v[0]));
+	recipes->v[recipes->n++] = xstrdup(line);
+}
+
+static void
+addimpsingle(struct SufRules *rules, const char *from, const char *const *recipev, size_t nrecipe)
+{
+	size_t i, k;
+	struct SingleSufRule *sr;
+
+	for (i = 0; i < rules->nsinglesuf; i++) {
+		if (strcmp(rules->singlesuf[i].from, from) == 0) {
+			freerecipes(&rules->singlesuf[i].recipes);
+			memset(&rules->singlesuf[i].recipes, 0, sizeof(rules->singlesuf[i].recipes));
+			for (k = 0; k < nrecipe; k++)
+				addimprecipe(&rules->singlesuf[i].recipes, recipev[k]);
+			return;
+		}
+	}
+	rules->singlesuf = xrealloc(rules->singlesuf,
+	                            (rules->nsinglesuf + 1) * sizeof(rules->singlesuf[0]));
+	sr = &rules->singlesuf[rules->nsinglesuf++];
+	memset(sr, 0, sizeof(*sr));
+	sr->from = xstrdup(from);
+	for (k = 0; k < nrecipe; k++)
+		addimprecipe(&sr->recipes, recipev[k]);
+}
+
+static void
+addimpdouble(struct SufRules *rules,
+             const char *from,
+             const char *to,
+             const char *const *recipev,
+             size_t nrecipe)
+{
+	size_t i, k;
+	struct SufRule *sr;
+
+	for (i = 0; i < rules->nsufs; i++) {
+		if (strcmp(rules->sufs[i].from, from) == 0 &&
+		    strcmp(rules->sufs[i].to, to) == 0) {
+			freerecipes(&rules->sufs[i].recipes);
+			memset(&rules->sufs[i].recipes, 0, sizeof(rules->sufs[i].recipes));
+			for (k = 0; k < nrecipe; k++)
+				addimprecipe(&rules->sufs[i].recipes, recipev[k]);
+			return;
+		}
+	}
+	rules->sufs = xrealloc(rules->sufs, (rules->nsufs + 1) * sizeof(rules->sufs[0]));
+	sr = &rules->sufs[rules->nsufs++];
+	memset(sr, 0, sizeof(*sr));
+	sr->from = xstrdup(from);
+	sr->to = xstrdup(to);
+	for (k = 0; k < nrecipe; k++)
+		addimprecipe(&sr->recipes, recipev[k]);
+}
+
+static int
 pathorargetexists(const struct Graph *graph, const char *name)
 {
 	size_t i;
@@ -153,6 +237,8 @@ seedenv(struct Env *env)
 	envsetvar(env, "CFLAGS", xstrdup(""), 1);
 	envsetvar(env, "CXX", xstrdup("c++"), 1);
 	envsetvar(env, "CPP", xstrdup("$(CC) -E"), 0);
+	envsetvar(env, "FC", xstrdup("fort77"), 1);
+	envsetvar(env, "FFLAGS", xstrdup(""), 1);
 	envsetvar(env, "AR", xstrdup("ar"), 1);
 	envsetvar(env, "ARFLAGS", xstrdup("-rv"), 1);
 	envsetvar(env, "AS", xstrdup("as"), 1);
@@ -167,6 +253,99 @@ seedenv(struct Env *env)
 	envsetvar(env, "YACC", xstrdup("yacc"), 1);
 	envsetvar(env, "YFLAGS", xstrdup(""), 1);
 	envsetvar(env, "SHELL", xstrdup("/bin/sh"), 1);
+}
+
+void
+imprules(struct SufRules *rules)
+{
+	static const char *const c_bin[] = {
+	    "$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<",
+	};
+	static const char *const f_bin[] = {
+	    "$(FC) $(FFLAGS) $(LDFLAGS) -o $@ $<",
+	};
+	static const char *const sh_bin[] = {
+	    "cp $< $@",
+	    "chmod a+x $@",
+	};
+	/* TODO -o here is NOT POSIX. im keeping it here for now for gnu compatibility,
+	 * because it's conveinient. when .POSIX is passed, we should drop the -o. */
+	static const char *const c_o[] = {
+	    "$(CC) $(CFLAGS) -c -o $@ $<",
+	};
+	static const char *const f_o[] = {
+	    "$(FC) $(FFLAGS) -c -o $@ $<",
+	};
+	static const char *const y_o[] = {
+	    "$(YACC) $(YFLAGS) $<",
+	    "$(CC) $(CFLAGS) -c y.tab.c",
+	    "rm -f y.tab.c",
+	    "mv y.tab.o $@",
+	};
+	static const char *const l_o[] = {
+	    "$(LEX) $(LFLAGS) $<",
+	    "$(CC) $(CFLAGS) -c lex.yy.c",
+	    "rm -f lex.yy.c",
+	    "mv lex.yy.o $@",
+	};
+	static const char *const y_c[] = {
+	    "$(YACC) $(YFLAGS) $<",
+	    "mv y.tab.c $@",
+	};
+	static const char *const l_c[] = {
+	    "$(LEX) $(LFLAGS) $<",
+	    "mv lex.yy.c $@",
+	};
+	static const char *const suffixes[] = {
+	    ".o", ".c", ".f", ".y", ".l", ".sh",
+	};
+	struct StrList list;
+
+	memset(&list, 0, sizeof(list));
+	list.v = (char **)suffixes;
+	list.n = sizeof(suffixes) / sizeof(suffixes[0]);
+	addsufs(&rules->active, &list);
+
+	addimpsingle(rules, ".c", c_bin, sizeof(c_bin) / sizeof(c_bin[0]));
+	addimpsingle(rules, ".f", f_bin, sizeof(f_bin) / sizeof(f_bin[0]));
+	addimpsingle(rules, ".sh", sh_bin, sizeof(sh_bin) / sizeof(sh_bin[0]));
+	addimpdouble(rules, ".c", ".o", c_o, sizeof(c_o) / sizeof(c_o[0]));
+	addimpdouble(rules, ".f", ".o", f_o, sizeof(f_o) / sizeof(f_o[0]));
+	addimpdouble(rules, ".y", ".o", y_o, sizeof(y_o) / sizeof(y_o[0]));
+	addimpdouble(rules, ".l", ".o", l_o, sizeof(l_o) / sizeof(l_o[0]));
+	addimpdouble(rules, ".y", ".c", y_c, sizeof(y_c) / sizeof(y_c[0]));
+	addimpdouble(rules, ".l", ".c", l_c, sizeof(l_c) / sizeof(l_c[0]));
+}
+
+int
+issufrule(const struct RuleNode *rule)
+{
+	return rule->targets.n == 1 && strcmp(rule->targets.v[0], ".SUFFIXES") == 0;
+}
+
+void
+addsufs(struct SuffixList *list, const struct StrList *sufs)
+{
+	size_t i;
+
+	for (i = 0; i < sufs->n; i++) {
+		if (sufactive(list, sufs->v[i]))
+			continue;
+		list->v = xrealloc(list->v, (list->n + 1) * sizeof(list->v[0]));
+		list->v[list->n++] = xstrdup(sufs->v[i]);
+	}
+}
+
+void
+clearsufs(struct SuffixList *list)
+{
+	size_t i;
+
+	for (i = 0; i < list->n; i++)
+		free(list->v[i]);
+	free(list->v);
+	list->v = 0;
+	list->n = 0;
 }
 
 int
@@ -231,61 +410,82 @@ instsufrule(const struct SufRules *rules,
 {
 	size_t i, k;
 
-	for (i = 0; i < rules->nsufs; i++) {
-		char *stem, *src;
+	for (i = 0; i < rules->active.n; i++) {
+		size_t j, r;
 
-		if (!matchsuf(rules->sufs[i].to, t->name, &stem))
-			continue;
-		src = cat3(stem, "", rules->sufs[i].from);
-		t->prereqs.v = xrealloc(t->prereqs.v, (t->prereqs.n + 1) * sizeof(t->prereqs.v[0]));
-		memmove(t->prereqs.v + 1, t->prereqs.v, t->prereqs.n * sizeof(t->prereqs.v[0]));
-		t->prereqs.v[0] = src;
-		t->prereqs.n++;
-		for (k = 0; k < rules->sufs[i].recipes.n; k++) {
-			char *vars, *exp;
+		for (j = 0; j < rules->active.n; j++) {
+			for (r = 0; r < rules->nsufs; r++) {
+				char *stem, *src;
 
-			vars = expandstr(env, rules->sufs[i].recipes.v[k]);
-			exp = expandauto(vars, t, stem);
-			free(vars);
-			if (!exp[0]) {
-				free(exp);
-				continue;
+				if (!sufeq(rules->sufs[r].to, rules->active.v[i]))
+					continue;
+				if (!sufeq(rules->sufs[r].from, rules->active.v[j]))
+					continue;
+				if (!matchsuf(rules->sufs[r].to, t->name, &stem))
+					continue;
+				src = cat3(stem, "", rules->sufs[r].from);
+				if (!pathorargetexists(graph, src)) {
+					free(stem);
+					free(src);
+					continue;
+				}
+				t->prereqs.v = xrealloc(t->prereqs.v, (t->prereqs.n + 1) * sizeof(t->prereqs.v[0]));
+				memmove(t->prereqs.v + 1, t->prereqs.v, t->prereqs.n * sizeof(t->prereqs.v[0]));
+				t->prereqs.v[0] = src;
+				t->prereqs.n++;
+				for (k = 0; k < rules->sufs[r].recipes.n; k++) {
+					char *vars, *exp;
+
+					vars = expandstr(env, rules->sufs[r].recipes.v[k]);
+					exp = expandauto(vars, t, stem);
+					free(vars);
+					if (!exp[0]) {
+						free(exp);
+						continue;
+					}
+					t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
+					t->recipes.v[t->recipes.n++] = exp;
+				}
+				free(stem);
+				return 1;
 			}
-			t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
-			t->recipes.v[t->recipes.n++] = exp;
 		}
-		free(stem);
-		return 1;
 	}
 
 	if (strchr(t->name, '.'))
 		return 0;
-	for (i = 0; i < rules->nsinglesuf; i++) {
-		char *src;
+	for (i = 0; i < rules->active.n; i++) {
+		size_t j;
 
-		src = cat3(t->name, "", rules->singlesuf[i].from);
-		if (!pathorargetexists(graph, src)) {
-			free(src);
-			continue;
-		}
-		t->prereqs.v = xrealloc(t->prereqs.v, (t->prereqs.n + 1) * sizeof(t->prereqs.v[0]));
-		memmove(t->prereqs.v + 1, t->prereqs.v, t->prereqs.n * sizeof(t->prereqs.v[0]));
-		t->prereqs.v[0] = src;
-		t->prereqs.n++;
-		for (k = 0; k < rules->singlesuf[i].recipes.n; k++) {
-			char *vars, *exp;
+		for (j = 0; j < rules->nsinglesuf; j++) {
+			char *src;
 
-			vars = expandstr(env, rules->singlesuf[i].recipes.v[k]);
-			exp = expandauto(vars, t, t->name);
-			free(vars);
-			if (!exp[0]) {
-				free(exp);
+			if (!sufeq(rules->singlesuf[j].from, rules->active.v[i]))
+				continue;
+			src = cat3(t->name, "", rules->singlesuf[j].from);
+			if (!pathorargetexists(graph, src)) {
+				free(src);
 				continue;
 			}
-			t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
-			t->recipes.v[t->recipes.n++] = exp;
+			t->prereqs.v = xrealloc(t->prereqs.v, (t->prereqs.n + 1) * sizeof(t->prereqs.v[0]));
+			memmove(t->prereqs.v + 1, t->prereqs.v, t->prereqs.n * sizeof(t->prereqs.v[0]));
+			t->prereqs.v[0] = src;
+			t->prereqs.n++;
+			for (k = 0; k < rules->singlesuf[j].recipes.n; k++) {
+				char *vars, *exp;
+
+				vars = expandstr(env, rules->singlesuf[j].recipes.v[k]);
+				exp = expandauto(vars, t, t->name);
+				free(vars);
+				if (!exp[0]) {
+					free(exp);
+					continue;
+				}
+				t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
+				t->recipes.v[t->recipes.n++] = exp;
+			}
+			return 1;
 		}
-		return 1;
 	}
 	return 0;
 }
@@ -304,6 +504,7 @@ freesufrules(struct SufRules *rules)
 		free(rules->sufs[i].to);
 		freerecipes(&rules->sufs[i].recipes);
 	}
+	clearsufs(&rules->active);
 	free(rules->singlesuf);
 	free(rules->sufs);
 	rules->singlesuf = 0;
