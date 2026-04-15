@@ -11,7 +11,7 @@
 static void
 usage(FILE *fp, const char *argv0)
 {
-	fprintf(fp, "usage: %s [-agd] [-C dir] [makefile]\n", argv0);
+	fprintf(fp, "usage: %s [-agd] [-C dir] [-f file]\n", argv0);
 }
 
 static char *
@@ -236,30 +236,26 @@ main(int argc, char **argv)
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
 			usage(stdout, argv[0]);
 			return 0;
-		} else if (strcmp(argv[i], "-C")==0) {
-		  if(i+1 <= argc) {
-		    ++i;
-		  } else {
+		} else if (strcmp(argv[i], "-C") == 0) {
+		  if (i + 1 >= argc) {
 		    fprintf(stderr, "specify a directory\n\n");
 		    usage(stderr, argv[0]);
 		    return 1;
 		  }
+		  ++i;
 
-		  if (chdir(argv[i+1]) != 0) {
-		    fprintf("failed to chdir to %s", argv[i+1]);
+		  if (chdir(argv[i]) != 0) {
+		    fprintf(stderr, "failed to chdir to %s", argv[i]);
 		    return 1;
 		  }
-		} else if (strcmp(argv[i], "-f")==0) {
-		  if(i+1 <= argc) {
-		    ++i;
-		  } else {
+		} else if (strcmp(argv[i], "-f") == 0) {
+		  if (i + 1 >= argc) {
 		    fprintf(stderr, "specify a file\n\n");
 		    usage(stderr, argv[0]);
 		    return 1;
 		  }
-
-		  path=argv[i+1];
 		  ++i;
+		  path = argv[i];
 		} else if (argv[i][0] == '-') {
 			usage(stderr, argv[0]);
 			return 1;
