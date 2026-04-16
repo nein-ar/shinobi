@@ -195,6 +195,7 @@ evalnodes(const struct NodeList *in, struct NodeList *out, struct Env *env)
 				evalassign(env, &src->data.assign);
 			break;
 		case NODE_RULE:
+			node.data.rule.dcolon = src->data.rule.dcolon;
 			copywords(&node.data.rule.targets, &src->data.rule.targets, env);
 			copywords(&node.data.rule.prereqs, &src->data.rule.prereqs, env);
 			copywords(&node.data.rule.order_only, &src->data.rule.order_only, env);

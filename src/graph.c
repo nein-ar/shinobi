@@ -3,6 +3,7 @@
 #include "posix.h"
 #include "gnu/pattern.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -168,7 +169,13 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 		t = &gs->graph->v[gs->graph->n++];
 		memset(t, 0, sizeof(*t));
 		t->name = xstrdup(name);
+		t->dcolon = rule->dcolon;
+	} else if (t->defined && t->dcolon != rule->dcolon) {
+		fprintf(stderr, "target file `%s' has both : and :: entries, i can't handle that!\n", name);
+		exit(1);
 	}
+	t->defined = 1;
+	t->dcolon = rule->dcolon;
 	addwords(&t->prereqs, &rule->prereqs);
 	addwords(&t->order_only, &rule->order_only);
 	targetenv(gs, &env, name);
@@ -276,18 +283,19 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 				freeenv(&env);
 			}
 			nprereqs = t->prereqs.n;
-			for (j = 0; j < nprereqs; j++) {
-				const char *prereq = t->prereqs.v[j];
+				for (j = 0; j < nprereqs; j++) {
+					const char *prereq = t->prereqs.v[j];
 
-				if (!findtarget(graph, prereq)) {
-					struct Target *nt;
+					if (!findtarget(graph, prereq)) {
+						struct Target *nt;
 
-					graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
-					nt = &graph->v[graph->n++];
-					memset(nt, 0, sizeof(*nt));
-					nt->name = xstrdup(prereq);
+						graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
+						nt = &graph->v[graph->n++];
+						memset(nt, 0, sizeof(*nt));
+						nt->name = xstrdup(prereq);
+						t = &graph->v[i];
+					}
 				}
-			}
 		}
 		start = current_n;
 	}

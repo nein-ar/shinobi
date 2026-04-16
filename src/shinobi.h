@@ -79,6 +79,7 @@ struct RuleNode {
 	struct StrList prereqs;
 	struct StrList order_only;
 	struct RecipeList recipes;
+	int dcolon;
 };
 
 struct IncludeNode {
@@ -128,6 +129,8 @@ struct Target {
 	struct StrList prereqs;
 	struct StrList order_only;
 	struct RecipeList recipes;
+	int dcolon;
+	int defined;
 };
 
 struct Graph {

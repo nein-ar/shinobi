@@ -599,10 +599,11 @@ parseassign(const struct PreLine *line, const char *s, size_t n, size_t base, st
 }
 
 static struct Node
-parserule(const struct PreLine *line, const char *s, size_t n, size_t colon)
+parserule(const struct PreLine *line, const char *s, size_t n, size_t colon, int dcolon)
 {
 	struct Node state;
 	const char *rhs;
+	size_t off;
 	size_t rhsn, split, semi;
 	char *recipe;
 
@@ -610,11 +611,13 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon)
 	state.kind = NODE_RULE;
 	state.loc.line0 = line->line0;
 	state.loc.line1 = line->line1;
+	state.data.rule.dcolon = dcolon;
 
 	splitwords(&state.data.rule.targets, s, colon);
 
-	rhs = s + colon + 1;
-	rhsn = n - colon - 1;
+	off = dcolon ? 2 : 1;
+	rhs = s + colon + off;
+	rhsn = n - colon - off;
 	semi = (size_t)findtop(rhs, rhsn, ';');
 	if (semi != (size_t)-1) {
 		recipe = trimdup(rhs + semi + 1, rhsn - semi - 1);
@@ -683,6 +686,7 @@ parseline(const struct PreLine *line)
 	struct Node state;
 	struct AssignScan as;
 	char *trim;
+	int dcolon;
 	size_t n;
 	ptrdiff_t colon;
 
@@ -731,10 +735,12 @@ parseline(const struct PreLine *line)
 	}
 
 	colon = findtop(trim, n, ':');
+	dcolon = colon >= 0 && (size_t)colon + 1 < n && trim[colon + 1] == ':';
 	as = findassign(trim, n, 0);
 	if (colon >= 0 && as.ok && (size_t)colon < as.pos) {
 		/* some inline rule like 'all: ; @echo hi' */
-		ptrdiff_t semi = findtop(trim + colon + 1, as.pos - (size_t)colon - 1, ';');
+		size_t off = dcolon ? 2 : 1;
+		ptrdiff_t semi = findtop(trim + colon + off, as.pos - (size_t)colon - off, ';');
 		if (semi < 0) {
 			state = parseassign(line, trim, n, (size_t)colon + 1, as, 1, (size_t)colon);
 			free(trim);
@@ -746,14 +752,8 @@ parseline(const struct PreLine *line)
 		free(trim);
 		return state;
 	}
-	if (colon >= 0 && (size_t)colon + 1 < n && trim[colon + 1] == ':') {
-		parseerr(line, "double-colon rule", trim);
-		state = blanknode(line);
-		free(trim);
-		return state;
-	}
 	if (colon >= 0) {
-		state = parserule(line, trim, n, (size_t)colon);
+		state = parserule(line, trim, n, (size_t)colon, dcolon);
 		free(trim);
 		return state;
 	}
