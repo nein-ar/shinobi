@@ -1,4 +1,5 @@
 #include "shinobi.h"
+#include "compcmd.h"
 #include "graphviz.h"
 #include "ninja.h"
 
@@ -11,7 +12,7 @@
 static void
 usage(FILE *fp, const char *argv0)
 {
-	fprintf(fp, "usage: %s [-agd] [-C dir] [-f file]\n", argv0);
+	fprintf(fp, "usage: %s [-ag] [-G ninja|dot|compcmd] [-C dir] [-f file]\n", argv0);
 }
 
 static char *
@@ -206,31 +207,52 @@ dumpgraph(const struct Graph *graph)
 int
 main(int argc, char **argv)
 {
+	enum Generator {
+		GEN_NINJA,
+		GEN_DOT,
+		GEN_COMPCMD,
+	};
 	const char *path;
 	char *src;
 	int dump_ast;
-	int dump_dot;
 	int dump_graph;
 	int i;
 	char **assigns;
 	size_t nassigns;
+	enum Generator gen;
 	struct Ast ast;
 	struct RuleSet rs;
 	struct Graph graph;
 
 	path = "Makefile";
 	dump_ast = 0;
-	dump_dot = 0;
 	dump_graph = 0;
+	gen = GEN_NINJA;
 	assigns = 0;
 	nassigns = 0;
 	for (i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "-a") == 0) {
 			dump_ast = 1;
-		} else if (strcmp(argv[i], "-d") == 0) {
-			dump_dot = 1;
 		} else if (strcmp(argv[i], "-g") == 0) {
 			dump_graph = 1;
+		} else if (strcmp(argv[i], "-G") == 0) {
+			if (i + 1 >= argc) {
+				fprintf(stderr, "specify a generator\n\n");
+				usage(stderr, argv[0]);
+				return 1;
+			}
+			++i;
+			if (strcmp(argv[i], "ninja") == 0) {
+				gen = GEN_NINJA;
+			} else if (strcmp(argv[i], "dot") == 0) {
+				gen = GEN_DOT;
+			} else if (strcmp(argv[i], "compcmd") == 0) {
+				gen = GEN_COMPCMD;
+			} else {
+				fprintf(stderr, "unknown generator: %s\n\n", argv[i]);
+				usage(stderr, argv[0]);
+				return 1;
+			}
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
 			usage(stdout, argv[0]);
 			return 0;
@@ -322,7 +344,7 @@ main(int argc, char **argv)
 	}
 	if (dump_graph)
 		dumpgraph(&graph);
-	if (dump_dot) {
+	if (gen == GEN_DOT) {
 		if (gengraphviz(&graph, "build.dot") < 0) {
 			fprintf(stderr, "graphviz generation error\n");
 			freegraph(&graph);
@@ -332,7 +354,17 @@ main(int argc, char **argv)
 			return 1;
 		}
 	}
-	if (genninja(&graph, "build.ninja") < 0) {
+	if (gen == GEN_COMPCMD) {
+		if (gencompcmd(&graph, "compile_commands.json") < 0) {
+			fprintf(stderr, "compile_commands generation error\n");
+			freegraph(&graph);
+			freeruleset(&rs);
+			freeast(&ast);
+			free(src);
+			return 1;
+		}
+	}
+	if (gen == GEN_NINJA && genninja(&graph, "build.ninja") < 0) {
 		fprintf(stderr, "ninja generation error\n");
 		freegraph(&graph);
 		freeruleset(&rs);
