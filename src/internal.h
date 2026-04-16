@@ -14,6 +14,11 @@ struct Env {
 	size_t n;
 };
 
+struct EvalCtx {
+	struct Env *env;
+	int errors;
+};
+
 void *xmalloc(size_t n);
 void *xrealloc(void *p, size_t n);
 char *xstrndup(const char *s, size_t n);
@@ -30,13 +35,11 @@ struct Target *findtarget(struct Graph *graph, const char *name);
 const struct Target *findctarget(const struct Graph *graph, const char *name);
 
 struct Var *findvar(struct Env *env, const char *name);
-char *expandstr(struct Env *env, const char *s);
-void resetevalerrs(void);
-int getevalerrs(void);
+char *expandstr(struct EvalCtx *ctx, const char *s);
 void seedenv(struct Env *env);
 void freeenv(struct Env *env);
 void copyenv(struct Env *dst, const struct Env *src);
-void evalassign(struct Env *env, const struct AssignNode *in);
+void evalassign(struct EvalCtx *ctx, const struct AssignNode *in);
 
 char *fnwildcard(const char *patterns);
 char *fnshell(const char *cmd);

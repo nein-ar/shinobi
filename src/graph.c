@@ -104,14 +104,14 @@ targetmatches(const char *pat, const char *name)
 }
 
 static void
-addexprecipes(struct RecipeList *dest, const struct RecipeList *src, struct Env *env)
+addexprecipes(struct RecipeList *dest, const struct RecipeList *src, struct EvalCtx *ctx)
 {
 	size_t i;
 
 	for (i = 0; i < src->n; i++) {
 		char *exp;
 
-		exp = expandstr(env, src->v[i]);
+		exp = expandstr(ctx, src->v[i]);
 		if (!exp[0]) {
 			free(exp);
 			continue;
@@ -127,7 +127,7 @@ addexprecipes(struct RecipeList *dest, const struct RecipeList *src, struct Env 
  * binary : LDFLAGS += -static
  */
 static void
-applytassigns(struct GraphState *gs, struct Env *env, const char *name)
+applytassigns(struct GraphState *gs, struct EvalCtx *ctx, const char *name)
 {
 	size_t i, j;
 
@@ -141,16 +141,16 @@ applytassigns(struct GraphState *gs, struct Env *env, const char *name)
 			in.lhs = gs->tas[i].lhs;
 			in.rhs = gs->tas[i].rhs;
 			in.op = gs->tas[i].op;
-			evalassign(env, &in);
+			evalassign(ctx, &in);
 		}
 	}
 }
 
 static void
-targetenv(struct GraphState *gs, struct Env *env, const char *name)
+targetenv(struct GraphState *gs, struct EvalCtx *ctx, const char *name)
 {
-	copyenv(env, &gs->env);
-	applytassigns(gs, env, name);
+	copyenv(ctx->env, &gs->env);
+	applytassigns(gs, ctx, name);
 }
 
 /* add an explicit target rule to the graph, and add all
@@ -162,6 +162,10 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	size_t i;
 	struct Target *t;
 	struct Env env;
+	struct EvalCtx ctx;
+
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.env = &env;
 
 	t = findtarget(gs->graph, name);
 	if (!t) {
@@ -178,8 +182,8 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	t->dcolon = rule->dcolon;
 	addwords(&t->prereqs, &rule->prereqs);
 	addwords(&t->order_only, &rule->order_only);
-	targetenv(gs, &env, name);
-	addexprecipes(&t->recipes, &rule->recipes, &env);
+	targetenv(gs, &ctx, name);
+	addexprecipes(&t->recipes, &rule->recipes, &ctx);
 	freeenv(&env);
 
 	for (i = 0; i < rule->prereqs.n; i++) {
@@ -216,11 +220,14 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 {
 	size_t i, j, start;
 	struct GraphState gs;
+	struct EvalCtx ctx;
 
 	memset(graph, 0, sizeof(*graph));
 	memset(&gs, 0, sizeof(gs));
+	memset(&ctx, 0, sizeof(ctx));
 	gs.graph = graph;
 	seedenv(&gs.env);
+	ctx.env = &gs.env;
 	imprules(&gs.sufs);
 
 	/* get the state, env vars in gs.env, target-specific var in gs.tas,
@@ -230,7 +237,7 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 			if (ast->v[i].data.assign.tspec)
 				addtassign(&gs, &ast->v[i].data.assign);
 			else
-				evalassign(&gs.env, &ast->v[i].data.assign);
+				evalassign(&ctx, &ast->v[i].data.assign);
 		} else if (ast->v[i].kind == NODE_RULE) {
 			if (issufrule(&ast->v[i].data.rule)) {
 				gs.saw_suffixes = 1;
@@ -273,14 +280,19 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 			if (t->recipes.n == 0) {
 				int matched;
 				struct Env env;
+				struct EvalCtx targetctx;
 
-				targetenv(&gs, &env, t->name);
-				instpatrule(&gs.patterns, graph, t, &env);
+				memset(&targetctx, 0, sizeof(targetctx));
+				targetctx.env = &env;
+				targetenv(&gs, &targetctx, t->name);
+				instpatrule(&gs.patterns, graph, t, &targetctx);
 				matched = t->recipes.n > 0;
 				if (!matched) {
-					instsufrule(&gs.sufs, graph, t, &env);
+					instsufrule(&gs.sufs, graph, t, &targetctx);
 				}
 				freeenv(&env);
+				if (targetctx.errors)
+					ctx.errors += targetctx.errors;
 			}
 			nprereqs = t->prereqs.n;
 				for (j = 0; j < nprereqs; j++) {
@@ -311,7 +323,7 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 	free(gs.rules);
 	freeenv(&gs.env);
 
-	return 0;
+	return ctx.errors ? -1 : 0;
 }
 
 void

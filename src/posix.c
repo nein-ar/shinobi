@@ -406,7 +406,7 @@ int
 instsufrule(const struct SufRules *rules,
             const struct Graph *graph,
             struct Target *t,
-            struct Env *env)
+            struct EvalCtx *ctx)
 {
 	size_t i, k;
 
@@ -436,7 +436,7 @@ instsufrule(const struct SufRules *rules,
 				for (k = 0; k < rules->sufs[r].recipes.n; k++) {
 					char *vars, *exp;
 
-					vars = expandstr(env, rules->sufs[r].recipes.v[k]);
+					vars = expandstr(ctx, rules->sufs[r].recipes.v[k]);
 					exp = expandauto(vars, t, stem);
 					free(vars);
 					if (!exp[0]) {
@@ -474,7 +474,7 @@ instsufrule(const struct SufRules *rules,
 			for (k = 0; k < rules->singlesuf[j].recipes.n; k++) {
 				char *vars, *exp;
 
-				vars = expandstr(env, rules->singlesuf[j].recipes.v[k]);
+				vars = expandstr(ctx, rules->singlesuf[j].recipes.v[k]);
 				exp = expandauto(vars, t, t->name);
 				free(vars);
 				if (!exp[0]) {

@@ -18,7 +18,7 @@ struct PatRules {
 int ispat(const char *s);
 int patmatches(const char *pat, const char *name);
 void collectpat(struct PatRules *rules, const struct RuleNode *rule);
-int instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct Env *env);
+int instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct EvalCtx *ctx);
 void freepatrule(struct PatRules *rules);
 
 #endif

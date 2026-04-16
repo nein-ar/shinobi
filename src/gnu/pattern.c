@@ -157,7 +157,7 @@ patruleviable(const struct PatRule *rule, const struct Graph *graph, const char 
 }
 
 int
-instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct Env *env)
+instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct EvalCtx *ctx)
 {
 	size_t i, j;
 
@@ -195,7 +195,7 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 			char *s, *vars, *exp;
 
 			s = applystem(rules->v[i].recipes.v[j], stem);
-			vars = expandstr(env, s);
+			vars = expandstr(ctx, s);
 			exp = expandstem(vars, stem);
 			free(vars);
 			free(s);

@@ -54,17 +54,19 @@ copyenv(struct Env *dst, const struct Env *src)
 }
 
 void
-evalassign(struct Env *env, const struct AssignNode *in)
+evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 {
+	struct Env *env;
 	struct Var *v;
 	char *rhs, *joined;
 
+	env = ctx->env;
 	switch (in->op) {
 	case ASSIGN_EQ:
 		envsetvar(env, in->lhs, xstrdup(in->rhs), 0);
 		break;
 	case ASSIGN_COLON_EQ:
-		envsetvar(env, in->lhs, expandstr(env, in->rhs), 1);
+		envsetvar(env, in->lhs, expandstr(ctx, in->rhs), 1);
 		break;
 	case ASSIGN_QMARK_EQ:
 		if (!findvar(env, in->lhs))
@@ -76,28 +78,28 @@ evalassign(struct Env *env, const struct AssignNode *in)
 			envsetvar(env, in->lhs, xstrdup(in->rhs), 0);
 			break;
 		}
-		rhs = v->simple ? expandstr(env, in->rhs) : xstrdup(in->rhs);
+		rhs = v->simple ? expandstr(ctx, in->rhs) : xstrdup(in->rhs);
 		joined = cat3(v->val, " ", rhs);
 		free(rhs);
 		free(v->val);
 		v->val = joined;
 		break;
 	case ASSIGN_BANG_EQ:
-		envsetvar(env, in->lhs, expandstr(env, in->rhs), 1);
+		envsetvar(env, in->lhs, expandstr(ctx, in->rhs), 1);
 		break;
 	}
 }
 
 static int
-testcond(struct Env *env, const struct CondNode *cond)
+testcond(struct EvalCtx *ctx, const struct CondNode *cond)
 {
 	char *a, *b, *name;
 	struct Var *v;
 	int ok;
 
 	if (cond->kind == COND_IFDEF || cond->kind == COND_IFNDEF) {
-		name = expandstr(env, cond->arg1);
-		v = findvar(env, name);
+		name = expandstr(ctx, cond->arg1);
+		v = findvar(ctx->env, name);
 		ok = v != 0;
 		free(name);
 		if (cond->kind == COND_IFNDEF)
@@ -105,8 +107,8 @@ testcond(struct Env *env, const struct CondNode *cond)
 		return ok;
 	}
 
-	a = cond->arg1 ? expandstr(env, cond->arg1) : xstrdup("");
-	b = cond->arg2 ? expandstr(env, cond->arg2) : xstrdup("");
+	a = cond->arg1 ? expandstr(ctx, cond->arg1) : xstrdup("");
+	b = cond->arg2 ? expandstr(ctx, cond->arg2) : xstrdup("");
 	ok = strcmp(a, b) == 0;
 	free(a);
 	free(b);
@@ -116,7 +118,7 @@ testcond(struct Env *env, const struct CondNode *cond)
 }
 
 static void
-copywords(struct StrList *out, const struct StrList *in, struct Env *env)
+copywords(struct StrList *out, const struct StrList *in, struct EvalCtx *ctx)
 {
 	size_t i;
 
@@ -124,7 +126,7 @@ copywords(struct StrList *out, const struct StrList *in, struct Env *env)
 	for (i = 0; i < in->n; i++) {
 		char *s;
 
-		s = expandstr(env, in->v[i]);
+		s = expandstr(ctx, in->v[i]);
 		splitwords(out, s, strlen(s));
 		free(s);
 	}
@@ -143,7 +145,7 @@ copyrecipes(struct RecipeList *out, const struct RecipeList *in)
 }
 
 static int
-evalnodes(const struct NodeList *in, struct NodeList *out, struct Env *env)
+evalnodes(const struct NodeList *in, struct NodeList *out, struct EvalCtx *ctx)
 {
 	size_t i;
 
@@ -164,21 +166,21 @@ evalnodes(const struct NodeList *in, struct NodeList *out, struct Env *env)
 		case NODE_RAW: {
 			char *exp;
 
-			exp = expandstr(env, src->data.raw.text);
+			exp = expandstr(ctx, src->data.raw.text);
 			free(exp);
 			node.kind = NODE_BLANK;
 			break;
 		}
 		case NODE_INCLUDE:
 			node.data.include.optional = src->data.include.optional;
-			node.data.include.path = expandstr(env, src->data.include.path);
+			node.data.include.path = expandstr(ctx, src->data.include.path);
 			break;
 		case NODE_COND:
-			if (testcond(env, &src->data.cond)) {
-				if (evalnodes(&src->data.cond.thenpart, out, env) < 0)
+			if (testcond(ctx, &src->data.cond)) {
+				if (evalnodes(&src->data.cond.thenpart, out, ctx) < 0)
 					return -1;
 			} else {
-				if (evalnodes(&src->data.cond.elsepart, out, env) < 0)
+				if (evalnodes(&src->data.cond.elsepart, out, ctx) < 0)
 					return -1;
 			}
 			continue;
@@ -187,18 +189,18 @@ evalnodes(const struct NodeList *in, struct NodeList *out, struct Env *env)
 			node.data.assign.op = src->data.assign.op;
 			node.data.assign.tspec = src->data.assign.tspec;
 			if (src->data.assign.op == ASSIGN_COLON_EQ || src->data.assign.op == ASSIGN_BANG_EQ)
-				node.data.assign.rhs = expandstr(env, src->data.assign.rhs);
+				node.data.assign.rhs = expandstr(ctx, src->data.assign.rhs);
 			else
 				node.data.assign.rhs = xstrdup(src->data.assign.rhs);
-			copywords(&node.data.assign.targets, &src->data.assign.targets, env);
+			copywords(&node.data.assign.targets, &src->data.assign.targets, ctx);
 			if (!src->data.assign.tspec)
-				evalassign(env, &src->data.assign);
+				evalassign(ctx, &src->data.assign);
 			break;
 		case NODE_RULE:
 			node.data.rule.dcolon = src->data.rule.dcolon;
-			copywords(&node.data.rule.targets, &src->data.rule.targets, env);
-			copywords(&node.data.rule.prereqs, &src->data.rule.prereqs, env);
-			copywords(&node.data.rule.order_only, &src->data.rule.order_only, env);
+			copywords(&node.data.rule.targets, &src->data.rule.targets, ctx);
+			copywords(&node.data.rule.prereqs, &src->data.rule.prereqs, ctx);
+			copywords(&node.data.rule.order_only, &src->data.rule.order_only, ctx);
 			copyrecipes(&node.data.rule.recipes, &src->data.rule.recipes);
 			break;
 		}
@@ -211,15 +213,17 @@ int
 eval(const struct Ast *ast, struct Ast *out)
 {
 	struct Env env;
+	struct EvalCtx ctx;
 	int rc;
 
 	memset(out, 0, sizeof(*out));
 	memset(&env, 0, sizeof(env));
+	memset(&ctx, 0, sizeof(ctx));
 	seedenv(&env);
-	resetevalerrs();
-	rc = evalnodes((const struct NodeList *)ast, (struct NodeList *)out, &env);
+	ctx.env = &env;
+	rc = evalnodes((const struct NodeList *)ast, (struct NodeList *)out, &ctx);
 	freeenv(&env);
-	if (rc == 0 && getevalerrs())
+	if (rc == 0 && ctx.errors)
 		return -1;
 	return rc;
 }

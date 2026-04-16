@@ -8,8 +8,6 @@
 
 /* $() ${} expansion is handled here */
 
-static int evalerrs;
-
 struct Buf {
 	char *s;
 	size_t len;
@@ -17,25 +15,13 @@ struct Buf {
 };
 
 static void
-evalerr(const char *msg, const char *detail)
+evalerr(struct EvalCtx *ctx, const char *msg, const char *detail)
 {
 	if (detail)
 		fprintf(stderr, "eval: unsupported: %s: %s\n", msg, detail);
 	else
 		fprintf(stderr, "eval: unsupported: %s\n", msg);
-	evalerrs++;
-}
-
-void
-resetevalerrs(void)
-{
-	evalerrs = 0;
-}
-
-int
-getevalerrs(void)
-{
-	return evalerrs;
+	ctx->errors++;
 }
 
 static void
@@ -241,20 +227,20 @@ findclose(const char *s, size_t i, size_t n, char close)
 }
 
 static char *
-expandvarref(struct Env *env, const char *s, size_t n)
+expandvarref(struct EvalCtx *ctx, const char *s, size_t n)
 {
 	char *name, *val;
 	struct Var *v;
 
 	name = xstrndup(s, n);
-	v = findvar(env, name);
+	v = findvar(ctx->env, name);
 	free(name);
-	val = v ? expandstr(env, v->val) : xstrdup("");
+	val = v ? expandstr(ctx, v->val) : xstrdup("");
 	return val;
 }
 
 static char *
-expandsubstref(struct Env *env, const char *s, size_t colon, size_t eq, size_t n)
+expandsubstref(struct EvalCtx *ctx, const char *s, size_t colon, size_t eq, size_t n)
 {
 	char *name, *from, *to, *val;
 	struct Var *v;
@@ -265,17 +251,17 @@ expandsubstref(struct Env *env, const char *s, size_t colon, size_t eq, size_t n
 		name = xstrndup(s, colon);
 		fromraw = xstrndup(s + colon + 1, eq - colon - 1);
 		toraw = xstrndup(s + eq + 1, n - eq - 1);
-		from = expandstr(env, fromraw);
-		to = expandstr(env, toraw);
+		from = expandstr(ctx, fromraw);
+		to = expandstr(ctx, toraw);
 		free(fromraw);
 		free(toraw);
-		v = findvar(env, name);
+		v = findvar(ctx->env, name);
 		free(name);
 	}
 	if (v) {
 		char *base;
 
-		base = expandstr(env, v->val);
+		base = expandstr(ctx, v->val);
 		val = substval(base, from, to);
 		free(base);
 	} else {
@@ -324,7 +310,7 @@ static const struct func funcs[] = {
 };
 
 static char *
-funcref(struct Env *env, const char *s, size_t n)
+funcref(struct EvalCtx *ctx, const char *s, size_t n)
 {
 	size_t i, namelen, start;
 	const struct func *f;
@@ -342,7 +328,7 @@ funcref(struct Env *env, const char *s, size_t n)
 			char *raw, *exp;
 
 			raw = xstrndup(s + start, n - start);
-			exp = expandstr(env, raw);
+			exp = expandstr(ctx, raw);
 			free(raw);
 			val = f->fn.f1(exp);
 			free(exp);
@@ -354,7 +340,7 @@ funcref(struct Env *env, const char *s, size_t n)
 			comma = findargcomma(args, strlen(args));
 			if (comma < 0) {
 				detail = cat3("$(", f->name, ")");
-				evalerr("malformed function arguments", detail);
+				evalerr(ctx, "malformed function arguments", detail);
 				free(detail);
 				free(args);
 				return xstrdup("");
@@ -362,8 +348,8 @@ funcref(struct Env *env, const char *s, size_t n)
 			lhs_raw = xstrndup(args, (size_t)comma);
 			rhs_raw = xstrdup(args + comma + 1);
 			free(args);
-			lhs_exp = expandstr(env, lhs_raw);
-			rhs_exp = expandstr(env, rhs_raw);
+			lhs_exp = expandstr(ctx, lhs_raw);
+			rhs_exp = expandstr(ctx, rhs_raw);
 			free(lhs_raw);
 			free(rhs_raw);
 			val = f->fn.f2(lhs_exp, rhs_exp);
@@ -378,7 +364,7 @@ funcref(struct Env *env, const char *s, size_t n)
 			c1 = findargcomma(args, strlen(args));
 			if (c1 < 0) {
 				detail = cat3("$(", f->name, ")");
-				evalerr("malformed function arguments", detail);
+				evalerr(ctx, "malformed function arguments", detail);
 				free(detail);
 				free(args);
 				return xstrdup("");
@@ -394,9 +380,9 @@ funcref(struct Env *env, const char *s, size_t n)
 				a3r = xstrdup(args + rest + (size_t)c2 + 1);
 			}
 			free(args);
-			a1e = expandstr(env, a1r);
-			a2e = expandstr(env, a2r);
-			a3e = expandstr(env, a3r);
+			a1e = expandstr(ctx, a1r);
+			a2e = expandstr(ctx, a2r);
+			a3e = expandstr(ctx, a3r);
 			free(a1r);
 			free(a2r);
 			free(a3r);
@@ -411,26 +397,26 @@ funcref(struct Env *env, const char *s, size_t n)
 }
 
 static char *
-expandref(struct Env *env, const char *s, size_t n)
+expandref(struct EvalCtx *ctx, const char *s, size_t n)
 {
 	size_t colon, eq;
 	char *val, *unsup;
 
 	if (isplainvar(s, n))
-		return expandvarref(env, s, n);
+		return expandvarref(ctx, s, n);
 	if (issubstref(s, n, &colon, &eq))
-		return expandsubstref(env, s, colon, eq, n);
-	val = funcref(env, s, n);
+		return expandsubstref(ctx, s, colon, eq, n);
+	val = funcref(ctx, s, n);
 	if (val)
 		return val;
 	unsup = xstrndup(s - 2, n + 3);
-	evalerr("variable reference or function", unsup);
+	evalerr(ctx, "variable reference or function", unsup);
 	free(unsup);
 	return xstrndup(s - 2, n + 3);
 }
 
 char *
-expandstr(struct Env *env, const char *s)
+expandstr(struct EvalCtx *ctx, const char *s)
 {
 	size_t i, j, n;
 	char close;
@@ -458,7 +444,7 @@ expandstr(struct Env *env, const char *s)
 				continue;
 			}
 			/* some single char variable like $x */
-			val = expandvarref(env, s + i + 1, 1);
+			val = expandvarref(ctx, s + i + 1, 1);
 			bufappend(&out, val);
 			free(val);
 			i++;
@@ -470,7 +456,7 @@ expandstr(struct Env *env, const char *s)
 			bufappendn(&out, s + i, n - i);
 			break;
 		}
-		val = expandref(env, s + i + 2, j - i - 3);
+		val = expandref(ctx, s + i + 2, j - i - 3);
 		bufappend(&out, val);
 		free(val);
 		i = j - 1;
