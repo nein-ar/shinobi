@@ -19,7 +19,7 @@ struct TAssign {
 struct GraphState {
 	struct Graph *graph;
 	struct Env env;
-	const struct RuleNode **rules;
+	const struct RuleNode *rules;
 	size_t nrules;
 	struct PatRules patterns;
 	struct SufRules sufs;
@@ -86,13 +86,6 @@ seedsufs(struct SufRules *rules, const struct RuleNode *rule)
 	}
 	free(from);
 	free(to);
-}
-
-static void
-collectrule(struct GraphState *gs, const struct RuleNode *rule)
-{
-	gs->rules = xrealloc(gs->rules, (gs->nrules + 1) * sizeof(gs->rules[0]));
-	gs->rules[gs->nrules++] = rule;
 }
 
 static int
@@ -211,12 +204,12 @@ addtassign(struct GraphState *gs, const struct AssignNode *assign)
 	ta->op = assign->op;
 }
 
-/*generate the graph from the evaluated ast
+/*generate the graph from the evaluated rule set
  * get the env and target specific assignments,
  * then expand placeholder targets until all prereqs
  * we can find are in the graph. */
 int
-buildgraph(const struct Ast *ast, struct Graph *graph)
+buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 {
 	size_t i, j, start;
 	struct GraphState gs;
@@ -227,44 +220,41 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 	memset(&ctx, 0, sizeof(ctx));
 	gs.graph = graph;
 	seedenv(&gs.env);
+	gs.rules = ruleset->rules;
+	gs.nrules = ruleset->nrules;
 	ctx.env = &gs.env;
 	imprules(&gs.sufs);
 
-	/* get the state, env vars in gs.env, target-specific var in gs.tas,
-	 * and rules in gs.rules */
-	for (i = 0; i < ast->n; i++) {
-		if (ast->v[i].kind == NODE_ASSIGN) {
-			if (ast->v[i].data.assign.tspec)
-				addtassign(&gs, &ast->v[i].data.assign);
-			else
-				evalassign(&ctx, &ast->v[i].data.assign);
-		} else if (ast->v[i].kind == NODE_RULE) {
-			if (issufrule(&ast->v[i].data.rule)) {
-				gs.saw_suffixes = 1;
-				if (ast->v[i].data.rule.prereqs.n == 0)
-					clearsufs(&gs.sufs.active);
-				else
-					addsufs(&gs.sufs.active, &ast->v[i].data.rule.prereqs);
-				continue;
-			}
-			collectrule(&gs, &ast->v[i].data.rule);
-		}
+	for (i = 0; i < ruleset->nvars; i++)
+		evalassign(&ctx, &ruleset->vars[i]);
+
+	for (i = 0; i < ruleset->ntvars; i++)
+		addtassign(&gs, &ruleset->tvars[i]);
+
+	for (i = 0; i < gs.nrules; i++) {
+		if (!issufrule(&gs.rules[i]))
+			continue;
+		gs.saw_suffixes = 1;
+		if (gs.rules[i].prereqs.n == 0)
+			clearsufs(&gs.sufs.active);
+		else
+			addsufs(&gs.sufs.active, &gs.rules[i].prereqs);
 	}
 
 	if (!gs.saw_suffixes) {
 		for (i = 0; i < gs.nrules; i++)
-			seedsufs(&gs.sufs, gs.rules[i]);
+			seedsufs(&gs.sufs, &gs.rules[i]);
 	}
 
 	for (i = 0; i < gs.nrules; i++) {
 		size_t k;
 
-		if (collectsufrule(&gs.sufs, gs.rules[i]))
+		if (collectsufrule(&gs.sufs, &gs.rules[i]))
 			continue;
-		collectpat(&gs.patterns, gs.rules[i]);
-		for (k = 0; k < gs.rules[i]->targets.n; k++) {
-			if (!ispat(gs.rules[i]->targets.v[k]))
-				addrule(&gs, gs.rules[i]->targets.v[k], gs.rules[i]);
+		collectpat(&gs.patterns, &gs.rules[i]);
+		for (k = 0; k < gs.rules[i].targets.n; k++) {
+			if (!ispat(gs.rules[i].targets.v[k]))
+				addrule(&gs, gs.rules[i].targets.v[k], &gs.rules[i]);
 		}
 	}
 
@@ -320,7 +310,6 @@ buildgraph(const struct Ast *ast, struct Graph *graph)
 	free(gs.tas);
 	freepatrule(&gs.patterns);
 	freesufrules(&gs.sufs);
-	free(gs.rules);
 	freeenv(&gs.env);
 
 	return ctx.errors ? -1 : 0;

@@ -111,26 +111,6 @@ assignopname(enum AssignOp op)
 	return "?";
 }
 
-static const char *
-condkindname(enum CondKind kind)
-{
-	switch (kind) {
-	case COND_IFEQ:
-		return "ifeq";
-	case COND_IFNEQ:
-		return "ifneq";
-	case COND_IFDEF:
-		return "ifdef";
-	case COND_IFNDEF:
-		return "ifndef";
-	case COND_ELSE:
-		return "else";
-	case COND_ENDIF:
-		return "endif";
-	}
-	return "?";
-}
-
 static void
 printindent(int depth)
 {
@@ -165,76 +145,39 @@ dumprecipes(const struct RecipeList *list, int depth)
 	}
 }
 
-static void dumpnodes(const struct Node *nodes, size_t n, int depth);
-
 static void
-dumpnode(const struct Node *node, int depth)
+dumpassign(const struct AssignNode *assign, int depth)
 {
 	printindent(depth);
-	printf("%d-%d ", node->loc.line0, node->loc.line1);
-	switch (node->kind) {
-	case NODE_BLANK:
-		printf("blank\n");
-		break;
-	case NODE_COMMENT:
-		printf("comment %s\n", node->data.raw.text);
-		break;
-	case NODE_RAW:
-		printf("raw %s\n", node->data.raw.text);
-		break;
-	case NODE_INCLUDE:
-		printf("include%s %s\n",
-		       node->data.include.optional ? " optional" : "",
-		       node->data.include.path);
-		break;
-	case NODE_ASSIGN:
-		printf("assign %s %s %s\n",
-		       node->data.assign.lhs,
-		       assignopname(node->data.assign.op),
-		       node->data.assign.rhs);
-		if (node->data.assign.tspec)
-			dumpstrlist("targets", &node->data.assign.targets, depth + 1);
-		break;
-	case NODE_RULE:
-		printf("rule\n");
-		dumpstrlist("targets", &node->data.rule.targets, depth + 1);
-		dumpstrlist("prereqs", &node->data.rule.prereqs, depth + 1);
-		dumpstrlist("order-only", &node->data.rule.order_only, depth + 1);
-		dumprecipes(&node->data.rule.recipes, depth + 1);
-		break;
-	case NODE_COND:
-		printf("cond %s", condkindname(node->data.cond.kind));
-		if (node->data.cond.arg1)
-			printf(" arg1=%s", node->data.cond.arg1);
-		if (node->data.cond.arg2)
-			printf(" arg2=%s", node->data.cond.arg2);
-		putchar('\n');
-		printindent(depth + 1);
-		printf("then:\n");
-		dumpnodes(node->data.cond.thenpart.v, node->data.cond.thenpart.n, depth + 2);
-		if (node->data.cond.elsepart.n) {
-			printindent(depth + 1);
-			printf("else:\n");
-			dumpnodes(node->data.cond.elsepart.v, node->data.cond.elsepart.n, depth + 2);
-		}
-		break;
-	}
+	printf("assign %s %s %s\n", assign->lhs, assignopname(assign->op), assign->rhs);
+	if (assign->tspec)
+		dumpstrlist("targets", &assign->targets, depth + 1);
 }
 
 static void
-dumpnodes(const struct Node *nodes, size_t n, int depth)
+dumprule(const struct RuleNode *rule, int depth)
+{
+	printindent(depth);
+	printf("rule\n");
+	dumpstrlist("targets", &rule->targets, depth + 1);
+	dumpstrlist("prereqs", &rule->prereqs, depth + 1);
+	dumpstrlist("order-only", &rule->order_only, depth + 1);
+	dumprecipes(&rule->recipes, depth + 1);
+}
+
+static void
+dumpruleset(const struct RuleSet *ruleset)
 {
 	size_t i;
 
-	for (i = 0; i < n; i++)
-		dumpnode(&nodes[i], depth);
-}
-
-static void
-dumpast(const struct Ast *ast)
-{
-	printf("ast (%zu nodes)\n", ast->n);
-	dumpnodes(ast->v, ast->n, 1);
+	printf("ruleset (%zu vars, %zu target vars, %zu rules)\n",
+	       ruleset->nvars, ruleset->ntvars, ruleset->nrules);
+	for (i = 0; i < ruleset->nvars; i++)
+		dumpassign(&ruleset->vars[i], 1);
+	for (i = 0; i < ruleset->ntvars; i++)
+		dumpassign(&ruleset->tvars[i], 1);
+	for (i = 0; i < ruleset->nrules; i++)
+		dumprule(&ruleset->rules[i], 1);
 }
 
 static void
@@ -266,7 +209,7 @@ main(int argc, char **argv)
 	char **assigns;
 	size_t nassigns;
 	struct Ast ast;
-	struct Ast out;
+	struct RuleSet rs;
 	struct Graph graph;
 
 	path = "Makefile";
@@ -356,17 +299,17 @@ main(int argc, char **argv)
 		return 1;
 		
 	}
-	if (eval(&ast, &out) < 0) {
+	if (eval(&ast, &rs) < 0) {
 		fprintf(stderr, "eval error in %s\n", path);
 		freeast(&ast);
 		free(src);
 		return 1;
 	}
 	if (dump_ast)
-		dumpast(&out);
-	if (buildgraph(&out, &graph) < 0) {
+		dumpruleset(&rs);
+	if (buildgraph(&rs, &graph) < 0) {
 		fprintf(stderr, "graph error in %s\n", path);
-		freeast(&out);
+		freeruleset(&rs);
 		freeast(&ast);
 		free(src);
 		return 1;
@@ -377,7 +320,7 @@ main(int argc, char **argv)
 		if (gengraphviz(&graph, "build.dot") < 0) {
 			fprintf(stderr, "graphviz generation error\n");
 			freegraph(&graph);
-			freeast(&out);
+			freeruleset(&rs);
 			freeast(&ast);
 			free(src);
 			return 1;
@@ -386,13 +329,13 @@ main(int argc, char **argv)
 	if (genninja(&graph, "build.ninja") < 0) {
 		fprintf(stderr, "ninja generation error\n");
 		freegraph(&graph);
-		freeast(&out);
+		freeruleset(&rs);
 		freeast(&ast);
 		free(src);
 		return 1;
 	}
 	freegraph(&graph);
-	freeast(&out);
+	freeruleset(&rs);
 	freeast(&ast);
 	free(src);
 	return 0;

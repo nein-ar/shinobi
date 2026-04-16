@@ -144,36 +144,60 @@ copyrecipes(struct RecipeList *out, const struct RecipeList *in)
 	}
 }
 
+static void
+addrulesetassign(struct AssignNode **vec, size_t *n, const struct Node *src, struct EvalCtx *ctx)
+{
+	struct AssignNode *dst;
+
+	*vec = xrealloc(*vec, (*n + 1) * sizeof((*vec)[0]));
+	dst = &(*vec)[(*n)++];
+	memset(dst, 0, sizeof(*dst));
+	dst->lhs = xstrdup(src->data.assign.lhs);
+	dst->op = src->data.assign.op;
+	dst->tspec = src->data.assign.tspec;
+	if (src->data.assign.op == ASSIGN_COLON_EQ || src->data.assign.op == ASSIGN_BANG_EQ)
+		dst->rhs = expandstr(ctx, src->data.assign.rhs);
+	else
+		dst->rhs = xstrdup(src->data.assign.rhs);
+	copywords(&dst->targets, &src->data.assign.targets, ctx);
+}
+
+static void
+addrulesetrule(struct RuleSet *out, const struct RuleNode *src, struct EvalCtx *ctx)
+{
+	struct RuleNode *dst;
+
+	out->rules = xrealloc(out->rules, (out->nrules + 1) * sizeof(out->rules[0]));
+	dst = &out->rules[out->nrules++];
+	memset(dst, 0, sizeof(*dst));
+	dst->dcolon = src->dcolon;
+	copywords(&dst->targets, &src->targets, ctx);
+	copywords(&dst->prereqs, &src->prereqs, ctx);
+	copywords(&dst->order_only, &src->order_only, ctx);
+	copyrecipes(&dst->recipes, &src->recipes);
+}
+
 static int
-evalnodes(const struct NodeList *in, struct NodeList *out, struct EvalCtx *ctx)
+evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 {
 	size_t i;
 
 	for (i = 0; i < in->n; i++) {
 		const struct Node *src;
-		struct Node node;
 
 		src = &in->v[i];
-		memset(&node, 0, sizeof(node));
-		node.kind = src->kind;
-		node.loc = src->loc;
 		switch (src->kind) {
 		case NODE_BLANK:
-			break;
-		case NODE_COMMENT:
-			node.data.raw.text = xstrdup(src->data.raw.text);
 			break;
 		case NODE_RAW: {
 			char *exp;
 
 			exp = expandstr(ctx, src->data.raw.text);
 			free(exp);
-			node.kind = NODE_BLANK;
 			break;
 		}
+		case NODE_COMMENT:
 		case NODE_INCLUDE:
-			node.data.include.optional = src->data.include.optional;
-			node.data.include.path = expandstr(ctx, src->data.include.path);
 			break;
 		case NODE_COND:
 			if (testcond(ctx, &src->data.cond)) {
@@ -185,32 +209,23 @@ evalnodes(const struct NodeList *in, struct NodeList *out, struct EvalCtx *ctx)
 			}
 			continue;
 		case NODE_ASSIGN:
-			node.data.assign.lhs = xstrdup(src->data.assign.lhs);
-			node.data.assign.op = src->data.assign.op;
-			node.data.assign.tspec = src->data.assign.tspec;
-			if (src->data.assign.op == ASSIGN_COLON_EQ || src->data.assign.op == ASSIGN_BANG_EQ)
-				node.data.assign.rhs = expandstr(ctx, src->data.assign.rhs);
-			else
-				node.data.assign.rhs = xstrdup(src->data.assign.rhs);
-			copywords(&node.data.assign.targets, &src->data.assign.targets, ctx);
-			if (!src->data.assign.tspec)
+			if (src->data.assign.tspec) {
+				addrulesetassign(&out->tvars, &out->ntvars, src, ctx);
+			} else {
+				addrulesetassign(&out->vars, &out->nvars, src, ctx);
 				evalassign(ctx, &src->data.assign);
+			}
 			break;
 		case NODE_RULE:
-			node.data.rule.dcolon = src->data.rule.dcolon;
-			copywords(&node.data.rule.targets, &src->data.rule.targets, ctx);
-			copywords(&node.data.rule.prereqs, &src->data.rule.prereqs, ctx);
-			copywords(&node.data.rule.order_only, &src->data.rule.order_only, ctx);
-			copyrecipes(&node.data.rule.recipes, &src->data.rule.recipes);
+			addrulesetrule(out, &src->data.rule, ctx);
 			break;
 		}
-		addnode(out, node);
 	}
 	return 0;
 }
 
 int
-eval(const struct Ast *ast, struct Ast *out)
+eval(const struct Ast *ast, struct RuleSet *out)
 {
 	struct Env env;
 	struct EvalCtx ctx;
@@ -221,11 +236,49 @@ eval(const struct Ast *ast, struct Ast *out)
 	memset(&ctx, 0, sizeof(ctx));
 	seedenv(&env);
 	ctx.env = &env;
-	rc = evalnodes((const struct NodeList *)ast, (struct NodeList *)out, &ctx);
+	rc = evalnodes((const struct NodeList *)ast, out, &ctx);
 	freeenv(&env);
 	if (rc == 0 && ctx.errors)
 		return -1;
 	return rc;
+}
+
+static void
+freeassigns(struct AssignNode *v, size_t n)
+{
+	size_t i;
+
+	for (i = 0; i < n; i++) {
+		free(v[i].lhs);
+		free(v[i].rhs);
+		freestrs(&v[i].targets);
+	}
+	free(v);
+}
+
+static void
+freerules(struct RuleNode *v, size_t n)
+{
+	size_t i;
+
+	for (i = 0; i < n; i++) {
+		freestrs(&v[i].targets);
+		freestrs(&v[i].prereqs);
+		freestrs(&v[i].order_only);
+		freerecipes(&v[i].recipes);
+	}
+	free(v);
+}
+
+void
+freeruleset(struct RuleSet *ruleset)
+{
+	if (!ruleset)
+		return;
+	freeassigns(ruleset->vars, ruleset->nvars);
+	freeassigns(ruleset->tvars, ruleset->ntvars);
+	freerules(ruleset->rules, ruleset->nrules);
+	memset(ruleset, 0, sizeof(*ruleset));
 }
 
 static void
