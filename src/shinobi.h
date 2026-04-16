@@ -61,8 +61,15 @@ struct StrList {
 	size_t n;
 };
 
+struct Recipe {
+	char *body;
+	int silent;
+	int ignore;
+	int recursive;
+};
+
 struct RecipeList {
-	char **v;
+	struct Recipe *v;
 	size_t n;
 };
 

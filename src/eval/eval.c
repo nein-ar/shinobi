@@ -140,7 +140,11 @@ copyrecipes(struct RecipeList *out, const struct RecipeList *in)
 	memset(out, 0, sizeof(*out));
 	for (i = 0; i < in->n; i++) {
 		out->v = xrealloc(out->v, (out->n + 1) * sizeof(out->v[0]));
-		out->v[out->n++] = xstrdup(in->v[i]);
+		out->v[out->n].body = xstrdup(in->v[i].body);
+		out->v[out->n].silent = in->v[i].silent;
+		out->v[out->n].ignore = in->v[i].ignore;
+		out->v[out->n].recursive = in->v[i].recursive;
+		out->n++;
 	}
 }
 

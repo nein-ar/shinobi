@@ -31,8 +31,7 @@ sufactive(const struct SuffixList *list, const char *suf)
 static void
 addimprecipe(struct RecipeList *recipes, const char *line)
 {
-	recipes->v = xrealloc(recipes->v, (recipes->n + 1) * sizeof(recipes->v[0]));
-	recipes->v[recipes->n++] = xstrdup(line);
+	addrecipe(recipes, line);
 }
 
 static void
@@ -436,7 +435,7 @@ instsufrule(const struct SufRules *rules,
 				for (k = 0; k < rules->sufs[r].recipes.n; k++) {
 					char *vars, *exp;
 
-					vars = expandstr(ctx, rules->sufs[r].recipes.v[k]);
+					vars = expandstr(ctx, rules->sufs[r].recipes.v[k].body);
 					exp = expandauto(vars, t, stem);
 					free(vars);
 					if (!exp[0]) {
@@ -444,7 +443,11 @@ instsufrule(const struct SufRules *rules,
 						continue;
 					}
 					t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
-					t->recipes.v[t->recipes.n++] = exp;
+					t->recipes.v[t->recipes.n].body = exp;
+					t->recipes.v[t->recipes.n].silent = rules->sufs[r].recipes.v[k].silent;
+					t->recipes.v[t->recipes.n].ignore = rules->sufs[r].recipes.v[k].ignore;
+					t->recipes.v[t->recipes.n].recursive = rules->sufs[r].recipes.v[k].recursive;
+					t->recipes.n++;
 				}
 				free(stem);
 				return 1;
@@ -474,7 +477,7 @@ instsufrule(const struct SufRules *rules,
 			for (k = 0; k < rules->singlesuf[j].recipes.n; k++) {
 				char *vars, *exp;
 
-				vars = expandstr(ctx, rules->singlesuf[j].recipes.v[k]);
+				vars = expandstr(ctx, rules->singlesuf[j].recipes.v[k].body);
 				exp = expandauto(vars, t, t->name);
 				free(vars);
 				if (!exp[0]) {
@@ -482,7 +485,11 @@ instsufrule(const struct SufRules *rules,
 					continue;
 				}
 				t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
-				t->recipes.v[t->recipes.n++] = exp;
+				t->recipes.v[t->recipes.n].body = exp;
+				t->recipes.v[t->recipes.n].silent = rules->singlesuf[j].recipes.v[k].silent;
+				t->recipes.v[t->recipes.n].ignore = rules->singlesuf[j].recipes.v[k].ignore;
+				t->recipes.v[t->recipes.n].recursive = rules->singlesuf[j].recipes.v[k].recursive;
+				t->recipes.n++;
 			}
 			return 1;
 		}

@@ -194,7 +194,7 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 		for (j = 0; j < rules->v[i].recipes.n; j++) {
 			char *s, *vars, *exp;
 
-			s = applystem(rules->v[i].recipes.v[j], stem);
+			s = applystem(rules->v[i].recipes.v[j].body, stem);
 			vars = expandstr(ctx, s);
 			exp = expandstem(vars, stem);
 			free(vars);
@@ -204,7 +204,11 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 				continue;
 			}
 			t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
-			t->recipes.v[t->recipes.n++] = exp;
+			t->recipes.v[t->recipes.n].body = exp;
+			t->recipes.v[t->recipes.n].silent = rules->v[i].recipes.v[j].silent;
+			t->recipes.v[t->recipes.n].ignore = rules->v[i].recipes.v[j].ignore;
+			t->recipes.v[t->recipes.n].recursive = rules->v[i].recipes.v[j].recursive;
+			t->recipes.n++;
 		}
 		free(stem);
 		return 1;

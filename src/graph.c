@@ -104,13 +104,17 @@ addexprecipes(struct RecipeList *dest, const struct RecipeList *src, struct Eval
 	for (i = 0; i < src->n; i++) {
 		char *exp;
 
-		exp = expandstr(ctx, src->v[i]);
+		exp = expandstr(ctx, src->v[i].body);
 		if (!exp[0]) {
 			free(exp);
 			continue;
 		}
 		dest->v = xrealloc(dest->v, (dest->n + 1) * sizeof(dest->v[0]));
-		dest->v[dest->n++] = exp;
+		dest->v[dest->n].body = exp;
+		dest->v[dest->n].silent = src->v[i].silent;
+		dest->v[dest->n].ignore = src->v[i].ignore;
+		dest->v[dest->n].recursive = src->v[i].recursive;
+		dest->n++;
 	}
 }
 

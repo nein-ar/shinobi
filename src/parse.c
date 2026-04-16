@@ -622,10 +622,8 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon, int
 	if (semi != (size_t)-1) {
 		recipe = trimdup(rhs + semi + 1, rhsn - semi - 1);
 		if (recipe[0]) {
-			state.data.rule.recipes.v =
-			    xrealloc(state.data.rule.recipes.v,
-			             (state.data.rule.recipes.n + 1) * sizeof(state.data.rule.recipes.v[0]));
-			state.data.rule.recipes.v[state.data.rule.recipes.n++] = recipe;
+			addrecipe(&state.data.rule.recipes, recipe);
+			free(recipe);
 		} else {
 			free(recipe);
 		}
@@ -781,10 +779,7 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out)
 		line = &pre->v[*i];
 		if (line->isrecipe) {
 			if (last_rule) {
-				last_rule->data.rule.recipes.v = xrealloc(last_rule->data.rule.recipes.v,
-				                                          (last_rule->data.rule.recipes.n + 1) * sizeof(last_rule->data.rule.recipes.v[0]));
-				last_rule->data.rule.recipes.v[last_rule->data.rule.recipes.n++] =
-				    xstrndup(line->text + 1, strlen(line->text + 1));
+				addrecipe(&last_rule->data.rule.recipes, line->text + 1);
 				last_rule->loc.line1 = line->line1;
 				(*i)++;
 				continue;

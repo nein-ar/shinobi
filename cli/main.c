@@ -141,7 +141,13 @@ dumprecipes(const struct RecipeList *list, int depth)
 	printf("recipes (%zu):\n", list->n);
 	for (i = 0; i < list->n; i++) {
 		printindent(depth + 1);
-		printf("%s\n", list->v[i]);
+		if (list->v[i].silent)
+			putchar('@');
+		if (list->v[i].ignore)
+			putchar('-');
+		if (list->v[i].recursive)
+			putchar('+');
+		printf("%s\n", list->v[i].body);
 	}
 }
 

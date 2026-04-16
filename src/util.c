@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 
 /* shared utility functions */
 
@@ -85,13 +86,47 @@ addwords(struct StrList *dest, const struct StrList *src)
 }
 
 void
+addrecipe(struct RecipeList *dest, const char *raw)
+{
+	struct Recipe *r;
+	const char *s;
+	size_t n;
+
+	s = raw;
+	while (*s == ' ' || *s == '\t')
+		s++;
+	dest->v = xrealloc(dest->v, (dest->n + 1) * sizeof(dest->v[0]));
+	r = &dest->v[dest->n++];
+	memset(r, 0, sizeof(*r));
+	while (*s == '@' || *s == '+' || *s == '-') {
+		if (*s == '@')
+			r->silent = 1;
+		else if (*s == '+')
+			r->recursive = 1;
+		else if (*s == '-')
+			r->ignore = 1;
+		s++;
+		while (*s == ' ' || *s == '\t')
+			s++;
+	}
+	n = strlen(s);
+	while (n > 0 && isspace((unsigned char)s[n - 1]))
+		n--;
+	r->body = xstrndup(s, n);
+}
+
+void
 addrecipes(struct RecipeList *dest, const struct RecipeList *src)
 {
 	size_t i;
 
 	for (i = 0; i < src->n; i++) {
 		dest->v = xrealloc(dest->v, (dest->n + 1) * sizeof(dest->v[0]));
-		dest->v[dest->n++] = xstrdup(src->v[i]);
+		dest->v[dest->n].body = xstrdup(src->v[i].body);
+		dest->v[dest->n].silent = src->v[i].silent;
+		dest->v[dest->n].ignore = src->v[i].ignore;
+		dest->v[dest->n].recursive = src->v[i].recursive;
+		dest->n++;
 	}
 }
 
@@ -141,7 +176,7 @@ freerecipes(struct RecipeList *list)
 	if (!list)
 		return;
 	for (i = 0; i < list->n; i++)
-		free(list->v[i]);
+		free(list->v[i].body);
 	free(list->v);
 	list->v = 0;
 	list->n = 0;

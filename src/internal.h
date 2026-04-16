@@ -27,6 +27,7 @@ void addnode(struct NodeList *list, struct Node node);
 void splitwords(struct StrList *out, const char *s, size_t n);
 char *cat3(const char *a, const char *b, const char *c);
 void addwords(struct StrList *dest, const struct StrList *src);
+void addrecipe(struct RecipeList *dest, const char *raw);
 void addrecipes(struct RecipeList *dest, const struct RecipeList *src);
 void freestrs(struct StrList *list);
 void freerecipes(struct RecipeList *list);
