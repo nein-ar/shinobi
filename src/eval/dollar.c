@@ -232,6 +232,32 @@ expandvarref(struct EvalCtx *ctx, const char *s, size_t n)
 	char *name, *val;
 	struct Var *v;
 
+	if (n > 0 && ctx->call) {
+		size_t i;
+		int numeric;
+
+		numeric = 1;
+		for (i = 0; i < n; i++) {
+			if (!isdigit((unsigned char)s[i])) {
+				numeric = 0;
+				break;
+			}
+		}
+		if (numeric) {
+			unsigned long idx;
+			char *end, *tmp;
+
+			tmp = xstrndup(s, n);
+			idx = strtoul(tmp, &end, 10);
+			if (*end == 0 && idx < ctx->call->nargs) {
+				val = expandstr(ctx, ctx->call->args[idx]);
+				free(tmp);
+				return val;
+			}
+			free(tmp);
+		}
+	}
+
 	name = xstrndup(s, n);
 	v = findvar(ctx->env, name);
 	free(name);
@@ -275,38 +301,49 @@ expandsubstref(struct EvalCtx *ctx, const char *s, size_t colon, size_t eq, size
 typedef char *(*fn1_t)(const char *);
 typedef char *(*fn2_t)(const char *, const char *);
 typedef char *(*fn3_t)(const char *, const char *, const char *);
+typedef char *(*ctxfn_t)(struct EvalCtx *, const char *);
+
+enum FuncMode {
+	FNEXP1,
+	FNEXP2,
+	FNEXP3,
+	FNCTX,
+};
 
 struct func {
 	const char *name;
-	int arity;
+	enum FuncMode mode;
 	union {
 		fn1_t f1;
 		fn2_t f2;
 		fn3_t f3;
+		ctxfn_t ctx;
 	} fn;
 };
 
 static const struct func funcs[] = {
-	{"wildcard",   1, {.f1 = fnwildcard}},
-	{"shell",      1, {.f1 = fnshell}},
-	{"sort",       1, {.f1 = fnsort}},
-	{"info",       1, {.f1 = fninfo}},
-	{"notdir",     1, {.f1 = fnnotdir}},
-	{"dir",        1, {.f1 = fndir}},
-	{"basename",   1, {.f1 = fnbasename}},
-	{"filter-out", 2, {.f2 = fnfilterout}},
-	{"filter",     2, {.f2 = fnfilter}},
-	{"addprefix",  2, {.f2 = fnaddprefix}},
-	{"addsuffix",  2, {.f2 = fnaddsuffix}},
-	{"subst",      3, {.f3 = fnsubst}},
-	{"patsubst",   3, {.f3 = fnpatsubst}},
-	{"if",         3, {.f3 = fnif}},
-	{"words",      1, {.f1 = fnwords}},
-	{"word",       2, {.f2 = fnword}},
-	{"wordlist",   3, {.f3 = fnwordlist}},
-	{"firstword",  1, {.f1 = fnfirstword}},
-	{"lastword",   1, {.f1 = fnlastword}},
-	{0, 0, {.f1 = 0}},
+    {"wildcard", FNEXP1, {.f1 = fnwildcard}},
+    {"shell", FNEXP1, {.f1 = fnshell}},
+    {"sort", FNEXP1, {.f1 = fnsort}},
+    {"info", FNEXP1, {.f1 = fninfo}},
+    {"notdir", FNEXP1, {.f1 = fnnotdir}},
+    {"dir", FNEXP1, {.f1 = fndir}},
+    {"basename", FNEXP1, {.f1 = fnbasename}},
+    {"filter-out", FNEXP2, {.f2 = fnfilterout}},
+    {"filter", FNEXP2, {.f2 = fnfilter}},
+    {"addprefix", FNEXP2, {.f2 = fnaddprefix}},
+    {"addsuffix", FNEXP2, {.f2 = fnaddsuffix}},
+    {"subst", FNEXP3, {.f3 = fnsubst}},
+    {"patsubst", FNEXP3, {.f3 = fnpatsubst}},
+    {"if", FNEXP3, {.f3 = fnif}},
+    {"call", FNCTX, {.ctx = fncall}},
+    {"eval", FNCTX, {.ctx = fneval}},
+    {"words", FNEXP1, {.f1 = fnwords}},
+    {"word", FNEXP2, {.f2 = fnword}},
+    {"wordlist", FNEXP3, {.f3 = fnwordlist}},
+    {"firstword", FNEXP1, {.f1 = fnfirstword}},
+    {"lastword", FNEXP1, {.f1 = fnlastword}},
+    {0, FNEXP1, {.f1 = 0}},
 };
 
 static char *
@@ -324,7 +361,13 @@ funcref(struct EvalCtx *ctx, const char *s, size_t n)
 		start = namelen;
 		while (start < n && isspace((unsigned char)s[start]))
 			start++;
-		if (f->arity == 1) {
+		if (f->mode == FNCTX) {
+			char *args;
+
+			args = xstrndup(s + start, n - start);
+			val = f->fn.ctx(ctx, args);
+			free(args);
+		} else if (f->mode == FNEXP1) {
 			char *raw, *exp;
 
 			raw = xstrndup(s + start, n - start);
@@ -332,7 +375,7 @@ funcref(struct EvalCtx *ctx, const char *s, size_t n)
 			free(raw);
 			val = f->fn.f1(exp);
 			free(exp);
-		} else if (f->arity == 2) {
+		} else if (f->mode == FNEXP2) {
 			char *args, *lhs_raw, *rhs_raw, *lhs_exp, *rhs_exp, *detail;
 			ptrdiff_t comma;
 

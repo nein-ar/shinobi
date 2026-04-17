@@ -236,6 +236,19 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 }
 
 int
+evalsnippet(struct EvalCtx *ctx, const char *path, const char *src)
+{
+	struct Ast ast;
+	int rc;
+
+	if (parse(path, src, &ast) < 0)
+		return -1;
+	rc = evalnodes((const struct NodeList *)&ast, ctx->out, ctx);
+	freeast(&ast);
+	return rc;
+}
+
+int
 eval(const struct Ast *ast, struct RuleSet *out)
 {
 	struct Env env;
@@ -247,6 +260,7 @@ eval(const struct Ast *ast, struct RuleSet *out)
 	memset(&ctx, 0, sizeof(ctx));
 	seedenv(&env);
 	ctx.env = &env;
+	ctx.out = out;
 	rc = evalnodes((const struct NodeList *)ast, out, &ctx);
 	freeenv(&env);
 	if (rc == 0 && ctx.errors)

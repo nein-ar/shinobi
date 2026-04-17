@@ -37,9 +37,9 @@ void seedenv(struct Env *env);
 void imprules(struct SufRules *rules);
 int collectsufrule(struct SufRules *rules, const struct RuleNode *rule);
 int instsufrule(const struct SufRules *rules,
-            const struct Graph *graph,
-            struct Target *t,
-            struct EvalCtx *ctx);
+                const struct Graph *graph,
+                struct Target *t,
+                struct EvalCtx *ctx);
 int issufrule(const struct RuleNode *rule);
 void addsufs(struct SuffixList *list, const struct StrList *sufs);
 void clearsufs(struct SuffixList *list);

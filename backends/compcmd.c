@@ -50,8 +50,7 @@ static int
 issource(const char *path)
 {
 	static const char *const exts[] = {
-		".c", ".cc", ".cpp", ".cxx", ".c++", ".m", ".mm", 0
-	};
+	    ".c", ".cc", ".cpp", ".cxx", ".c++", ".m", ".mm", 0};
 	size_t i;
 
 	for (i = 0; exts[i]; i++) {

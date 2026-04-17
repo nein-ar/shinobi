@@ -296,7 +296,12 @@ imprules(struct SufRules *rules)
 	    "mv lex.yy.c $@",
 	};
 	static const char *const suffixes[] = {
-	    ".o", ".c", ".f", ".y", ".l", ".sh",
+	    ".o",
+	    ".c",
+	    ".f",
+	    ".y",
+	    ".l",
+	    ".sh",
 	};
 	struct StrList list;
 

@@ -257,38 +257,38 @@ main(int argc, char **argv)
 			usage(stdout, argv[0]);
 			return 0;
 		} else if (strcmp(argv[i], "-C") == 0) {
-		  if (i + 1 >= argc) {
-		    fprintf(stderr, "specify a directory\n\n");
-		    usage(stderr, argv[0]);
-		    return 1;
-		  }
-		  ++i;
+			if (i + 1 >= argc) {
+				fprintf(stderr, "specify a directory\n\n");
+				usage(stderr, argv[0]);
+				return 1;
+			}
+			++i;
 
-		  if (chdir(argv[i]) != 0) {
-		    fprintf(stderr, "failed to chdir to %s", argv[i]);
-		    return 1;
-		  }
+			if (chdir(argv[i]) != 0) {
+				fprintf(stderr, "failed to chdir to %s", argv[i]);
+				return 1;
+			}
 		} else if (strcmp(argv[i], "-f") == 0) {
-		  if (i + 1 >= argc) {
-		    fprintf(stderr, "specify a file\n\n");
-		    usage(stderr, argv[0]);
-		    return 1;
-		  }
-		  ++i;
-		  path = argv[i];
+			if (i + 1 >= argc) {
+				fprintf(stderr, "specify a file\n\n");
+				usage(stderr, argv[0]);
+				return 1;
+			}
+			++i;
+			path = argv[i];
 		} else if (isvarassign(argv[i])) {
-		  assigns = realloc(assigns, (nassigns + 1) * sizeof(assigns[0]));
-		  if (!assigns) {
-		    fprintf(stderr, "out of memory\n");
-		    return 1;
-		  }
-		  assigns[nassigns++] = argv[i];
+			assigns = realloc(assigns, (nassigns + 1) * sizeof(assigns[0]));
+			if (!assigns) {
+				fprintf(stderr, "out of memory\n");
+				return 1;
+			}
+			assigns[nassigns++] = argv[i];
 		} else if (argv[i][0] == '-') {
 			usage(stderr, argv[0]);
 			return 1;
 		} else {
-		  usage(stderr, argv[0]);
-		  return 1;
+			usage(stderr, argv[0]);
+			return 1;
 		}
 	}
 	if (path) {
@@ -299,10 +299,10 @@ main(int argc, char **argv)
 		}
 	} else {
 		static const char *const defaults[] = {
-			"GNUmakefile",
-			"makefile",
-			"Makefile",
-			0,
+		    "GNUmakefile",
+		    "makefile",
+		    "Makefile",
+		    0,
 		};
 		size_t mk;
 
@@ -320,9 +320,9 @@ main(int argc, char **argv)
 	}
 	src = appendassigns(src, assigns, nassigns);
 	if (!src) {
-	  free(assigns);
-	  fprintf(stderr, "out of memory\n");
-	  return 1;
+		free(assigns);
+		fprintf(stderr, "out of memory\n");
+		return 1;
 	}
 	if (parse(path, src, &ast) < 0) {
 		fprintf(stderr, "parse error in %s\n", path);

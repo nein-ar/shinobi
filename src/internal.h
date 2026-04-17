@@ -15,8 +15,16 @@ struct Env {
 	size_t n;
 };
 
+struct CallFrame {
+	char **args;
+	size_t nargs;
+	struct CallFrame *next;
+};
+
 struct EvalCtx {
 	struct Env *env;
+	struct RuleSet *out;
+	struct CallFrame *call;
 	int errors;
 };
 
@@ -62,5 +70,9 @@ char *fnword(const char *n, const char *list);
 char *fnwordlist(const char *s, const char *e, const char *list);
 char *fnfirstword(const char *list);
 char *fnlastword(const char *list);
+
+char *fncall(struct EvalCtx *ctx, const char *args);
+char *fneval(struct EvalCtx *ctx, const char *args);
+int evalsnippet(struct EvalCtx *ctx, const char *path, const char *src);
 
 #endif

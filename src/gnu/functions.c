@@ -835,3 +835,130 @@ fnlastword(const char *list)
 	}
 	return last ? xstrndup(last, lastlen) : xstrdup("");
 }
+
+static char **
+splitargsraw(const char *s, size_t *out_n)
+{
+	size_t i, start, depth, argc, n;
+	char **argv;
+
+	while (*s && isspace((unsigned char)*s))
+		s++;
+	n = strlen(s);
+	argv = 0;
+	argc = 0;
+	start = 0;
+	depth = 0;
+	for (i = 0; i < n; i++) {
+		if (s[i] == '$' && i + 1 < n && (s[i + 1] == '(' || s[i + 1] == '{')) {
+			depth++;
+			i++;
+			continue;
+		}
+		if ((s[i] == ')' || s[i] == '}') && depth > 0) {
+			depth--;
+			continue;
+		}
+		if (s[i] != ',' || depth != 0)
+			continue;
+		argv = xrealloc(argv, (argc + 1) * sizeof(argv[0]));
+		argv[argc++] = xstrndup(s + start, i - start);
+		start = i + 1;
+	}
+	argv = xrealloc(argv, (argc + 1) * sizeof(argv[0]));
+	argv[argc++] = xstrndup(s + start, n - start);
+	*out_n = argc;
+	return argv;
+}
+
+static void
+freeargsraw(char **argv, size_t argc)
+{
+	size_t i;
+
+	for (i = 0; i < argc; i++)
+		free(argv[i]);
+	free(argv);
+}
+
+char *
+fncall(struct EvalCtx *ctx, const char *args)
+{
+	char **raw, **exp;
+	char *name, *val;
+	size_t argc, i;
+	struct Var *v;
+	struct CallFrame frame;
+
+	raw = splitargsraw(args, &argc);
+	if (argc == 0) {
+		freeargsraw(raw, argc);
+		return xstrdup("");
+	}
+
+	name = expandstr(ctx, raw[0]);
+	exp = xrealloc(0, argc * sizeof(exp[0]));
+	exp[0] = xstrdup(name);
+	for (i = 1; i < argc; i++)
+		exp[i] = expandstr(ctx, raw[i]);
+	freeargsraw(raw, argc);
+
+	memset(&frame, 0, sizeof(frame));
+	frame.args = exp;
+	frame.nargs = argc;
+	frame.next = ctx->call;
+	ctx->call = &frame;
+
+	v = findvar(ctx->env, name);
+	if (v) {
+		val = expandstr(ctx, v->val);
+	} else {
+		size_t need, pos;
+		char *inv;
+
+		need = 2 + strlen(name) + 2;
+		for (i = 1; i < argc; i++)
+			need += strlen(exp[i]) + 1;
+		inv = xmalloc(need);
+		pos = 0;
+		inv[pos++] = '$';
+		inv[pos++] = '(';
+		memcpy(inv + pos, name, strlen(name));
+		pos += strlen(name);
+		if (argc > 1)
+			inv[pos++] = ' ';
+		for (i = 1; i < argc; i++) {
+			size_t len = strlen(exp[i]);
+
+			memcpy(inv + pos, exp[i], len);
+			pos += len;
+			if (i + 1 < argc)
+				inv[pos++] = ',';
+		}
+		inv[pos++] = ')';
+		inv[pos] = 0;
+		val = expandstr(ctx, inv);
+		free(inv);
+	}
+	ctx->call = frame.next;
+
+	for (i = 0; i < argc; i++)
+		free(exp[i]);
+	free(exp);
+	free(name);
+	return val;
+}
+
+char *
+fneval(struct EvalCtx *ctx, const char *args)
+{
+	char *exp;
+
+	while (*args && isspace((unsigned char)*args))
+		args++;
+	exp = expandstr(ctx, args);
+	if (evalsnippet(ctx, "*eval*", exp) < 0)
+		ctx->errors++;
+	free(exp);
+	return xstrdup("");
+}

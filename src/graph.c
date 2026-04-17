@@ -289,19 +289,19 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 					ctx.errors += targetctx.errors;
 			}
 			nprereqs = t->prereqs.n;
-				for (j = 0; j < nprereqs; j++) {
-					const char *prereq = t->prereqs.v[j];
+			for (j = 0; j < nprereqs; j++) {
+				const char *prereq = t->prereqs.v[j];
 
-					if (!findtarget(graph, prereq)) {
-						struct Target *nt;
+				if (!findtarget(graph, prereq)) {
+					struct Target *nt;
 
-						graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
-						nt = &graph->v[graph->n++];
-						memset(nt, 0, sizeof(*nt));
-						nt->name = xstrdup(prereq);
-						t = &graph->v[i];
-					}
+					graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
+					nt = &graph->v[graph->n++];
+					memset(nt, 0, sizeof(*nt));
+					nt->name = xstrdup(prereq);
+					t = &graph->v[i];
 				}
+			}
 		}
 		start = current_n;
 	}
