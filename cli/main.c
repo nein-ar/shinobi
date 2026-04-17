@@ -224,7 +224,7 @@ main(int argc, char **argv)
 	struct RuleSet rs;
 	struct Graph graph;
 
-	path = "Makefile";
+	path = 0;
 	dump_ast = 0;
 	dump_graph = 0;
 	gen = GEN_NINJA;
@@ -291,42 +291,57 @@ main(int argc, char **argv)
 		  return 1;
 		}
 	}
-	src = readfile(path);
-	if (!src) {
-	  /* iterate through possible makefile names */
+	if (path) {
+		src = readfile(path);
+		if (!src) {
+			fprintf(stderr, "could not read %s\n", path);
+			return 1;
+		}
+	} else {
+		static const char *const defaults[] = {
+			"GNUmakefile",
+			"makefile",
+			"Makefile",
+			0,
+		};
+		size_t mk;
 
-	  char* mks[]={
-	    "makefile",
-	    "GNUmakefile",
-	    NULL
-	  };
-
-	    for(size_t mk=0; mks[mk]!=NULL; ++mk)
-	      {
-		path=mks[mk];
-		src=readfile(path);
-
-		if(src) break;
-		
-		if(mks[mk+1]==NULL && !src)
-		  {
-		    fprintf(stderr, "could not find a makefile\n");
-		    return 1;
-		  }
-	      }
+		src = 0;
+		for (mk = 0; defaults[mk]; mk++) {
+			path = defaults[mk];
+			src = readfile(path);
+			if (src)
+				break;
+		}
+		if (!src) {
+			fprintf(stderr, "could not find a makefile\n");
+			return 1;
+		}
 	}
 	src = appendassigns(src, assigns, nassigns);
-	free(assigns);
 	if (!src) {
+	  free(assigns);
 	  fprintf(stderr, "out of memory\n");
 	  return 1;
 	}
 	if (parse(path, src, &ast) < 0) {
 		fprintf(stderr, "parse error in %s\n", path);
+		free(assigns);
 		free(src);
 		return 1;
-		
 	}
+	{
+		size_t marked = 0;
+		size_t k = ast.n;
+		while (k > 0 && marked < nassigns) {
+			k--;
+			if (ast.v[k].kind == NODE_ASSIGN) {
+				ast.v[k].data.assign.origin = ORIGIN_COMMAND;
+				marked++;
+			}
+		}
+	}
+	free(assigns);
 	if (eval(&ast, &rs) < 0) {
 		fprintf(stderr, "eval error in %s\n", path);
 		freeast(&ast);

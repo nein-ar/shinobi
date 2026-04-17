@@ -232,26 +232,26 @@ expandauto(const char *s, const struct Target *t, const char *stem)
 void
 seedenv(struct Env *env)
 {
-	envsetvar(env, "CC", xstrdup("cc"), 1);
-	envsetvar(env, "CFLAGS", xstrdup(""), 1);
-	envsetvar(env, "CXX", xstrdup("c++"), 1);
-	envsetvar(env, "CPP", xstrdup("$(CC) -E"), 0);
-	envsetvar(env, "FC", xstrdup("fort77"), 1);
-	envsetvar(env, "FFLAGS", xstrdup(""), 1);
-	envsetvar(env, "AR", xstrdup("ar"), 1);
-	envsetvar(env, "ARFLAGS", xstrdup("-rv"), 1);
-	envsetvar(env, "AS", xstrdup("as"), 1);
-	envsetvar(env, "GET", xstrdup("get"), 1);
-	envsetvar(env, "GFLAGS", xstrdup(""), 1);
-	envsetvar(env, "LD", xstrdup("ld"), 1);
-	envsetvar(env, "LDFLAGS", xstrdup(""), 1);
-	envsetvar(env, "LEX", xstrdup("lex"), 1);
-	envsetvar(env, "LFLAGS", xstrdup(""), 1);
-	envsetvar(env, "SCCSFLAGS", xstrdup(""), 1);
-	envsetvar(env, "SCCSGETFLAGS", xstrdup("-s"), 1);
-	envsetvar(env, "YACC", xstrdup("yacc"), 1);
-	envsetvar(env, "YFLAGS", xstrdup(""), 1);
-	envsetvar(env, "SHELL", xstrdup("/bin/sh"), 1);
+	envsetvar(env, "CC", xstrdup("cc"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "CFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "CXX", xstrdup("c++"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "CPP", xstrdup("$(CC) -E"), 0, ORIGIN_DEFAULT);
+	envsetvar(env, "FC", xstrdup("fort77"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "FFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "AR", xstrdup("ar"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "ARFLAGS", xstrdup("-rv"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "AS", xstrdup("as"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "GET", xstrdup("get"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "GFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "LD", xstrdup("ld"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "LDFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "LEX", xstrdup("lex"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "LFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "SCCSFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "SCCSGETFLAGS", xstrdup("-s"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "YACC", xstrdup("yacc"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "YFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "SHELL", xstrdup("/bin/sh"), 1, ORIGIN_DEFAULT);
 }
 
 void

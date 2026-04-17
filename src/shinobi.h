@@ -29,6 +29,13 @@ enum AssignOp {
 	ASSIGN_BANG_EQ,
 };
 
+enum Origin {
+	ORIGIN_DEFAULT,
+	ORIGIN_FILE,
+	ORIGIN_COMMAND,
+	ORIGIN_OVERRIDE,
+};
+
 enum CondKind {
 	COND_IFEQ,
 	COND_IFNEQ,
@@ -77,6 +84,7 @@ struct AssignNode {
 	char *lhs;
 	char *rhs;
 	enum AssignOp op;
+	enum Origin origin;
 	int tspec;
 	struct StrList targets;
 };

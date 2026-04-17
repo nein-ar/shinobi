@@ -44,7 +44,7 @@ parseerr(const struct PreLine *line, const char *msg, const char *detail)
 }
 
 static const char *const unsupported_kws[] = {
-    "define", "endef", "override", "export", "unexport",
+    "define", "endef", "export", "unexport",
     "undefine", "vpath", "private", "load", 0};
 
 static char *
@@ -428,12 +428,14 @@ preprocfile(const char *path, const char *src_override, struct Pre *pre, struct 
 
 			stripcomment(line.text);
 			trim = trimdup(line.text, strlen(line.text));
-			if (haskw(trim, "include") || haskw(trim, "-include")) {
+			if (haskw(trim, "include") || haskw(trim, "-include") || haskw(trim, "sinclude")) {
 				char *full;
 				int rc;
+				size_t kwlen;
 
-				opt = haskw(trim, "-include");
-				incarg = trimdup(trim + (opt ? 8 : 7), strlen(trim + (opt ? 8 : 7)));
+				opt = haskw(trim, "-include") || haskw(trim, "sinclude");
+				kwlen = haskw(trim, "-include") || haskw(trim, "sinclude") ? 8 : 7;
+				incarg = trimdup(trim + kwlen, strlen(trim + kwlen));
 				if (isplainpath(incarg)) {
 					full = incarg[0] == '/' ? xstrdup(incarg) : joinpath(dir, incarg);
 					free(line.path);
@@ -507,6 +509,9 @@ parseinclude(const struct PreLine *line, const char *s)
 	if (haskw(s, "-include")) {
 		state.data.include.optional = 1;
 		off = strlen("-include");
+	} else if (haskw(s, "sinclude")) {
+		state.data.include.optional = 1;
+		off = strlen("sinclude");
 	} else {
 		off = strlen("include");
 	}
@@ -557,21 +562,51 @@ parsecond(const struct PreLine *line, const char *s)
 		state.data.cond.arg2 = xstrndup("", 0);
 		return state;
 	}
-	if ((p[0] == '(' && p[n - 1] == ')') || (p[0] == '"' && p[n - 1] == '"')) {
-		mid = n / 2;
-		state.data.cond.arg1 = xstrndup(p, n);
+	if (p[0] == '(' && p[n - 1] == ')') {
+		state.data.cond.arg1 = xstrndup("", 0);
 		state.data.cond.arg2 = xstrndup("", 0);
-		if (p[0] == '(') {
-			mid = (size_t)(findtop(p + 1, n - 2, ','));
-			if (mid != (size_t)-1) {
-				free(state.data.cond.arg1);
-				free(state.data.cond.arg2);
-				state.data.cond.arg1 = trimdup(p + 1, mid);
-				state.data.cond.arg2 = trimdup(p + 2 + mid, n - 3 - mid);
-			} else {
-				parseerr(line, "malformed ifeq/ifneq arguments", p);
-			}
+		mid = (size_t)(findtop(p + 1, n - 2, ','));
+		if (mid != (size_t)-1) {
+			free(state.data.cond.arg1);
+			free(state.data.cond.arg2);
+			state.data.cond.arg1 = trimdup(p + 1, mid);
+			state.data.cond.arg2 = trimdup(p + 2 + mid, n - 3 - mid);
+		} else {
+			parseerr(line, "malformed ifeq/ifneq arguments", p);
 		}
+	} else if (p[0] == '"' || p[0] == '\'') {
+		size_t e1, s2, e2;
+		char q1 = p[0], q2;
+		e1 = 1;
+		while (e1 < n && p[e1] != q1)
+			e1++;
+		if (e1 >= n) {
+			parseerr(line, "malformed ifeq/ifneq arguments", p);
+			state.data.cond.arg1 = xstrndup("", 0);
+			state.data.cond.arg2 = xstrndup("", 0);
+			return state;
+		}
+		s2 = e1 + 1;
+		while (s2 < n && isspace((unsigned char)p[s2]))
+			s2++;
+		if (s2 >= n || (p[s2] != '"' && p[s2] != '\'')) {
+			parseerr(line, "malformed ifeq/ifneq arguments", p);
+			state.data.cond.arg1 = xstrndup("", 0);
+			state.data.cond.arg2 = xstrndup("", 0);
+			return state;
+		}
+		q2 = p[s2];
+		e2 = s2 + 1;
+		while (e2 < n && p[e2] != q2)
+			e2++;
+		if (e2 >= n || e2 != n - 1) {
+			parseerr(line, "malformed ifeq/ifneq arguments", p);
+			state.data.cond.arg1 = xstrndup("", 0);
+			state.data.cond.arg2 = xstrndup("", 0);
+			return state;
+		}
+		state.data.cond.arg1 = xstrndup(p + 1, e1 - 1);
+		state.data.cond.arg2 = xstrndup(p + s2 + 1, e2 - s2 - 1);
 	} else {
 		parseerr(line, "malformed ifeq/ifneq arguments", p);
 		state.data.cond.arg1 = xstrndup("", 0);
@@ -685,10 +720,20 @@ parseline(const struct PreLine *line)
 	struct AssignScan as;
 	char *trim;
 	int dcolon;
+	int is_override;
 	size_t n;
 	ptrdiff_t colon;
 
 	trim = trimdup(line->text, strlen(line->text));
+	is_override = 0;
+	if (haskw(trim, "override")) {
+		char *rest;
+
+		rest = trimdup(trim + 8, strlen(trim + 8));
+		free(trim);
+		trim = rest;
+		is_override = 1;
+	}
 	n = strlen(trim);
 
 	if (!n) {
@@ -714,7 +759,7 @@ parseline(const struct PreLine *line)
 		free(trim);
 		return state;
 	}
-	if (haskw(trim, "include") || haskw(trim, "-include")) {
+	if (haskw(trim, "include") || haskw(trim, "-include") || haskw(trim, "sinclude")) {
 		state = parseinclude(line, trim);
 		free(trim);
 		return state;
@@ -741,12 +786,16 @@ parseline(const struct PreLine *line)
 		ptrdiff_t semi = findtop(trim + colon + off, as.pos - (size_t)colon - off, ';');
 		if (semi < 0) {
 			state = parseassign(line, trim, n, (size_t)colon + 1, as, 1, (size_t)colon);
+			if (is_override)
+				state.data.assign.origin = ORIGIN_OVERRIDE;
 			free(trim);
 			return state;
 		}
 	}
 	if (as.ok && (colon < 0 || as.pos <= (size_t)colon)) {
 		state = parseassign(line, trim, n, 0, as, 0, 0);
+		if (is_override)
+			state.data.assign.origin = ORIGIN_OVERRIDE;
 		free(trim);
 		return state;
 	}
@@ -805,6 +854,24 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out)
 				endline = &pre->v[*i];
 				endtrim = trimdup(endline->text, strlen(endline->text));
 				if (haskw(endtrim, "else")) {
+					const char *rest = endtrim + 4;
+					while (*rest && isspace((unsigned char)*rest))
+						rest++;
+					if (*rest) {
+						/* else-if form; rewrite the current line
+						   to drop else and recurse, the inner
+						   conditional's endif also closes us */
+						char *rep = xstrndup(rest, strlen(rest));
+						free(endline->text);
+						endline->text = rep;
+						free(endtrim);
+						if (parseblock(pre, i, &state.data.cond.elsepart) < 0)
+							return -1;
+						state.loc.line1 = endline->line1;
+						addnode(out, state);
+						last_rule = 0;
+						continue;
+					}
 					free(endtrim);
 					(*i)++;
 					if (parseblock(pre, i, &state.data.cond.elsepart) < 0)

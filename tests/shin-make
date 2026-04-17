@@ -7,7 +7,8 @@ repo_dir=$(CDPATH= cd -- "$self_dir/.." && pwd)
 shin_bin=${SHIN:-"$repo_dir/shin"}
 ninja_bin=${NINJA:-ninja}
 
-makefile=Makefile
+makefile=
+makefile_set=0
 workdir=
 dryrun=0
 jobs=
@@ -73,10 +74,12 @@ while [ "$#" -gt 0 ]; do
 		;;
 	-f)
 		makefile=$2
+		makefile_set=1
 		shift 2
 		;;
 	-sf|-fs)
 		makefile=$2
+		makefile_set=1
 		shift 2
 		;;
 	-C)
@@ -130,11 +133,27 @@ if [ -n "${workdir}" ]; then
 	cd -- "$workdir" || exit 2
 fi
 
+if [ -z "$makefile" ]; then
+	for cand in GNUmakefile makefile Makefile; do
+		if [ -f "$cand" ]; then
+			makefile=$cand
+			break
+		fi
+	done
+	if [ -z "$makefile" ]; then
+		makefile=Makefile
+	fi
+fi
+
 if probemk; then
 	exit 0
 fi
 
-set -- "$shin_bin" -f "$makefile"
+if [ "$makefile_set" -eq 1 ]; then
+	set -- "$shin_bin" -f "$makefile"
+else
+	set -- "$shin_bin"
+fi
 if [ -n "$vars" ]; then
 	oldifs=$IFS
 	IFS='
@@ -154,7 +173,7 @@ if [ -n "${jobs}" ]; then
 	set -- "$@" -j "$jobs"
 fi
 if [ "$dryrun" -ne 0 ]; then
-	set -- "$@" -n
+	set -- "$@" -v -n
 fi
 if [ -n "$targets" ]; then
 	oldifs=$IFS

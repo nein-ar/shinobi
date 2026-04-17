@@ -183,20 +183,26 @@ freerecipes(struct RecipeList *list)
 }
 
 void
-envsetvar(struct Env *env, const char *name, char *val, int simple)
+envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin origin)
 {
 	struct Var *v;
 
 	v = findvar(env, name);
 	if (v) {
+		if ((int)origin < (int)v->origin) {
+			free(val);
+			return;
+		}
 		free(v->val);
 		v->val = val;
 		v->simple = simple;
+		v->origin = origin;
 		return;
 	}
 	env->v = xrealloc(env->v, (env->n + 1) * sizeof(env->v[0]));
 	env->v[env->n].name = xstrdup(name);
 	env->v[env->n].val = val;
 	env->v[env->n].simple = simple;
+	env->v[env->n].origin = origin;
 	env->n++;
 }

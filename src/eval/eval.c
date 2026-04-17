@@ -49,6 +49,7 @@ copyenv(struct Env *dst, const struct Env *src)
 		dst->v[i].name = xstrdup(src->v[i].name);
 		dst->v[i].val = xstrdup(src->v[i].val);
 		dst->v[i].simple = src->v[i].simple;
+		dst->v[i].origin = src->v[i].origin;
 	}
 	dst->n = src->n;
 }
@@ -59,33 +60,38 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 	struct Env *env;
 	struct Var *v;
 	char *rhs, *joined;
+	enum Origin o;
 
 	env = ctx->env;
+	o = in->origin ? in->origin : ORIGIN_FILE;
 	switch (in->op) {
 	case ASSIGN_EQ:
-		envsetvar(env, in->lhs, xstrdup(in->rhs), 0);
+		envsetvar(env, in->lhs, xstrdup(in->rhs), 0, o);
 		break;
 	case ASSIGN_COLON_EQ:
-		envsetvar(env, in->lhs, expandstr(ctx, in->rhs), 1);
+		envsetvar(env, in->lhs, expandstr(ctx, in->rhs), 1, o);
 		break;
 	case ASSIGN_QMARK_EQ:
 		if (!findvar(env, in->lhs))
-			envsetvar(env, in->lhs, xstrdup(in->rhs), 0);
+			envsetvar(env, in->lhs, xstrdup(in->rhs), 0, o);
 		break;
 	case ASSIGN_PLUS_EQ:
 		v = findvar(env, in->lhs);
 		if (!v) {
-			envsetvar(env, in->lhs, xstrdup(in->rhs), 0);
+			envsetvar(env, in->lhs, xstrdup(in->rhs), 0, o);
 			break;
 		}
+		if ((int)o < (int)v->origin)
+			break;
 		rhs = v->simple ? expandstr(ctx, in->rhs) : xstrdup(in->rhs);
 		joined = cat3(v->val, " ", rhs);
 		free(rhs);
 		free(v->val);
 		v->val = joined;
+		v->origin = o;
 		break;
 	case ASSIGN_BANG_EQ:
-		envsetvar(env, in->lhs, expandstr(ctx, in->rhs), 1);
+		envsetvar(env, in->lhs, expandstr(ctx, in->rhs), 1, o);
 		break;
 	}
 }
@@ -158,6 +164,7 @@ addrulesetassign(struct AssignNode **vec, size_t *n, const struct Node *src, str
 	memset(dst, 0, sizeof(*dst));
 	dst->lhs = xstrdup(src->data.assign.lhs);
 	dst->op = src->data.assign.op;
+	dst->origin = src->data.assign.origin;
 	dst->tspec = src->data.assign.tspec;
 	if (src->data.assign.op == ASSIGN_COLON_EQ || src->data.assign.op == ASSIGN_BANG_EQ)
 		dst->rhs = expandstr(ctx, src->data.assign.rhs);

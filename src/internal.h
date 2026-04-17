@@ -7,6 +7,7 @@ struct Var {
 	char *name;
 	char *val;
 	int simple;
+	enum Origin origin;
 };
 
 struct Env {
@@ -31,7 +32,7 @@ void addrecipe(struct RecipeList *dest, const char *raw);
 void addrecipes(struct RecipeList *dest, const struct RecipeList *src);
 void freestrs(struct StrList *list);
 void freerecipes(struct RecipeList *list);
-void envsetvar(struct Env *env, const char *name, char *val, int simple);
+void envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin origin);
 struct Target *findtarget(struct Graph *graph, const char *name);
 const struct Target *findctarget(const struct Graph *graph, const char *name);
 

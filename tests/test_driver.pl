@@ -389,11 +389,7 @@ sub toplevel
   $total_tests_failed = $total_tests_run - $total_tests_passed;
 
   if ($total_tests_failed) {
-    print "\n$total_tests_failed Test";
-    print "s" unless $total_tests_failed == 1;
-    print " in $categories_failed Categor";
-    print ($categories_failed == 1 ? "y" : "ies");
-    print " Failed :-(\n\n";
+    print "\n";
     my $i = 0;
     for my $e (@failure_info) {
         ++$i;
@@ -403,21 +399,27 @@ sub toplevel
         print "    diff: $e->{'diff'}\n" if exists($e->{'diff'});
         print "    log:  $e->{'log'}\n" if exists($e->{'log'});
     }
+    print "\n$total_tests_passed/$total_tests_run Tests Passed";
+    print " ($total_tests_failed failed";
+    print ", $categories_failed categor";
+    print ($categories_failed == 1 ? "y" : "ies");
+    print " affected";
+    print ") :-(\n\n";
     return 0;
   }
 
   if ($some_test_failed) {
       # Something failed but no tests were marked failed... probably a syntax
       # error in a test script
-    print "\nSome tests failed (See output for details) :-(\n\n";
+    print "\n$total_tests_passed/$total_tests_run Tests Passed";
+    print " (See output for details) :-(\n\n";
     return 0;
   }
 
-  print "\n$total_tests_passed Test";
-  print "s" unless $total_tests_passed == 1;
+  print "\n$total_tests_passed/$total_tests_run Tests Passed";
   print " in $categories_passed Categor";
   print ($categories_passed == 1 ? "y" : "ies");
-  print " Complete ... No Failures :-)\n\n";
+  print " ... No Failures :-)\n\n";
   return 1;
 }
 
