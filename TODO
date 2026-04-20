@@ -1,3 +1,30 @@
-implement .POSIX
-handle recursive ${MAKE} as subninja
+projects it can build (x means it builds)
+ shinobi x
+ musl x
+ sndio x
+ zstd
+ linux
+
+targets:
+ .POSIX
+ .SECONDEXPANSION (how?)
+ a lot more, these are just high-priority
+
+functions:
+ $(findstring ...)
+ $(strip ...)
+ $(join ...)
+ $(origin ...)
+ $(foreach ...)
+ again, there's more, these are just high-priority
+
+directives
+ define
+ endef
+ undefine
+ export 
+ unexport
+
+
+
 
