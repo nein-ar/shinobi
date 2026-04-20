@@ -68,11 +68,22 @@ struct StrList {
 	size_t n;
 };
 
+struct SubMake {
+	char *makeprog;
+	char *dir;
+	char *makefile;
+	struct StrList assigns;
+	struct StrList flags;
+	struct StrList goals;
+};
+
 struct Recipe {
 	char *body;
 	int silent;
 	int ignore;
 	int recursive;
+	int submake;
+	struct SubMake sm;
 };
 
 struct RecipeList {

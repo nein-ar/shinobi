@@ -114,7 +114,40 @@ addexprecipes(struct RecipeList *dest, const struct RecipeList *src, struct Eval
 		dest->v[dest->n].silent = src->v[i].silent;
 		dest->v[dest->n].ignore = src->v[i].ignore;
 		dest->v[dest->n].recursive = src->v[i].recursive;
+		dest->v[dest->n].submake = src->v[i].submake;
+		copysubmake(&dest->v[dest->n].sm, &src->v[i].sm);
 		dest->n++;
+	}
+}
+
+static int
+hasword(const struct StrList *list, const char *word)
+{
+	size_t i;
+
+	for (i = 0; i < list->n; i++) {
+		if (strcmp(list->v[i], word) == 0)
+			return 1;
+	}
+	return 0;
+}
+
+static void
+marksubmake(struct Graph *graph, const char *tname)
+{
+	const char *name = "SubMake";
+	struct Target *t;
+
+	if (!findtarget(graph, name)) {
+		graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
+		memset(&graph->v[graph->n], 0, sizeof(graph->v[graph->n]));
+		graph->v[graph->n].name = xstrdup(name);
+		graph->n++;
+	}
+	t = tname ? findtarget(graph, tname) : 0;
+	if (t && !hasword(&t->order_only, name)) {
+		t->order_only.v = xrealloc(t->order_only.v, (t->order_only.n + 1) * sizeof(t->order_only.v[0]));
+		t->order_only.v[t->order_only.n++] = xstrdup(name);
 	}
 }
 
@@ -304,6 +337,25 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 			}
 		}
 		start = current_n;
+	}
+
+	for (i = 0; i < graph->n; i++) {
+		struct Target *t = &graph->v[i];
+		size_t k;
+
+		for (k = 0; k < t->recipes.n; k++) {
+			char *tname;
+
+			if (!t->recipes.v[k].submake)
+				continue;
+			tname = xstrdup(t->name);
+			marksubmake(graph, tname);
+			free(tname);
+			fprintf(stderr, "recursive make detected! i dont know how to handle that yet!\n");
+			ctx.errors++;
+			i = graph->n;
+			break;
+		}
 	}
 
 	for (i = 0; i < gs.ntas; i++) {

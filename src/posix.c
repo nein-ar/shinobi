@@ -452,6 +452,8 @@ instsufrule(const struct SufRules *rules,
 					t->recipes.v[t->recipes.n].silent = rules->sufs[r].recipes.v[k].silent;
 					t->recipes.v[t->recipes.n].ignore = rules->sufs[r].recipes.v[k].ignore;
 					t->recipes.v[t->recipes.n].recursive = rules->sufs[r].recipes.v[k].recursive;
+					t->recipes.v[t->recipes.n].submake = rules->sufs[r].recipes.v[k].submake;
+					copysubmake(&t->recipes.v[t->recipes.n].sm, &rules->sufs[r].recipes.v[k].sm);
 					t->recipes.n++;
 				}
 				free(stem);
@@ -494,6 +496,8 @@ instsufrule(const struct SufRules *rules,
 				t->recipes.v[t->recipes.n].silent = rules->singlesuf[j].recipes.v[k].silent;
 				t->recipes.v[t->recipes.n].ignore = rules->singlesuf[j].recipes.v[k].ignore;
 				t->recipes.v[t->recipes.n].recursive = rules->singlesuf[j].recipes.v[k].recursive;
+				t->recipes.v[t->recipes.n].submake = rules->singlesuf[j].recipes.v[k].submake;
+				copysubmake(&t->recipes.v[t->recipes.n].sm, &rules->singlesuf[j].recipes.v[k].sm);
 				t->recipes.n++;
 			}
 			return 1;

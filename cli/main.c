@@ -134,6 +134,39 @@ dumpstrlist(const char *label, const struct StrList *list, int depth)
 }
 
 static void
+dumpinlinewords(const char *label, const struct StrList *list)
+{
+	size_t i;
+
+	if (!list->n)
+		return;
+	printf(" %s=", label);
+	for (i = 0; i < list->n; i++) {
+		if (i)
+			putchar(',');
+		fputs(list->v[i], stdout);
+	}
+}
+
+static void
+dumprecipesubmake(const struct Recipe *r)
+{
+	if (!r->submake)
+		return;
+	printf("  [submake");
+	if (r->sm.makeprog)
+		printf(" make=%s", r->sm.makeprog);
+	if (r->sm.dir)
+		printf(" dir=%s", r->sm.dir);
+	if (r->sm.makefile)
+		printf(" makefile=%s", r->sm.makefile);
+	dumpinlinewords("assigns", &r->sm.assigns);
+	dumpinlinewords("flags", &r->sm.flags);
+	dumpinlinewords("goals", &r->sm.goals);
+	putchar(']');
+}
+
+static void
 dumprecipes(const struct RecipeList *list, int depth)
 {
 	size_t i;
@@ -148,7 +181,9 @@ dumprecipes(const struct RecipeList *list, int depth)
 			putchar('-');
 		if (list->v[i].recursive)
 			putchar('+');
-		printf("%s\n", list->v[i].body);
+		printf("%s", list->v[i].body);
+		dumprecipesubmake(&list->v[i]);
+		putchar('\n');
 	}
 }
 

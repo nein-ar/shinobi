@@ -150,6 +150,8 @@ copyrecipes(struct RecipeList *out, const struct RecipeList *in)
 		out->v[out->n].silent = in->v[i].silent;
 		out->v[out->n].ignore = in->v[i].ignore;
 		out->v[out->n].recursive = in->v[i].recursive;
+		out->v[out->n].submake = in->v[i].submake;
+		copysubmake(&out->v[out->n].sm, &in->v[i].sm);
 		out->n++;
 	}
 }

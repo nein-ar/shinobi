@@ -113,6 +113,7 @@ addrecipe(struct RecipeList *dest, const char *raw)
 	while (n > 0 && isspace((unsigned char)s[n - 1]))
 		n--;
 	r->body = xstrndup(s, n);
+	r->submake = parsesubmake(&r->sm, r->body);
 }
 
 void
@@ -126,6 +127,8 @@ addrecipes(struct RecipeList *dest, const struct RecipeList *src)
 		dest->v[dest->n].silent = src->v[i].silent;
 		dest->v[dest->n].ignore = src->v[i].ignore;
 		dest->v[dest->n].recursive = src->v[i].recursive;
+		dest->v[dest->n].submake = src->v[i].submake;
+		copysubmake(&dest->v[dest->n].sm, &src->v[i].sm);
 		dest->n++;
 	}
 }
@@ -177,6 +180,8 @@ freerecipes(struct RecipeList *list)
 		return;
 	for (i = 0; i < list->n; i++)
 		free(list->v[i].body);
+	for (i = 0; i < list->n; i++)
+		freesubmake(&list->v[i].sm);
 	free(list->v);
 	list->v = 0;
 	list->n = 0;

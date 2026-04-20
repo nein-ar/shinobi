@@ -208,6 +208,8 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 			t->recipes.v[t->recipes.n].silent = rules->v[i].recipes.v[j].silent;
 			t->recipes.v[t->recipes.n].ignore = rules->v[i].recipes.v[j].ignore;
 			t->recipes.v[t->recipes.n].recursive = rules->v[i].recipes.v[j].recursive;
+			t->recipes.v[t->recipes.n].submake = rules->v[i].recipes.v[j].submake;
+			copysubmake(&t->recipes.v[t->recipes.n].sm, &rules->v[i].recipes.v[j].sm);
 			t->recipes.n++;
 		}
 		free(stem);
