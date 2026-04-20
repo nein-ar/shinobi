@@ -138,7 +138,6 @@ matchsuf(const char *suf, const char *name, char **stem)
 	return 1;
 }
 
-
 /*
  * expand automatic variables like so:
  *   $@  target

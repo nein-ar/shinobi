@@ -71,7 +71,6 @@ targetmatches(const char *pat, const char *name)
 	return patmatches(pat, name);
 }
 
-
 /* we apply target assignments from the graphstate (gs.tas) to those specific
  * targets, for some target like
  *
@@ -309,7 +308,7 @@ expandgraph(struct Graph *graph)
 				struct Recipe *nr;
 
 				new_recipes.v = xrealloc(new_recipes.v,
-				    (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
+				                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
 				nr = &new_recipes.v[new_recipes.n++];
 				memset(nr, 0, sizeof(*nr));
 				nr->body = xstrdup(side_effects.v[j]);
@@ -320,7 +319,7 @@ expandgraph(struct Graph *graph)
 				struct Recipe *nr;
 
 				new_recipes.v = xrealloc(new_recipes.v,
-				    (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
+				                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
 				nr = &new_recipes.v[new_recipes.n++];
 				*nr = *r;
 				nr->body = exp;

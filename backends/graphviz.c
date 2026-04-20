@@ -15,14 +15,14 @@ struct Style {
 };
 
 static const struct Style styles[] = {
-	{ "#0F766E", "#CCFBF1", "#F0FDFA" },
-	{ "#2563EB", "#DBEAFE", "#EFF6FF" },
-	{ "#CA8A04", "#FEF3C7", "#FFFBEB" },
-	{ "#C2410C", "#FED7AA", "#FFF7ED" },
-	{ "#9333EA", "#E9D5FF", "#FAF5FF" },
-	{ "#BE185D", "#FBCFE8", "#FDF2F8" },
-	{ "#4F46E5", "#C7D2FE", "#EEF2FF" },
-	{ "#059669", "#D1FAE5", "#ECFDF5" },
+    {"#0F766E", "#CCFBF1", "#F0FDFA"},
+    {"#2563EB", "#DBEAFE", "#EFF6FF"},
+    {"#CA8A04", "#FEF3C7", "#FFFBEB"},
+    {"#C2410C", "#FED7AA", "#FFF7ED"},
+    {"#9333EA", "#E9D5FF", "#FAF5FF"},
+    {"#BE185D", "#FBCFE8", "#FDF2F8"},
+    {"#4F46E5", "#C7D2FE", "#EEF2FF"},
+    {"#059669", "#D1FAE5", "#ECFDF5"},
 };
 
 static size_t styleorder[sizeof(styles) / sizeof(styles[0])];

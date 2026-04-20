@@ -383,14 +383,14 @@ preprocfile(const char *path, const char *src_override, struct Pre *pre, struct 
 				int rc;
 				size_t kwlen;
 
-					opt = haskw(trim, "-include") || haskw(trim, "sinclude");
-					kwlen = haskw(trim, "-include") || haskw(trim, "sinclude") ? 8 : 7;
-					incarg = trimdup(trim + kwlen, strlen(trim + kwlen));
-					if (isplainpath(incarg)) {
-						full = joinpath(dir, incarg);
-						free(line.path);
-						free(line.text);
-						free(trim);
+				opt = haskw(trim, "-include") || haskw(trim, "sinclude");
+				kwlen = haskw(trim, "-include") || haskw(trim, "sinclude") ? 8 : 7;
+				incarg = trimdup(trim + kwlen, strlen(trim + kwlen));
+				if (isplainpath(incarg)) {
+					full = joinpath(dir, incarg);
+					free(line.path);
+					free(line.text);
+					free(trim);
 					free(incarg);
 					rc = preprocfile(full, 0, pre, inc);
 					free(full);
