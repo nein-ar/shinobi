@@ -421,10 +421,22 @@ fnsort(const char *text)
 }
 
 char *
-fninfo(const char *text)
+fninfo(struct EvalCtx *ctx, const char *args)
 {
-	fputs(text, stderr);
-	fputc('\n', stderr);
+	char *text;
+
+	text = expandstr(ctx, args);
+	if (ctx->avoid_io && ctx->side_effects) {
+		char *cmd;
+
+		cmd = cat3("echo ", text, "");
+		addstr(ctx->side_effects, cmd);
+		free(cmd);
+	} else {
+		fputs(text, stdout);
+		fputc('\n', stdout);
+	}
+	free(text);
 	return xstrdup("");
 }
 

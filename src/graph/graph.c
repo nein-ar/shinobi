@@ -14,6 +14,7 @@ struct TAssign {
 	char *lhs;
 	char *rhs;
 	enum AssignOp op;
+	enum Origin origin;
 };
 
 struct GraphState {
@@ -70,29 +71,6 @@ targetmatches(const char *pat, const char *name)
 	return patmatches(pat, name);
 }
 
-static void
-addexprecipes(struct RecipeList *dest, const struct RecipeList *src, struct EvalCtx *ctx)
-{
-	size_t i;
-
-	for (i = 0; i < src->n; i++) {
-		char *exp;
-
-		exp = expandstr(ctx, src->v[i].body);
-		if (!exp[0]) {
-			free(exp);
-			continue;
-		}
-		dest->v = xrealloc(dest->v, (dest->n + 1) * sizeof(dest->v[0]));
-		dest->v[dest->n].body = exp;
-		dest->v[dest->n].silent = src->v[i].silent;
-		dest->v[dest->n].ignore = src->v[i].ignore;
-		dest->v[dest->n].recursive = src->v[i].recursive;
-		dest->v[dest->n].submake = src->v[i].submake;
-		copysubmake(&dest->v[dest->n].sm, &src->v[i].sm);
-		dest->n++;
-	}
-}
 
 /* we apply target assignments from the graphstate (gs.tas) to those specific
  * targets, for some target like
@@ -114,6 +92,7 @@ applytassigns(struct GraphState *gs, struct EvalCtx *ctx, const char *name)
 			in.lhs = gs->tas[i].lhs;
 			in.rhs = gs->tas[i].rhs;
 			in.op = gs->tas[i].op;
+			in.origin = gs->tas[i].origin;
 			evalassign(ctx, &in);
 		}
 	}
@@ -156,7 +135,9 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	addwords(&t->prereqs, &rule->prereqs);
 	addwords(&t->order_only, &rule->order_only);
 	targetenv(gs, &ctx, name);
-	addexprecipes(&t->recipes, &rule->recipes, &ctx);
+	addrecipes(&t->recipes, &rule->recipes);
+	freeenv(&t->env);
+	copyenv(&t->env, &env);
 	freeenv(&env);
 
 	for (i = 0; i < rule->prereqs.n; i++) {
@@ -182,6 +163,7 @@ addtassign(struct GraphState *gs, const struct AssignNode *assign)
 	ta->lhs = xstrdup(assign->lhs);
 	ta->rhs = xstrdup(assign->rhs);
 	ta->op = assign->op;
+	ta->origin = assign->origin;
 }
 
 /*generate the graph from the evaluated rule set
@@ -295,6 +277,74 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 	return ctx.errors ? -1 : 0;
 }
 
+int
+expandgraph(struct Graph *graph)
+{
+	size_t i, k, j;
+
+	for (i = 0; i < graph->n; i++) {
+		struct Target *t = &graph->v[i];
+		struct EvalCtx ctx;
+		struct StrList side_effects;
+		struct RecipeList new_recipes;
+
+		if (!t->env.n) {
+			freeenv(&t->env);
+			continue;
+		}
+		memset(&ctx, 0, sizeof(ctx));
+		memset(&side_effects, 0, sizeof(side_effects));
+		memset(&new_recipes, 0, sizeof(new_recipes));
+		ctx.env = &t->env;
+		ctx.avoid_io = 1;
+		ctx.side_effects = &side_effects;
+
+		for (k = 0; k < t->recipes.n; k++) {
+			struct Recipe *r = &t->recipes.v[k];
+			char *exp;
+
+			freestrs(&side_effects);
+			exp = expandstr(&ctx, r->body);
+			for (j = 0; j < side_effects.n; j++) {
+				struct Recipe *nr;
+
+				new_recipes.v = xrealloc(new_recipes.v,
+				    (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
+				nr = &new_recipes.v[new_recipes.n++];
+				memset(nr, 0, sizeof(*nr));
+				nr->body = xstrdup(side_effects.v[j]);
+				nr->silent = r->silent;
+				nr->ignore = r->ignore;
+			}
+			if (exp[0]) {
+				struct Recipe *nr;
+
+				new_recipes.v = xrealloc(new_recipes.v,
+				    (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
+				nr = &new_recipes.v[new_recipes.n++];
+				*nr = *r;
+				nr->body = exp;
+				free(r->body);
+				r->body = 0;
+				memset(&r->sm, 0, sizeof(r->sm));
+			} else {
+				free(exp);
+			}
+		}
+
+		freestrs(&side_effects);
+		freerecipes(&t->recipes);
+		t->recipes = new_recipes;
+		freeenv(&t->env);
+	}
+
+	for (i = 0; i < graph->nsubs; i++) {
+		if (expandgraph(&graph->subs[i].graph) < 0)
+			return -1;
+	}
+	return 0;
+}
+
 void
 freegraph(struct Graph *graph)
 {
@@ -308,6 +358,7 @@ freegraph(struct Graph *graph)
 		freestrs(&graph->v[i].prereqs);
 		freestrs(&graph->v[i].order_only);
 		freerecipes(&graph->v[i].recipes);
+		freeenv(&graph->v[i].env);
 	}
 	for (i = 0; i < graph->nsubs; i++)
 		freesubgraph(&graph->subs[i]);

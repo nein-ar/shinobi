@@ -733,10 +733,21 @@ parseline(const struct PreLine *line)
 	if (colon >= 0 && as.ok && (size_t)colon < as.pos) {
 		/* some inline rule like 'all: ; @echo hi' */
 		size_t off = dcolon ? 2 : 1;
+		size_t base = (size_t)colon + off;
+		int assign_override = is_override;
 		ptrdiff_t semi = findtop(trim + colon + off, as.pos - (size_t)colon - off, ';');
+
+		while (base < n && isspace((unsigned char)trim[base]))
+			base++;
+		if (haskw(trim + base, "override")) {
+			base += 8;
+			while (base < n && isspace((unsigned char)trim[base]))
+				base++;
+			assign_override = 1;
+		}
 		if (semi < 0) {
-			state = parseassign(line, trim, n, (size_t)colon + 1, as, 1, (size_t)colon);
-			if (is_override)
+			state = parseassign(line, trim, n, base, as, 1, (size_t)colon);
+			if (assign_override)
 				state.data.assign.origin = ORIGIN_OVERRIDE;
 			free(trim);
 			return state;

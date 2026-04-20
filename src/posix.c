@@ -424,11 +424,9 @@ instsufrule(const struct SufRules *rules,
 				t->prereqs.v[0] = src;
 				t->prereqs.n++;
 				for (k = 0; k < rules->sufs[r].recipes.n; k++) {
-					char *vars, *exp;
+					char *exp;
 
-					vars = expandstr(ctx, rules->sufs[r].recipes.v[k].body);
-					exp = expandauto(vars, t, stem);
-					free(vars);
+					exp = expandauto(rules->sufs[r].recipes.v[k].body, t, stem);
 					if (!exp[0]) {
 						free(exp);
 						continue;
@@ -442,6 +440,8 @@ instsufrule(const struct SufRules *rules,
 					copysubmake(&t->recipes.v[t->recipes.n].sm, &rules->sufs[r].recipes.v[k].sm);
 					t->recipes.n++;
 				}
+				freeenv(&t->env);
+				copyenv(&t->env, ctx->env);
 				free(stem);
 				return 1;
 			}
@@ -468,11 +468,9 @@ instsufrule(const struct SufRules *rules,
 			t->prereqs.v[0] = src;
 			t->prereqs.n++;
 			for (k = 0; k < rules->singlesuf[j].recipes.n; k++) {
-				char *vars, *exp;
+				char *exp;
 
-				vars = expandstr(ctx, rules->singlesuf[j].recipes.v[k].body);
-				exp = expandauto(vars, t, t->name);
-				free(vars);
+				exp = expandauto(rules->singlesuf[j].recipes.v[k].body, t, t->name);
 				if (!exp[0]) {
 					free(exp);
 					continue;
@@ -486,6 +484,8 @@ instsufrule(const struct SufRules *rules,
 				copysubmake(&t->recipes.v[t->recipes.n].sm, &rules->singlesuf[j].recipes.v[k].sm);
 				t->recipes.n++;
 			}
+			freeenv(&t->env);
+			copyenv(&t->env, ctx->env);
 			return 1;
 		}
 	}

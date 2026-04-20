@@ -3,18 +3,6 @@
 
 #include "shinobi.h"
 
-struct Var {
-	char *name;
-	char *val;
-	int simple;
-	enum Origin origin;
-};
-
-struct Env {
-	struct Var *v;
-	size_t n;
-};
-
 struct CallFrame {
 	char **args;
 	size_t nargs;
@@ -26,6 +14,8 @@ struct EvalCtx {
 	struct RuleSet *out;
 	struct CallFrame *call;
 	int errors;
+	int avoid_io;
+	struct StrList *side_effects;
 };
 
 void *xmalloc(size_t n);
@@ -72,7 +62,7 @@ char *fnfilterout(const char *patterns, const char *text);
 char *fnaddprefix(const char *prefix, const char *names);
 char *fnaddsuffix(const char *suffix, const char *names);
 char *fnsort(const char *text);
-char *fninfo(const char *text);
+char *fninfo(struct EvalCtx *ctx, const char *args);
 char *fnnotdir(const char *names);
 char *fndir(const char *names);
 char *fnbasename(const char *names);

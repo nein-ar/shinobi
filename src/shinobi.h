@@ -159,12 +159,25 @@ struct RuleSet {
 	size_t nrules;
 };
 
+struct Var {
+	char *name;
+	char *val;
+	int simple;
+	enum Origin origin;
+};
+
+struct Env {
+	struct Var *v;
+	size_t n;
+};
+
 struct Target {
 	char *name;
 	char *owner;
 	struct StrList prereqs;
 	struct StrList order_only;
 	struct RecipeList recipes;
+	struct Env env;
 	int dcolon;
 	int defined;
 };
@@ -197,6 +210,7 @@ int parse(const char *path, const char *src, struct Ast *ast);
 void freeast(struct Ast *ast);
 void freeruleset(struct RuleSet *ruleset);
 int buildgraph(const struct RuleSet *ruleset, struct Graph *graph);
+int expandgraph(struct Graph *graph);
 void freegraph(struct Graph *graph);
 int buildsubgraph(struct SubGraph *sg);
 void freesubgraph(struct SubGraph *sg);

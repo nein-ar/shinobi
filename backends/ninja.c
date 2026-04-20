@@ -175,7 +175,7 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 					fprintf(fp, " %s", graph->v[i].order_only.v[j]);
 			}
 			fprintf(fp, "\n\n");
-		} else if (graph->v[i].prereqs.n > 0 || graph->v[i].order_only.n > 0) {
+		} else if (graph->v[i].defined || graph->v[i].prereqs.n > 0 || graph->v[i].order_only.n > 0) {
 			fprintf(fp, "build %s: phony", graph->v[i].name);
 			for (j = 0; j < graph->v[i].prereqs.n; j++)
 				fprintf(fp, " %s", graph->v[i].prereqs.v[j]);

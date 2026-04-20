@@ -63,6 +63,35 @@ probemk() {
 	return 1
 }
 
+default_target() {
+	sed -n 's/^default //p' build.ninja 2>/dev/null | sed -n '1p'
+}
+
+uptodate_target() {
+	if [ -n "$targets" ]; then
+		printf '%s\n' "$targets" | sed -n '1p'
+	else
+		default_target
+	fi
+}
+
+delayed_only() {
+	printf '%s\n' "$1" | while IFS= read -r line; do
+		case $line in
+		'') continue ;;
+		'['*'] '*) line=${line#*] } ;;
+		esac
+		case $line in
+		echo\ *|echo\ -e\ *)
+			:
+			;;
+		*)
+			return 1
+			;;
+		esac
+	done
+}
+
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 	-v|--version)
@@ -183,6 +212,48 @@ if [ -n "$targets" ]; then
 		set -- "$@" "$target"
 	done
 	IFS=$oldifs
+fi
+
+if [ "$dryrun" -eq 0 ]; then
+	probe_cmd="$ninja_bin -f build.ninja"
+	if [ -n "${jobs}" ]; then
+		probe_cmd="$probe_cmd -j $jobs"
+	fi
+	oldifs=$IFS
+	IFS='
+'
+	for target in $targets; do
+		probe_cmd="$probe_cmd '$target'"
+	done
+	IFS=$oldifs
+	probe_out=$(eval "$probe_cmd -n" 2>&1)
+	probe_status=$?
+	if [ "$probe_status" -ne 0 ]; then
+		printf '%s' "$probe_out"
+		exit "$probe_status"
+	fi
+	if [ -z "$probe_out" ]; then
+		target=$(uptodate_target)
+		if [ -n "$target" ]; then
+			printf "%s: '%s' is up to date.\n" "${0##*/}" "$target"
+			exit 0
+		fi
+	fi
+	if delayed_only "$probe_out"; then
+		run_out=$("$@" 2>&1)
+		run_status=$?
+		if [ -n "$run_out" ]; then
+			printf '%s\n' "$run_out"
+		fi
+		if [ "$run_status" -ne 0 ]; then
+			exit "$run_status"
+		fi
+		target=$(uptodate_target)
+		if [ -n "$target" ]; then
+			printf "%s: '%s' is up to date.\n" "${0##*/}" "$target"
+		fi
+		exit 0
+	fi
 fi
 
 NINJA_STATUS= exec "$@"

@@ -192,13 +192,9 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 			t->order_only.v[t->order_only.n++] = s;
 		}
 		for (j = 0; j < rules->v[i].recipes.n; j++) {
-			char *s, *vars, *exp;
+			char *exp;
 
-			s = applystem(rules->v[i].recipes.v[j].body, stem);
-			vars = expandstr(ctx, s);
-			exp = expandstem(vars, stem);
-			free(vars);
-			free(s);
+			exp = expandstem(rules->v[i].recipes.v[j].body, stem);
 			if (!exp[0]) {
 				free(exp);
 				continue;
@@ -212,6 +208,8 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 			copysubmake(&t->recipes.v[t->recipes.n].sm, &rules->v[i].recipes.v[j].sm);
 			t->recipes.n++;
 		}
+		freeenv(&t->env);
+		copyenv(&t->env, ctx->env);
 		free(stem);
 		return 1;
 	}
