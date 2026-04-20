@@ -10,7 +10,7 @@ is helpful for clang tooling.
 
 the end goal is to be 99% compatible with both posix and gnu style
 makefiles. right now this is somewhat far from being true; only a subset 
-of make grammar is supported, enough to parse quite a lot makefiles
+of make grammar is supported, enough to parse quite a lot of makefiles
 (like this project's own makefile, and musl)
 
 if you want to help out, there's lots to do. feel free to make a 
