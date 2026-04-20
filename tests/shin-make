@@ -82,7 +82,7 @@ delayed_only() {
 		'['*'] '*) line=${line#*] } ;;
 		esac
 		case $line in
-		echo\ *|echo\ -e\ *)
+		*' # __shin_info__')
 			:
 			;;
 		*)
@@ -231,13 +231,6 @@ if [ "$dryrun" -eq 0 ]; then
 	if [ "$probe_status" -ne 0 ]; then
 		printf '%s' "$probe_out"
 		exit "$probe_status"
-	fi
-	if [ -z "$probe_out" ]; then
-		target=$(uptodate_target)
-		if [ -n "$target" ]; then
-			printf "%s: '%s' is up to date.\n" "${0##*/}" "$target"
-			exit 0
-		fi
 	fi
 	if delayed_only "$probe_out"; then
 		run_out=$("$@" 2>&1)

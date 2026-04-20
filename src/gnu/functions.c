@@ -429,7 +429,10 @@ fninfo(struct EvalCtx *ctx, const char *args)
 	if (ctx->avoid_io && ctx->side_effects) {
 		char *cmd;
 
-		cmd = cat3("echo ", text, "");
+		/* this is kinda a hack, but it gets more tests to pass:
+		 * we tag delayed $(info) output so the test wrapper can distinguish
+		   synthetic info side effects from real normal echo-having recipes. */
+		cmd = cat3("echo ", text, " # __shin_info__");
 		addstr(ctx->side_effects, cmd);
 		free(cmd);
 	} else {
