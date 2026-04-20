@@ -28,32 +28,6 @@ struct GraphState {
 	int saw_suffixes;
 };
 
-static int
-isonesuffix(const char *s, char **from)
-{
-	if (!s || s[0] != '.')
-		return 0;
-	if (!s[1] || strchr(s + 1, '.'))
-		return 0;
-	*from = xstrdup(s);
-	return 1;
-}
-
-static int
-istwosuffix(const char *s, char **from, char **to)
-{
-	const char *mid;
-
-	if (!s || s[0] != '.')
-		return 0;
-	mid = strchr(s + 1, '.');
-	if (!mid || mid == s + 1 || !mid[1] || strchr(mid + 1, '.'))
-		return 0;
-	*from = xstrndup(s, (size_t)(mid - s));
-	*to = xstrdup(mid);
-	return 1;
-}
-
 static void
 seedsufs(struct SufRules *rules, const struct RuleNode *rule)
 {
@@ -61,7 +35,7 @@ seedsufs(struct SufRules *rules, const struct RuleNode *rule)
 
 	if (rule->targets.n != 1 || rule->prereqs.n != 0 || rule->order_only.n != 0)
 		return;
-	if (isonesuffix(rule->targets.v[0], &from)) {
+	if (issinglesuf(rule->targets.v[0], &from)) {
 		struct StrList list;
 
 		memset(&list, 0, sizeof(list));
@@ -71,7 +45,7 @@ seedsufs(struct SufRules *rules, const struct RuleNode *rule)
 		free(from);
 		return;
 	}
-	if (!istwosuffix(rule->targets.v[0], &from, &to))
+	if (!issuf(rule->targets.v[0], &from, &to))
 		return;
 	{
 		char *tmp[2];
@@ -117,37 +91,6 @@ addexprecipes(struct RecipeList *dest, const struct RecipeList *src, struct Eval
 		dest->v[dest->n].submake = src->v[i].submake;
 		copysubmake(&dest->v[dest->n].sm, &src->v[i].sm);
 		dest->n++;
-	}
-}
-
-static int
-hasword(const struct StrList *list, const char *word)
-{
-	size_t i;
-
-	for (i = 0; i < list->n; i++) {
-		if (strcmp(list->v[i], word) == 0)
-			return 1;
-	}
-	return 0;
-}
-
-static void
-marksubmake(struct Graph *graph, const char *tname)
-{
-	const char *name = "SubMake";
-	struct Target *t;
-
-	if (!findtarget(graph, name)) {
-		graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
-		memset(&graph->v[graph->n], 0, sizeof(graph->v[graph->n]));
-		graph->v[graph->n].name = xstrdup(name);
-		graph->n++;
-	}
-	t = tname ? findtarget(graph, tname) : 0;
-	if (t && !hasword(&t->order_only, name)) {
-		t->order_only.v = xrealloc(t->order_only.v, (t->order_only.n + 1) * sizeof(t->order_only.v[0]));
-		t->order_only.v[t->order_only.n++] = xstrdup(name);
 	}
 }
 
@@ -339,25 +282,6 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 		start = current_n;
 	}
 
-	for (i = 0; i < graph->n; i++) {
-		struct Target *t = &graph->v[i];
-		size_t k;
-
-		for (k = 0; k < t->recipes.n; k++) {
-			char *tname;
-
-			if (!t->recipes.v[k].submake)
-				continue;
-			tname = xstrdup(t->name);
-			marksubmake(graph, tname);
-			free(tname);
-			fprintf(stderr, "recursive make detected! i dont know how to handle that yet!\n");
-			ctx.errors++;
-			i = graph->n;
-			break;
-		}
-	}
-
 	for (i = 0; i < gs.ntas; i++) {
 		freestrs(&gs.tas[i].targets);
 		free(gs.tas[i].lhs);
@@ -380,11 +304,17 @@ freegraph(struct Graph *graph)
 		return;
 	for (i = 0; i < graph->n; i++) {
 		free(graph->v[i].name);
+		free(graph->v[i].owner);
 		freestrs(&graph->v[i].prereqs);
 		freestrs(&graph->v[i].order_only);
 		freerecipes(&graph->v[i].recipes);
 	}
+	for (i = 0; i < graph->nsubs; i++)
+		freesubgraph(&graph->subs[i]);
 	free(graph->v);
+	free(graph->subs);
 	graph->v = 0;
 	graph->n = 0;
+	graph->subs = 0;
+	graph->nsubs = 0;
 }

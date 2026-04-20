@@ -23,16 +23,16 @@ static char *
 joinrecipes(const struct Target *t)
 {
 	size_t i;
+	struct StrList bodies;
 	char *s;
 
-	s = xstrdup("");
+	memset(&bodies, 0, sizeof(bodies));
 	for (i = 0; i < t->recipes.n; i++) {
-		char *next;
-
-		next = s[0] ? cat3(s, " && ", t->recipes.v[i].body) : xstrdup(t->recipes.v[i].body);
-		free(s);
-		s = next;
+		bodies.v = xrealloc(bodies.v, (bodies.n + 1) * sizeof(bodies.v[0]));
+		bodies.v[bodies.n++] = t->recipes.v[i].body;
 	}
+	s = joinstrs(&bodies, " && ");
+	free(bodies.v);
 	return s;
 }
 
@@ -116,30 +116,25 @@ findrule(struct Rule *rules, size_t n, const char *cmd)
 	return 0;
 }
 
-static const char *
-defaulttarget(const struct Graph *graph)
-{
-	size_t i;
-
-	if (findctarget(graph, "all"))
-		return "all";
-	for (i = 0; i < graph->n; i++) {
-		if (strcmp(graph->v[i].name, "clean") == 0 || strcmp(graph->v[i].name, "fmt") == 0)
-			continue;
-		if (graph->v[i].recipes.n > 0 || graph->v[i].prereqs.n > 0 || graph->v[i].order_only.n > 0)
-			return graph->v[i].name;
-	}
-	return 0;
-}
-
-int
-genninja(const struct Graph *graph, const char *path)
+static int
+genninjafile(const struct Graph *graph, const char *path, const char *prefix, int root)
 {
 	FILE *fp;
 	size_t i, j;
 	int ruleid;
 	struct Rule *rules;
 	size_t nrules;
+
+	for (i = 0; i < graph->nsubs; i++) {
+		char *childpath;
+
+		childpath = joinpath(graph->subs[i].cwd, "build.ninja");
+		if (genninjafile(&graph->subs[i].graph, childpath, graph->subs[i].prefix, 0) < 0) {
+			free(childpath);
+			return -1;
+		}
+		free(childpath);
+	}
 
 	fp = fopen(path, "w");
 	if (!fp)
@@ -148,7 +143,13 @@ genninja(const struct Graph *graph, const char *path)
 	ruleid = 0;
 	rules = 0;
 	nrules = 0;
+	for (i = 0; i < graph->nsubs; i++)
+		fprintf(fp, "subninja %s/build.ninja\n", graph->subs[i].prefix);
+	if (graph->nsubs)
+		fputc('\n', fp);
 	for (i = 0; i < graph->n; i++) {
+		if (!targetownedby(&graph->v[i], prefix))
+			continue;
 		if (graph->v[i].recipes.n > 0) {
 			char *cmd;
 			int id;
@@ -186,12 +187,18 @@ genninja(const struct Graph *graph, const char *path)
 			fprintf(fp, "\n\n");
 		}
 	}
-	if (defaulttarget(graph))
-		fprintf(fp, "default %s\n", defaulttarget(graph));
+	if (root && defaulttarget(graph, prefix))
+		fprintf(fp, "default %s\n", defaulttarget(graph, prefix)->name);
 
 	fclose(fp);
 	for (i = 0; i < nrules; i++)
 		free(rules[i].cmd);
 	free(rules);
 	return 0;
+}
+
+int
+genninja(const struct Graph *graph, const char *path)
+{
+	return genninjafile(graph, path, 0, 1);
 }

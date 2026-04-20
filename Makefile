@@ -7,7 +7,8 @@ SRCS =  cli/main.c \
 	src/parse.c \
 	src/eval/eval.c \
 	src/eval/dollar.c \
-	src/graph.c \
+	src/graph/graph.c \
+	src/graph/subgraph.c \
 	src/posix.c \
 	src/gnu/pattern.c \
 	backends/ninja.c \

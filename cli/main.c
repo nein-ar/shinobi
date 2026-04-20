@@ -1,4 +1,5 @@
 #include "shinobi.h"
+#include "internal.h"
 #include "compcmd.h"
 #include "graphviz.h"
 #include "ninja.h"
@@ -15,40 +16,6 @@ usage(FILE *fp, const char *argv0)
 	fprintf(fp, "usage: %s [-ag] [-G ninja|dot|compcmd] [-C dir] [-f file]\n", argv0);
 }
 
-static char *
-readfile(const char *path)
-{
-	FILE *fp;
-	long n;
-	char *buf;
-
-	fp = fopen(path, "rb");
-	if (!fp)
-		return 0;
-	if (fseek(fp, 0, SEEK_END) < 0) {
-		fclose(fp);
-		return 0;
-	}
-	n = ftell(fp);
-	if (n < 0) {
-		fclose(fp);
-		return 0;
-	}
-	if (fseek(fp, 0, SEEK_SET) < 0) {
-		fclose(fp);
-		return 0;
-	}
-	buf = malloc((size_t)n + 1);
-	if (fread(buf, 1, (size_t)n, fp) != (size_t)n) {
-		fclose(fp);
-		free(buf);
-		return 0;
-	}
-	buf[n] = 0;
-	fclose(fp);
-	return buf;
-}
-
 static int
 isvarassign(const char *s)
 {
@@ -58,40 +25,6 @@ isvarassign(const char *s)
 	if (!eq || eq == s)
 		return 0;
 	return 1;
-}
-
-static char *
-appendassigns(char *src, char **assigns, size_t nassigns)
-{
-	size_t i, len, extra;
-	char *out;
-
-	if (nassigns == 0)
-		return src;
-	len = strlen(src);
-	extra = len > 0 && src[len - 1] != '\n' ? 1 : 0;
-	for (i = 0; i < nassigns; i++)
-		extra += strlen(assigns[i]) + 1;
-	out = malloc(len + extra + 1);
-	if (!out) {
-		free(src);
-		return 0;
-	}
-	memcpy(out, src, len);
-	extra = len;
-	if (extra > 0 && out[extra - 1] != '\n')
-		out[extra++] = '\n';
-	for (i = 0; i < nassigns; i++) {
-		size_t n;
-
-		n = strlen(assigns[i]);
-		memcpy(out + extra, assigns[i], n);
-		extra += n;
-		out[extra++] = '\n';
-	}
-	out[extra] = 0;
-	free(src);
-	return out;
 }
 
 static const char *
@@ -232,10 +165,40 @@ dumpgraph(const struct Graph *graph)
 		const struct Target *t = &graph->v[i];
 
 		printindent(1);
-		printf("target %s\n", t->name);
+		printf("target %s", t->name);
+		if (t->owner)
+			printf(" [owner=%s]", t->owner);
+		putchar('\n');
 		dumpstrlist("prereqs", &t->prereqs, 2);
 		dumpstrlist("order-only", &t->order_only, 2);
 		dumprecipes(&t->recipes, 2);
+	}
+	if (graph->nsubs) {
+		printindent(1);
+		printf("subgraphs (%zu):\n", graph->nsubs);
+		for (i = 0; i < graph->nsubs; i++) {
+			size_t j;
+
+			printindent(2);
+			printf("%s", graph->subs[i].prefix ? graph->subs[i].prefix : ".");
+			if (graph->subs[i].parents.n) {
+				printf(" parents=");
+				for (j = 0; j < graph->subs[i].parents.n; j++) {
+					if (j)
+						putchar(',');
+					fputs(graph->subs[i].parents.v[j], stdout);
+				}
+			}
+			if (graph->subs[i].goals.n) {
+				printf(" goals=");
+				for (j = 0; j < graph->subs[i].goals.n; j++) {
+					if (j)
+						putchar(',');
+					fputs(graph->subs[i].goals.v[j], stdout);
+				}
+			}
+			putchar('\n');
+		}
 	}
 }
 
@@ -248,6 +211,7 @@ main(int argc, char **argv)
 		GEN_COMPCMD,
 	};
 	const char *path;
+	char *pathbuf;
 	char *src;
 	int dump_ast;
 	int dump_graph;
@@ -257,14 +221,19 @@ main(int argc, char **argv)
 	enum Generator gen;
 	struct Ast ast;
 	struct RuleSet rs;
-	struct Graph graph;
+	struct SubGraph sg;
 
 	path = 0;
+	pathbuf = 0;
 	dump_ast = 0;
 	dump_graph = 0;
 	gen = GEN_NINJA;
 	assigns = 0;
 	nassigns = 0;
+	memset(&sg, 0, sizeof(sg));
+	memset(&ast, 0, sizeof(ast));
+	memset(&rs, 0, sizeof(rs));
+	src = 0;
 	for (i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "-a") == 0) {
 			dump_ast = 1;
@@ -326,105 +295,93 @@ main(int argc, char **argv)
 			return 1;
 		}
 	}
-	if (path) {
-		src = readfile(path);
-		if (!src) {
-			fprintf(stderr, "could not read %s\n", path);
-			return 1;
-		}
-	} else {
-		static const char *const defaults[] = {
-		    "GNUmakefile",
-		    "makefile",
-		    "Makefile",
-		    0,
-		};
-		size_t mk;
+	for (i = 0; i < (int)nassigns; i++)
+		addstr(&sg.assigns, assigns[i]);
+	if (dump_ast) {
+		char *mkpath;
 
-		src = 0;
-		for (mk = 0; defaults[mk]; mk++) {
-			path = defaults[mk];
-			src = readfile(path);
-			if (src)
-				break;
-		}
-		if (!src) {
-			fprintf(stderr, "could not find a makefile\n");
+		mkpath = 0;
+		if (loadmakefile(path, &mkpath, &src) < 0) {
+			if (path)
+				fprintf(stderr, "could not read %s\n", path);
+			else
+				fprintf(stderr, "could not find a makefile\n");
+			free(assigns);
+			freesubgraph(&sg);
 			return 1;
 		}
-	}
-	src = appendassigns(src, assigns, nassigns);
-	if (!src) {
-		free(assigns);
-		fprintf(stderr, "out of memory\n");
-		return 1;
-	}
-	if (parse(path, src, &ast) < 0) {
-		fprintf(stderr, "parse error in %s\n", path);
-		free(assigns);
-		free(src);
-		return 1;
-	}
-	{
-		size_t marked = 0;
-		size_t k = ast.n;
-		while (k > 0 && marked < nassigns) {
-			k--;
-			if (ast.v[k].kind == NODE_ASSIGN) {
-				ast.v[k].data.assign.origin = ORIGIN_COMMAND;
-				marked++;
+		path = mkpath;
+		pathbuf = mkpath;
+		src = appendassigns(src, &sg.assigns);
+		if (parse(path, src, &ast) < 0) {
+			fprintf(stderr, "parse error in %s\n", path);
+			free(assigns);
+			free(pathbuf);
+			free(src);
+			freesubgraph(&sg);
+			return 1;
+		}
+		{
+			size_t marked = 0;
+			size_t k = ast.n;
+
+			while (k > 0 && marked < nassigns) {
+				k--;
+				if (ast.v[k].kind == NODE_ASSIGN) {
+					ast.v[k].data.assign.origin = ORIGIN_COMMAND;
+					marked++;
+				}
 			}
 		}
-	}
-	free(assigns);
-	if (eval(&ast, &rs) < 0) {
-		fprintf(stderr, "eval error in %s\n", path);
-		freeast(&ast);
-		free(src);
-		return 1;
-	}
-	if (dump_ast)
+		if (eval(&ast, &rs) < 0) {
+			fprintf(stderr, "eval error in %s\n", path);
+			free(assigns);
+			freeast(&ast);
+			free(pathbuf);
+			free(src);
+			freesubgraph(&sg);
+			return 1;
+		}
 		dumpruleset(&rs);
-	if (buildgraph(&rs, &graph) < 0) {
-		fprintf(stderr, "graph error in %s\n", path);
 		freeruleset(&rs);
 		freeast(&ast);
 		free(src);
+	}
+	if (path)
+		sg.makefile = xstrdup(path);
+	free(assigns);
+	assigns = 0;
+	if (buildsubgraph(&sg) < 0) {
+		fprintf(stderr, "graph error in %s\n", path ? path : "(default)");
+		free(pathbuf);
+		freesubgraph(&sg);
 		return 1;
 	}
 	if (dump_graph)
-		dumpgraph(&graph);
+		dumpgraph(&sg.graph);
 	if (gen == GEN_DOT) {
-		if (gengraphviz(&graph, "build.dot") < 0) {
+		if (gengraphviz(&sg.graph, "build.dot") < 0) {
 			fprintf(stderr, "graphviz generation error\n");
-			freegraph(&graph);
-			freeruleset(&rs);
-			freeast(&ast);
-			free(src);
+			free(pathbuf);
+			freesubgraph(&sg);
 			return 1;
 		}
 	}
 	if (gen == GEN_COMPCMD) {
-		if (gencompcmd(&graph, "compile_commands.json") < 0) {
+		if (gencompcmd(&sg.graph, "compile_commands.json") < 0) {
 			fprintf(stderr, "compile_commands generation error\n");
-			freegraph(&graph);
-			freeruleset(&rs);
-			freeast(&ast);
-			free(src);
+			free(pathbuf);
+			freesubgraph(&sg);
 			return 1;
 		}
 	}
-	if (gen == GEN_NINJA && genninja(&graph, "build.ninja") < 0) {
+	if (gen == GEN_NINJA && genninja(&sg.graph, "build.ninja") < 0) {
 		fprintf(stderr, "ninja generation error\n");
-		freegraph(&graph);
-		freeruleset(&rs);
-		freeast(&ast);
-		free(src);
+		free(pathbuf);
+		freesubgraph(&sg);
 		return 1;
 	}
-	freegraph(&graph);
-	freeruleset(&rs);
-	freeast(&ast);
-	free(src);
+	free(pathbuf);
+	freesubgraph(&sg);
 	return 0;
 }

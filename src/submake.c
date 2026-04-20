@@ -66,13 +66,6 @@ flagsarg(const char *s)
 }
 
 static void
-addstr(struct StrList *list, const char *s)
-{
-	list->v = xrealloc(list->v, (list->n + 1) * sizeof(list->v[0]));
-	list->v[list->n++] = xstrdup(s);
-}
-
-static void
 addtok(struct StrList *out, const char *s, size_t n)
 {
 	out->v = xrealloc(out->v, (out->n + 1) * sizeof(out->v[0]));

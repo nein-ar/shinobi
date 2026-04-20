@@ -99,7 +99,7 @@ pathorargetexists(const struct Graph *graph, const char *name)
 	return access(name, F_OK) == 0;
 }
 
-static int
+int
 issuf(const char *s, char **from, char **to)
 {
 	const char *mid;
@@ -114,7 +114,7 @@ issuf(const char *s, char **from, char **to)
 	return 1;
 }
 
-static int
+int
 issinglesuf(const char *s, char **from)
 {
 	if (!s || s[0] != '.')
@@ -138,20 +138,6 @@ matchsuf(const char *suf, const char *name, char **stem)
 	return 1;
 }
 
-static char *
-joinprereqs(const struct Target *t)
-{
-	size_t i;
-	char *joined, *next;
-
-	joined = xstrdup("");
-	for (i = 0; i < t->prereqs.n; i++) {
-		next = joined[0] ? cat3(joined, " ", t->prereqs.v[i]) : xstrdup(t->prereqs.v[i]);
-		free(joined);
-		joined = next;
-	}
-	return joined;
-}
 
 /*
  * expand automatic variables like so:
@@ -200,7 +186,7 @@ expandauto(const char *s, const struct Target *t, const char *stem)
 			} else if (s[i + 1] == '<') {
 				val = t->prereqs.n > 0 ? t->prereqs.v[0] : "";
 			} else if (s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') {
-				val = joinprereqs(t);
+				val = joinstrs(&t->prereqs, " ");
 				mustfree = 1;
 			} else if (s[i + 1] == '*') {
 				val = stem ? stem : "";

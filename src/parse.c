@@ -300,40 +300,6 @@ readline(const char **src, int *lineno, struct PreLine *line)
 	return 1;
 }
 
-static char *
-readfile(const char *path)
-{
-	FILE *fp;
-	long n;
-	char *buf;
-
-	fp = fopen(path, "rb");
-	if (!fp)
-		return 0;
-	if (fseek(fp, 0, SEEK_END) < 0) {
-		fclose(fp);
-		return 0;
-	}
-	n = ftell(fp);
-	if (n < 0) {
-		fclose(fp);
-		return 0;
-	}
-	if (fseek(fp, 0, SEEK_SET) < 0) {
-		fclose(fp);
-		return 0;
-	}
-	buf = xmalloc((size_t)n + 1);
-	if (fread(buf, 1, (size_t)n, fp) != (size_t)n) {
-		fclose(fp);
-		free(buf);
-		return 0;
-	}
-	buf[n] = 0;
-	fclose(fp);
-	return buf;
-}
-
 static void
 popinc(struct Inc *inc)
 {
@@ -380,22 +346,6 @@ dirpart(const char *path)
 	return xstrndup(path, (size_t)(slash - path));
 }
 
-static char *
-joinpath(const char *dir, const char *name)
-{
-	size_t ndir, nname;
-	char *out;
-
-	ndir = strlen(dir);
-	nname = strlen(name);
-	out = xmalloc(ndir + 1 + nname + 1);
-	memcpy(out, dir, ndir);
-	out[ndir] = '/';
-	memcpy(out + ndir + 1, name, nname);
-	out[ndir + 1 + nname] = 0;
-	return out;
-}
-
 static int
 preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc)
 {
@@ -433,14 +383,14 @@ preprocfile(const char *path, const char *src_override, struct Pre *pre, struct 
 				int rc;
 				size_t kwlen;
 
-				opt = haskw(trim, "-include") || haskw(trim, "sinclude");
-				kwlen = haskw(trim, "-include") || haskw(trim, "sinclude") ? 8 : 7;
-				incarg = trimdup(trim + kwlen, strlen(trim + kwlen));
-				if (isplainpath(incarg)) {
-					full = incarg[0] == '/' ? xstrdup(incarg) : joinpath(dir, incarg);
-					free(line.path);
-					free(line.text);
-					free(trim);
+					opt = haskw(trim, "-include") || haskw(trim, "sinclude");
+					kwlen = haskw(trim, "-include") || haskw(trim, "sinclude") ? 8 : 7;
+					incarg = trimdup(trim + kwlen, strlen(trim + kwlen));
+					if (isplainpath(incarg)) {
+						full = joinpath(dir, incarg);
+						free(line.path);
+						free(line.text);
+						free(trim);
 					free(incarg);
 					rc = preprocfile(full, 0, pre, inc);
 					free(full);

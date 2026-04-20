@@ -161,6 +161,7 @@ struct RuleSet {
 
 struct Target {
 	char *name;
+	char *owner;
 	struct StrList prereqs;
 	struct StrList order_only;
 	struct RecipeList recipes;
@@ -168,9 +169,24 @@ struct Target {
 	int defined;
 };
 
+struct SubGraph;
+
 struct Graph {
 	struct Target *v;
 	size_t n;
+	struct SubGraph *subs;
+	size_t nsubs;
+};
+
+struct SubGraph {
+	char *cwd;
+	char *prefix;
+	char *makefile;
+	struct StrList parents;
+	struct StrList assigns;
+	struct StrList flags;
+	struct StrList goals;
+	struct Graph graph;
 };
 
 int preproc(const char *path, struct Pre *pre);
@@ -182,5 +198,7 @@ void freeast(struct Ast *ast);
 void freeruleset(struct RuleSet *ruleset);
 int buildgraph(const struct RuleSet *ruleset, struct Graph *graph);
 void freegraph(struct Graph *graph);
+int buildsubgraph(struct SubGraph *sg);
+void freesubgraph(struct SubGraph *sg);
 
 #endif

@@ -33,6 +33,8 @@ struct SufRules {
 	struct SuffixList active;
 };
 
+int issinglesuf(const char *s, char **from);
+int issuf(const char *s, char **from, char **to);
 void seedenv(struct Env *env);
 void imprules(struct SufRules *rules);
 int collectsufrule(struct SufRules *rules, const struct RuleNode *rule);

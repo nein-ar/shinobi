@@ -139,24 +139,6 @@ copywords(struct StrList *out, const struct StrList *in, struct EvalCtx *ctx)
 }
 
 static void
-copyrecipes(struct RecipeList *out, const struct RecipeList *in)
-{
-	size_t i;
-
-	memset(out, 0, sizeof(*out));
-	for (i = 0; i < in->n; i++) {
-		out->v = xrealloc(out->v, (out->n + 1) * sizeof(out->v[0]));
-		out->v[out->n].body = xstrdup(in->v[i].body);
-		out->v[out->n].silent = in->v[i].silent;
-		out->v[out->n].ignore = in->v[i].ignore;
-		out->v[out->n].recursive = in->v[i].recursive;
-		out->v[out->n].submake = in->v[i].submake;
-		copysubmake(&out->v[out->n].sm, &in->v[i].sm);
-		out->n++;
-	}
-}
-
-static void
 addrulesetassign(struct AssignNode **vec, size_t *n, const struct Node *src, struct EvalCtx *ctx)
 {
 	struct AssignNode *dst;
@@ -187,7 +169,7 @@ addrulesetrule(struct RuleSet *out, const struct RuleNode *src, struct EvalCtx *
 	copywords(&dst->targets, &src->targets, ctx);
 	copywords(&dst->prereqs, &src->prereqs, ctx);
 	copywords(&dst->order_only, &src->order_only, ctx);
-	copyrecipes(&dst->recipes, &src->recipes);
+	addrecipes(&dst->recipes, &src->recipes);
 }
 
 static int
