@@ -1,21 +1,22 @@
 shinobi
 -------
 
-shinobi is a compiler for makefiles. it parses, expands, and generates
-build graphs. the graph can then be used to emit some backend. right
-now there is two backends, ninja (for actually building stuff) and 
-graphviz dot, for vizualisation.
+shinobi is a compiler for makefiles. it parses using a line-oriented
+parser, expands and evaluates, and generates a static build graph of 
+targets and  dependencies. the graph can then be used to emit some 
+backend. right now there is three backends, ninja for actually building 
+stuff, graphviz dot for vizualisation, and compile_commands.json which
+is helpful for clang tooling.
 
 the end goal is to be 99% compatible with both posix and gnu style
-makefiles. right now this is not close to being true; only a subset 
-of make grammar is supported, enough to parse very simple makefiles
-(like this project's own makefile)
+makefiles. right now this is somewhat far from being true; only a subset 
+of make grammar is supported, enough to parse quite a lot makefiles
+(like this project's own makefile, and musl)
 
 if you want to help out, there's lots to do. feel free to make a 
-contibution.
+contibution. some high-priority tasks are listed in the TODO file.
 
 it is implemented in C99. the perl in this repo is just the gnu make 
-test suite.
+test suite (of which 646/3865 tests pass, at the time of writing)
 
 this is public domain software
-
