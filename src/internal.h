@@ -68,6 +68,7 @@ char *fnaddsuffix(const char *suffix, const char *names);
 char *fnstrip(const char *text);
 char *fnsort(const char *text);
 char *fninfo(struct EvalCtx *ctx, const char *args);
+char *fnorigin(struct EvalCtx *ctx, const char *args);
 char *fnnotdir(const char *names);
 char *fndir(const char *names);
 char *fnbasename(const char *names);

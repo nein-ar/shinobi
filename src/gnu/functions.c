@@ -9,6 +9,8 @@
 
 /* implementations of gnu make builtin functions*/
 
+static char *trimspacesdup(const char *s);
+
 static int
 matchword(const char *patterns, const char *word, size_t nword)
 {
@@ -485,6 +487,73 @@ fninfo(struct EvalCtx *ctx, const char *args)
 	}
 	free(text);
 	return xstrdup("");
+}
+
+char *
+fnorigin(struct EvalCtx *ctx, const char *args)
+{
+	char *name, *trimmed;
+	struct Var *v;
+	const char *origin;
+
+	name = expandstr(ctx, args);
+	trimmed = trimspacesdup(name);
+	free(name);
+
+	if (trimmed[0] == '@' && trimmed[1] == 0) {
+		free(trimmed);
+		return xstrdup("automatic");
+	}
+	if (trimmed[0] == '<' && trimmed[1] == 0) {
+		free(trimmed);
+		return xstrdup("automatic");
+	}
+	if (trimmed[0] == '^' && trimmed[1] == 0) {
+		free(trimmed);
+		return xstrdup("automatic");
+	}
+	if (trimmed[0] == '+' && trimmed[1] == 0) {
+		free(trimmed);
+		return xstrdup("automatic");
+	}
+	if (trimmed[0] == '?' && trimmed[1] == 0) {
+		free(trimmed);
+		return xstrdup("automatic");
+	}
+	if (trimmed[0] == '*' && trimmed[1] == 0) {
+		free(trimmed);
+		return xstrdup("automatic");
+	}
+	if (trimmed[0] == '%' && trimmed[1] == 0) {
+		free(trimmed);
+		return xstrdup("automatic");
+	}
+
+	v = findvar(ctx->env, trimmed);
+	if (!v) {
+		free(trimmed);
+		return xstrdup("undefined");
+	}
+
+	switch (v->origin) {
+	case ORIGIN_DEFAULT:
+		origin = "default";
+		break;
+	case ORIGIN_FILE:
+		origin = "file";
+		break;
+	case ORIGIN_COMMAND:
+		origin = "command line";
+		break;
+	case ORIGIN_OVERRIDE:
+		origin = "override";
+		break;
+	default:
+		origin = "undefined";
+		break;
+	}
+	free(trimmed);
+	return xstrdup(origin);
 }
 
 char *

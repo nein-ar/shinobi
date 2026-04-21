@@ -399,6 +399,7 @@ static const struct func funcs[] = {
     {"shell", FNEXP1, {.f1 = fnshell}},
     {"sort", FNEXP1, {.f1 = fnsort}},
     {"info", FNCTX, {.ctx = fninfo}},
+    {"origin", FNCTX, {.ctx = fnorigin}},
     {"notdir", FNEXP1, {.f1 = fnnotdir}},
     {"dir", FNEXP1, {.f1 = fndir}},
     {"basename", FNEXP1, {.f1 = fnbasename}},
