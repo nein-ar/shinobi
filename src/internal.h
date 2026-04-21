@@ -59,8 +59,10 @@ char *fnwildcard(const char *patterns);
 char *fnshell(const char *cmd);
 char *fnfilter(const char *patterns, const char *text);
 char *fnfilterout(const char *patterns, const char *text);
+char *fnfindstring(const char *find, const char *in);
 char *fnaddprefix(const char *prefix, const char *names);
 char *fnaddsuffix(const char *suffix, const char *names);
+char *fnstrip(const char *text);
 char *fnsort(const char *text);
 char *fninfo(struct EvalCtx *ctx, const char *args);
 char *fnnotdir(const char *names);
@@ -76,6 +78,7 @@ char *fnfirstword(const char *list);
 char *fnlastword(const char *list);
 
 char *fncall(struct EvalCtx *ctx, const char *args);
+char *fnforeach(struct EvalCtx *ctx, const char *args);
 char *fneval(struct EvalCtx *ctx, const char *args);
 int evalsnippet(struct EvalCtx *ctx, const char *path, const char *src);
 

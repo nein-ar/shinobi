@@ -263,6 +263,12 @@ fnfilterout(const char *patterns, const char *text)
 }
 
 char *
+fnfindstring(const char *find, const char *in)
+{
+	return strstr(in, find) ? xstrdup(find) : xstrdup("");
+}
+
+char *
 fnaddprefix(const char *prefix, const char *names)
 {
 	char *out;
@@ -347,6 +353,44 @@ fnaddsuffix(const char *suffix, const char *names)
 		i = j;
 	}
 
+	return out;
+}
+
+char *
+fnstrip(const char *text)
+{
+	char *out;
+	size_t i, j, len, cap;
+	int need_space;
+
+	cap = strlen(text) + 1;
+	if (cap < 16)
+		cap = 16;
+	out = xmalloc(cap);
+	len = 0;
+	need_space = 0;
+
+	for (i = 0; text[i];) {
+		while (text[i] && isspace((unsigned char)text[i]))
+			i++;
+		if (!text[i])
+			break;
+		if (need_space)
+			out[len++] = ' ';
+		j = i;
+		while (text[j] && !isspace((unsigned char)text[j]))
+			j++;
+		if (len + (j - i) + 1 > cap) {
+			while (cap < len + (j - i) + 1)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		memcpy(out + len, text + i, j - i);
+		len += j - i;
+		need_space = 1;
+		i = j;
+	}
+	out[len] = 0;
 	return out;
 }
 
@@ -896,6 +940,18 @@ freeargsraw(char **argv, size_t argc)
 	free(argv);
 }
 
+static char *
+trimspacesdup(const char *s)
+{
+	size_t i, j;
+
+	for (i = 0; s[i] && isspace((unsigned char)s[i]); i++)
+		;
+	for (j = strlen(s); j > i && isspace((unsigned char)s[j - 1]); j--)
+		;
+	return xstrndup(s + i, j - i);
+}
+
 char *
 fncall(struct EvalCtx *ctx, const char *args)
 {
@@ -962,6 +1018,105 @@ fncall(struct EvalCtx *ctx, const char *args)
 	free(exp);
 	free(name);
 	return val;
+}
+
+char *
+fnforeach(struct EvalCtx *ctx, const char *args)
+{
+	char **raw;
+	char *name_raw, *name, *list, *out;
+	char *saved_name, *saved_val;
+	struct Var *saved;
+	size_t argc, i, j, len, cap;
+	int saved_simple;
+	enum Origin saved_origin;
+	int had_saved;
+
+	raw = splitargsraw(args, &argc);
+	if (argc < 3) {
+		freeargsraw(raw, argc);
+		return xstrdup("");
+	}
+
+	name_raw = expandstr(ctx, raw[0]);
+	name = trimspacesdup(name_raw);
+	free(name_raw);
+	list = expandstr(ctx, raw[1]);
+
+	saved = findvar(ctx->env, name);
+	had_saved = saved != 0;
+	if (had_saved) {
+		saved_name = xstrdup(saved->name);
+		saved_val = xstrdup(saved->val);
+		saved_simple = saved->simple;
+		saved_origin = saved->origin;
+	} else {
+		saved_name = 0;
+		saved_val = 0;
+		saved_simple = 0;
+		saved_origin = ORIGIN_FILE;
+	}
+
+	cap = strlen(list) + 1;
+	if (cap < 16)
+		cap = 16;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+
+	for (i = 0; list[i];) {
+		char *word, *exp;
+		size_t wn, need;
+
+		while (list[i] && isspace((unsigned char)list[i]))
+			i++;
+		if (!list[i])
+			break;
+		j = i;
+		while (list[j] && !isspace((unsigned char)list[j]))
+			j++;
+		word = xstrndup(list + i, j - i);
+		envsetvar(ctx->env, name, word, 1, ORIGIN_OVERRIDE);
+		exp = expandstr(ctx, raw[2]);
+		wn = strlen(exp);
+		need = len + wn + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (len)
+			out[len++] = ' ';
+		memcpy(out + len, exp, wn);
+		len += wn;
+		out[len] = 0;
+		free(exp);
+		i = j;
+	}
+
+	if (had_saved) {
+		envsetvar(ctx->env, saved_name, saved_val, saved_simple, saved_origin);
+		free(saved_name);
+	} else {
+		size_t k;
+
+		for (k = 0; k < ctx->env->n; k++) {
+			if (strcmp(ctx->env->v[k].name, name) == 0) {
+				free(ctx->env->v[k].name);
+				free(ctx->env->v[k].val);
+				memmove(&ctx->env->v[k], &ctx->env->v[k + 1],
+				        (ctx->env->n - k - 1) * sizeof(ctx->env->v[0]));
+				ctx->env->n--;
+				break;
+			}
+		}
+	}
+
+	free(saved_val);
+	free(list);
+	free(name);
+	freeargsraw(raw, argc);
+	return out;
 }
 
 char *
