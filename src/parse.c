@@ -46,7 +46,7 @@ parseerr(const struct PreLine *line, const char *msg, const char *detail)
 }
 
 static const char *const unsupported_kws[] = {
-    "define", "endef", "export", "unexport",
+    "export", "unexport",
     "undefine", "vpath", "private", "load", 0};
 
 static char *
@@ -705,6 +705,75 @@ blanknode(const struct PreLine *line)
 	return state;
 }
 
+static int
+parsedefine(const struct Pre *pre, size_t *i, struct Node *out)
+{
+	struct PreLine *line;
+	char *trim, *name;
+	size_t bodycap, bodylen;
+	int depth;
+	char *body;
+
+	line = &pre->v[*i];
+	trim = trimdup(line->text, strlen(line->text));
+	name = trimdup(trim + strlen("define"), strlen(trim + strlen("define")));
+	free(trim);
+
+	memset(out, 0, sizeof(*out));
+	out->kind = NODE_ASSIGN;
+	out->loc.line0 = line->line0;
+	out->loc.line1 = line->line1;
+	out->data.assign.lhs = name;
+	out->data.assign.op = ASSIGN_EQ;
+	out->data.assign.origin = ORIGIN_FILE;
+
+	bodycap = 64;
+	bodylen = 0;
+	body = xmalloc(bodycap);
+	body[0] = 0;
+	depth = 1;
+	(*i)++;
+	while (*i < pre->n) {
+		struct PreLine *cur;
+		char *curtrim;
+		size_t n;
+
+		cur = &pre->v[*i];
+		curtrim = trimdup(cur->text, strlen(cur->text));
+		if (haskw(curtrim, "define")) {
+			depth++;
+			free(curtrim);
+		} else if (haskw(curtrim, "endef")) {
+			depth--;
+			free(curtrim);
+			if (depth == 0) {
+				out->loc.line1 = cur->line1;
+				(*i)++;
+				out->data.assign.rhs = body;
+				return 0;
+			}
+		} else {
+			free(curtrim);
+		}
+
+		n = strlen(cur->text);
+		if (bodylen + n + 2 > bodycap) {
+			while (bodycap < bodylen + n + 2)
+				bodycap *= 2;
+			body = xrealloc(body, bodycap);
+		}
+		memcpy(body + bodylen, cur->text, n);
+		bodylen += n;
+		body[bodylen++] = '\n';
+		body[bodylen] = 0;
+		out->loc.line1 = cur->line1;
+		(*i)++;
+	}
+
+	free(body);
+	return -1;
+}
+
 static struct Node
 parseline(const struct PreLine *line)
 {
@@ -818,12 +887,12 @@ parseline(const struct PreLine *line)
 }
 
 static int
-parseblock(const struct Pre *pre, size_t *i, struct NodeList *out)
+parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node **last_rulep)
 {
 	struct Node state;
 	struct Node *last_rule;
 
-	last_rule = 0;
+	last_rule = last_rulep ? *last_rulep : 0;
 	while (*i < pre->n) {
 		struct PreLine *line;
 		char *trim;
@@ -843,12 +912,36 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out)
 			free(trim);
 			break;
 		}
+		if (haskw(trim, "define")) {
+			free(trim);
+			if (parsedefine(pre, i, &state) < 0)
+				return -1;
+			addnode(out, state);
+			last_rule = 0;
+			continue;
+		}
 		if (haskw(trim, "ifeq") || haskw(trim, "ifneq") ||
 		    haskw(trim, "ifdef") || haskw(trim, "ifndef")) {
+			size_t last_rule_idx;
+			int last_rule_in_out;
+
+			last_rule_idx = 0;
+			last_rule_in_out = 0;
+			if (last_rule) {
+				size_t lrk;
+
+				for (lrk = 0; lrk < out->n; lrk++) {
+					if (&out->v[lrk] == last_rule) {
+						last_rule_idx = lrk;
+						last_rule_in_out = 1;
+						break;
+					}
+				}
+			}
 			state = parsecond(line, trim);
 			free(trim);
 			(*i)++;
-			if (parseblock(pre, i, &state.data.cond.thenpart) < 0)
+			if (parseblock(pre, i, &state.data.cond.thenpart, &last_rule) < 0)
 				return -1;
 			if (*i < pre->n) {
 				struct PreLine *endline;
@@ -868,16 +961,17 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out)
 						free(endline->text);
 						endline->text = rep;
 						free(endtrim);
-						if (parseblock(pre, i, &state.data.cond.elsepart) < 0)
+						if (parseblock(pre, i, &state.data.cond.elsepart, &last_rule) < 0)
 							return -1;
 						state.loc.line1 = endline->line1;
 						addnode(out, state);
-						last_rule = 0;
+						if (last_rule_in_out)
+							last_rule = &out->v[last_rule_idx];
 						continue;
 					}
 					free(endtrim);
 					(*i)++;
-					if (parseblock(pre, i, &state.data.cond.elsepart) < 0)
+					if (parseblock(pre, i, &state.data.cond.elsepart, &last_rule) < 0)
 						return -1;
 					if (*i >= pre->n)
 						return -1;
@@ -895,7 +989,8 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out)
 				return -1;
 			}
 			addnode(out, state);
-			last_rule = 0;
+			if (last_rule_in_out)
+				last_rule = &out->v[last_rule_idx];
 			continue;
 		}
 		free(trim);
@@ -908,6 +1003,8 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out)
 			last_rule = 0;
 		(*i)++;
 	}
+	if (last_rulep)
+		*last_rulep = last_rule;
 	return 0;
 }
 
@@ -920,7 +1017,7 @@ buildast(const char *path, const struct Pre *pre, struct Ast *ast)
 	memset(ast, 0, sizeof(*ast));
 	parseerrs = 0;
 	i = 0;
-	if (parseblock(pre, &i, (struct NodeList *)ast) < 0)
+	if (parseblock(pre, &i, (struct NodeList *)ast, 0) < 0)
 		return -1;
 	if (parseerrs)
 		return -1;

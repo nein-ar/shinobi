@@ -295,6 +295,8 @@ expandgraph(struct Graph *graph)
 		memset(&side_effects, 0, sizeof(side_effects));
 		memset(&new_recipes, 0, sizeof(new_recipes));
 		ctx.env = &t->env;
+		ctx.auto_target = t->name;
+		ctx.auto_prereqs = &t->prereqs;
 		ctx.avoid_io = 1;
 		ctx.side_effects = &side_effects;
 

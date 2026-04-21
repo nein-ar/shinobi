@@ -413,6 +413,7 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			struct Recipe *r;
 			struct SubGraph child;
 			struct StrList goals;
+			int rc;
 
 			r = &sg->graph.v[i].recipes.v[k];
 			if (!r->submake) {
@@ -428,14 +429,26 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			addwords(&child.assigns, &r->sm.assigns);
 			addwords(&child.flags, &r->sm.flags);
 			addwords(&child.goals, &r->sm.goals);
-			/* remove the make invocation, we replace it with a graph*/
-			removerecipe(&sg->graph.v[i].recipes, k);
-			if (buildsubgraph0(&child, stack) < 0) {
+			if (strcmp(child.cwd, sg->cwd) == 0 &&
+			    (!child.makefile || strcmp(child.makefile, sg->makefile) == 0)) {
+				freesubgraph(&child);
+				k++;
+				continue;
+			}
+			rc = buildsubgraph0(&child, stack);
+			if (rc > 0) {
+				freesubgraph(&child);
+				k++;
+				continue;
+			}
+			if (rc < 0) {
 				freesubgraph(&child);
 				freestrs(&prevgoals);
 				free(tname);
 				return -1;
 			}
+			/* remove the make invocation, we replace it with a graph*/
+			removerecipe(&sg->graph.v[i].recipes, k);
 			if (resolvegoals(&child, &goals) < 0) {
 				freesubgraph(&child);
 				freestrs(&prevgoals);
@@ -483,29 +496,26 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	path = 0;
 	oldcwd = getcwddup();
 	if (chdir(sg->cwd) != 0) {
-		fprintf(stderr, "failed to chdir to %s\n", sg->cwd);
 		free(oldcwd);
-		return -1;
+		return 1;
 	}
 	free(sg->cwd);
 	sg->cwd = getcwddup();
 	if (loadmakefile(sg->makefile, &path, &src) < 0) {
-		fprintf(stderr, "could not read submakefile in %s\n", sg->cwd);
 		chdir(oldcwd);
 		free(oldcwd);
-		return -1;
+		return 1;
 	}
 	free(sg->makefile);
 	sg->makefile = xstrdup(path);
 	key = subgraphkey(sg);
 	if (instack(stack, key)) {
-		fprintf(stderr, "recursive subgraph cycle detected: %s\n", key);
 		free(key);
 		free(path);
 		free(src);
 		chdir(oldcwd);
 		free(oldcwd);
-		return -1;
+		return 1;
 	}
 	pushstack(stack, key);
 	free(key);

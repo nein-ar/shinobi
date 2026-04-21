@@ -25,18 +25,81 @@ joinrecipes(const struct Target *t)
 	size_t i;
 	struct StrList bodies;
 	char *s;
+	char *prefix;
+	size_t nprefix;
+	int strip_prefix;
 
 	memset(&bodies, 0, sizeof(bodies));
+	prefix = 0;
+	nprefix = 0;
+	strip_prefix = 0;
+	if (t->owner && t->owner[0]) {
+		prefix = cat3("cd ", t->owner, " && ");
+		nprefix = strlen(prefix);
+		strip_prefix = 1;
+		for (i = 0; i < t->recipes.n; i++) {
+			if (strncmp(t->recipes.v[i].body, prefix, nprefix) != 0) {
+				strip_prefix = 0;
+				break;
+			}
+		}
+	}
 	for (i = 0; i < t->recipes.n; i++) {
+		const char *body;
+
+		body = t->recipes.v[i].body;
+		if (strip_prefix)
+			body += nprefix;
 		bodies.v = xrealloc(bodies.v, (bodies.n + 1) * sizeof(bodies.v[0]));
-		bodies.v[bodies.n++] = t->recipes.v[i].body;
+		bodies.v[bodies.n++] = (char *)body;
 	}
 	s = joinstrs(&bodies, " && ");
+	if (strip_prefix) {
+		char *tmp;
+
+		tmp = cat3(prefix, s, "");
+		free(s);
+		s = tmp;
+	}
+	free(prefix);
 	free(bodies.v);
 	return s;
 }
 
 /*turn remaining automatic vars into ninja equivalents*/
+static char *
+localpath(const struct Target *t, const char *path)
+{
+	size_t n;
+
+	if (!t->owner || !t->owner[0])
+		return xstrdup(path);
+	n = strlen(t->owner);
+	if (strncmp(path, t->owner, n) != 0 || path[n] != '/')
+		return xstrdup(path);
+	return xstrdup(path + n + 1);
+}
+
+static char *
+joinlocalprereqs(const struct Target *t)
+{
+	size_t i;
+	struct StrList list;
+	char *s;
+
+	memset(&list, 0, sizeof(list));
+	for (i = 0; i < t->prereqs.n; i++) {
+		char *name;
+
+		name = localpath(t, t->prereqs.v[i]);
+		addstr(&list, name);
+		free(name);
+	}
+	s = joinstrs(&list, " ");
+	freestrs(&list);
+	return s;
+}
+
 static char *
 translateauto(const char *s, const struct Target *t)
 {
@@ -49,6 +112,7 @@ translateauto(const char *s, const struct Target *t)
 	out = xmalloc(cap);
 	for (i = 0; i < n; i++) {
 		const char *val;
+		int mustfree;
 		size_t vlen;
 
 		if (s[i] != '$' || i + 1 >= n) {
@@ -61,14 +125,18 @@ translateauto(const char *s, const struct Target *t)
 		}
 
 		val = 0;
+		mustfree = 0;
 		if (s[i + 1] == '$') {
 			val = "$$";
 		} else if (s[i + 1] == '@') {
-			val = "$out";
+			val = localpath(t, t->name);
+			mustfree = 1;
 		} else if (s[i + 1] == '<') {
-			val = t->prereqs.n == 1 ? "$in" : (t->prereqs.n ? t->prereqs.v[0] : "");
+			val = t->prereqs.n ? localpath(t, t->prereqs.v[0]) : xstrdup("");
+			mustfree = 1;
 		} else if (s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') {
-			val = "$in";
+			val = joinlocalprereqs(t);
+			mustfree = 1;
 		}
 
 		if (!val) {
@@ -87,6 +155,8 @@ translateauto(const char *s, const struct Target *t)
 		}
 		memcpy(out + len, val, vlen);
 		len += vlen;
+		if (mustfree)
+			free((char *)val);
 		i++;
 	}
 	out[len] = 0;

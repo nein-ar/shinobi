@@ -226,39 +226,110 @@ findclose(const char *s, size_t i, size_t n, char close)
 	return inner ? 0 : j;
 }
 
+static char *expandvarref(struct EvalCtx *ctx, const char *s, size_t n);
+static char *expandref(struct EvalCtx *ctx, const char *s, size_t n);
+
+static char *
+expandname(struct EvalCtx *ctx, const char *s)
+{
+	size_t i, j, n;
+	char close;
+	char *val;
+	struct Buf out;
+
+	n = strlen(s);
+	bufinit(&out, n + 1);
+	for (i = 0; i < n; i++) {
+		if (s[i] != '$' || i + 1 >= n) {
+			bufappendc(&out, s[i]);
+			continue;
+		}
+		if (s[i + 1] == '$') {
+			bufappendc(&out, '$');
+			i++;
+			continue;
+		}
+		if (s[i + 1] == '@' && ctx->auto_target) {
+			bufappend(&out, ctx->auto_target);
+			i++;
+			continue;
+		}
+		if ((s[i + 1] == '<') && ctx->auto_prereqs) {
+			if (ctx->auto_prereqs->n > 0)
+				bufappend(&out, ctx->auto_prereqs->v[0]);
+			i++;
+			continue;
+		}
+		if ((s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') &&
+		    ctx->auto_prereqs) {
+			char *joined;
+
+			joined = joinstrs(ctx->auto_prereqs, " ");
+			bufappend(&out, joined);
+			free(joined);
+			i++;
+			continue;
+		}
+		if (s[i + 1] == '*' && ctx->auto_stem) {
+			bufappend(&out, ctx->auto_stem);
+			i++;
+			continue;
+		}
+		if (s[i + 1] != '(' && s[i + 1] != '{') {
+			val = expandvarref(ctx, s + i + 1, 1);
+			bufappend(&out, val);
+			free(val);
+			i++;
+			continue;
+		}
+		close = s[i + 1] == '(' ? ')' : '}';
+		j = findclose(s, i, n, close);
+		if (!j) {
+			bufappendn(&out, s + i, n - i);
+			break;
+		}
+		val = expandref(ctx, s + i + 2, j - i - 3);
+		bufappend(&out, val);
+		free(val);
+		i = j - 1;
+	}
+	return bufdone(&out);
+}
+
 static char *
 expandvarref(struct EvalCtx *ctx, const char *s, size_t n)
 {
-	char *name, *val;
+	char *name, *raw, *val;
 	struct Var *v;
+
+	raw = xstrndup(s, n);
+	name = expandname(ctx, raw);
+	free(raw);
 
 	if (n > 0 && ctx->call) {
 		size_t i;
 		int numeric;
 
 		numeric = 1;
-		for (i = 0; i < n; i++) {
-			if (!isdigit((unsigned char)s[i])) {
+		for (i = 0; name[i]; i++) {
+			if (!isdigit((unsigned char)name[i])) {
 				numeric = 0;
 				break;
 			}
 		}
 		if (numeric) {
 			unsigned long idx;
-			char *end, *tmp;
+			char *end;
 
-			tmp = xstrndup(s, n);
-			idx = strtoul(tmp, &end, 10);
+			idx = strtoul(name, &end, 10);
 			if (*end == 0 && idx < ctx->call->nargs) {
 				val = expandstr(ctx, ctx->call->args[idx]);
-				free(tmp);
+				free(name);
 				return val;
 			}
-			free(tmp);
 		}
 	}
 
-	name = xstrndup(s, n);
 	v = findvar(ctx->env, name);
 	free(name);
 	val = v ? expandstr(ctx, v->val) : xstrdup("");
@@ -272,9 +343,11 @@ expandsubstref(struct EvalCtx *ctx, const char *s, size_t colon, size_t eq, size
 	struct Var *v;
 
 	{
-		char *toraw, *fromraw;
+		char *nameraw, *toraw, *fromraw;
 
-		name = xstrndup(s, colon);
+		nameraw = xstrndup(s, colon);
+		name = expandname(ctx, nameraw);
+		free(nameraw);
 		fromraw = xstrndup(s + colon + 1, eq - colon - 1);
 		toraw = xstrndup(s + eq + 1, n - eq - 1);
 		from = expandstr(ctx, fromraw);
@@ -446,7 +519,7 @@ static char *
 expandref(struct EvalCtx *ctx, const char *s, size_t n)
 {
 	size_t colon, eq;
-	char *val, *unsup;
+	char *val;
 
 	if (isplainvar(s, n))
 		return expandvarref(ctx, s, n);
@@ -455,10 +528,7 @@ expandref(struct EvalCtx *ctx, const char *s, size_t n)
 	val = funcref(ctx, s, n);
 	if (val)
 		return val;
-	unsup = xstrndup(s - 2, n + 3);
-	evalerr(ctx, "variable reference or function", unsup);
-	free(unsup);
-	return xstrndup(s - 2, n + 3);
+	return expandvarref(ctx, s, n);
 }
 
 char *

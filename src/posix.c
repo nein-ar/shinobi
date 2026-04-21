@@ -225,6 +225,7 @@ seedenv(struct Env *env)
 	envsetvar(env, "FFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
 	envsetvar(env, "AR", xstrdup("ar"), 1, ORIGIN_DEFAULT);
 	envsetvar(env, "ARFLAGS", xstrdup("-rv"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "RANLIB", xstrdup("ranlib"), 1, ORIGIN_DEFAULT);
 	envsetvar(env, "AS", xstrdup("as"), 1, ORIGIN_DEFAULT);
 	envsetvar(env, "GET", xstrdup("get"), 1, ORIGIN_DEFAULT);
 	envsetvar(env, "GFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);

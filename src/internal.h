@@ -13,6 +13,9 @@ struct EvalCtx {
 	struct Env *env;
 	struct RuleSet *out;
 	struct CallFrame *call;
+	const char *auto_target;
+	const struct StrList *auto_prereqs;
+	const char *auto_stem;
 	int errors;
 	int avoid_io;
 	struct StrList *side_effects;
