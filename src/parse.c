@@ -31,6 +31,8 @@ struct Inc {
 
 static int parseerrs;
 
+static int preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc);
+
 static void
 parseerr(const struct PreLine *line, const char *msg, const char *detail)
 {
@@ -87,6 +89,16 @@ hascont(const char *s, size_t n)
 		i--;
 	}
 	return (count & 1) != 0;
+}
+
+static int
+iscommentline(const char *s, size_t n)
+{
+	size_t i;
+
+	for (i = 0; i < n && isspace((unsigned char)s[i]); i++)
+		;
+	return i < n && s[i] == '#';
 }
 
 static int
@@ -247,6 +259,7 @@ readline(const char **src, int *lineno, struct PreLine *line)
 	size_t cap, len, chunk;
 	char *buf;
 	int line0, line1;
+	int comment_cont;
 	int first;
 
 	p = *src;
@@ -258,6 +271,7 @@ readline(const char **src, int *lineno, struct PreLine *line)
 	len = 0;
 	line0 = *lineno;
 	line1 = *lineno;
+	comment_cont = 0;
 	first = 1;
 	line->isrecipe = 0;
 
@@ -271,19 +285,30 @@ readline(const char **src, int *lineno, struct PreLine *line)
 
 		if (first && chunk > 0 && start[0] == '\t')
 			line->isrecipe = 1;
+		/* a line that starts as a comment stays a comment across
+		   backslash line joins. this is a hack that bearssl uses
+		   to hide microsoft nmake directives, so nmake sees them
+		   and unix make doesn't, this is used to get nmake and make
+		   to include different files depending on what is used. */
+		if (first && !line->isrecipe && iscommentline(start, chunk))
+			comment_cont = 1;
 
-		if (len + chunk + 1 > cap) {
-			cap = (len + chunk + 1) * 2;
-			buf = xrealloc(buf, cap);
+		if (!(comment_cont && !first)) {
+			if (len + chunk + 1 > cap) {
+				cap = (len + chunk + 1) * 2;
+				buf = xrealloc(buf, cap);
+			}
+			memcpy(buf + len, start, chunk);
+			len += chunk;
+			buf[len] = 0;
 		}
-		memcpy(buf + len, start, chunk);
-		len += chunk;
-		buf[len] = 0;
 
-		if (!hascont(buf, len))
+		if (!(comment_cont ? hascont(start, chunk) : hascont(buf, len)))
 			break;
-		len--;
-		buf[len++] = ' ';
+		if (!comment_cont) {
+			len--;
+			buf[len++] = ' ';
+		}
 		while (*p == ' ' || *p == '\t')
 			p++;
 		line1++;
@@ -347,6 +372,26 @@ dirpart(const char *path)
 }
 
 static int
+preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc *inc)
+{
+	int rc;
+
+	rc = preprocfile(incarg, 0, pre, inc);
+	if (rc == 0)
+		return 0;
+	if (strcmp(dir, ".") == 0)
+		return -1;
+	{
+		char *full;
+
+		full = joinpath(dir, incarg);
+		rc = preprocfile(full, 0, pre, inc);
+		free(full);
+		return rc;
+	}
+}
+
+static int
 preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc)
 {
 	char *src, *dir;
@@ -379,7 +424,6 @@ preprocfile(const char *path, const char *src_override, struct Pre *pre, struct 
 			stripcomment(line.text);
 			trim = trimdup(line.text, strlen(line.text));
 			if (haskw(trim, "include") || haskw(trim, "-include") || haskw(trim, "sinclude")) {
-				char *full;
 				int rc;
 				size_t kwlen;
 
@@ -387,13 +431,11 @@ preprocfile(const char *path, const char *src_override, struct Pre *pre, struct 
 				kwlen = haskw(trim, "-include") || haskw(trim, "sinclude") ? 8 : 7;
 				incarg = trimdup(trim + kwlen, strlen(trim + kwlen));
 				if (isplainpath(incarg)) {
-					full = joinpath(dir, incarg);
 					free(line.path);
 					free(line.text);
 					free(trim);
+					rc = preprocinclude(dir, incarg, pre, inc);
 					free(incarg);
-					rc = preprocfile(full, 0, pre, inc);
-					free(full);
 					if (rc < 0 && !opt) {
 						free(dir);
 						free(src);

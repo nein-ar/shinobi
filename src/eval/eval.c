@@ -1,6 +1,7 @@
 #include "shinobi.h"
 #include "internal.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -173,6 +174,41 @@ addrulesetrule(struct RuleSet *out, const struct RuleNode *src, struct EvalCtx *
 }
 
 static int
+evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
+{
+	struct StrList paths;
+	char *exp;
+	size_t i;
+
+	exp = expandstr(ctx, inc->path);
+	memset(&paths, 0, sizeof(paths));
+	splitwords(&paths, exp, strlen(exp));
+	free(exp);
+	for (i = 0; i < paths.n; i++) {
+		char *src;
+
+		src = readfile(paths.v[i]);
+		if (!src) {
+			if (!inc->optional) {
+				fprintf(stderr, "eval: include not found: %s\n", paths.v[i]);
+				ctx->errors++;
+				freestrs(&paths);
+				return -1;
+			}
+			continue;
+		}
+		if (evalsnippet(ctx, paths.v[i], src) < 0) {
+			free(src);
+			freestrs(&paths);
+			return -1;
+		}
+		free(src);
+	}
+	freestrs(&paths);
+	return 0;
+}
+
+static int
 evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 {
 	size_t i;
@@ -192,7 +228,10 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 			break;
 		}
 		case NODE_COMMENT:
+			break;
 		case NODE_INCLUDE:
+			if (evalinclude(ctx, &src->data.include) < 0)
+				return -1;
 			break;
 		case NODE_COND:
 			if (testcond(ctx, &src->data.cond)) {
