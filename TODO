@@ -10,12 +10,11 @@ targets:
  a lot more, these are just high-priority
 
 functions:
- $(join ...)
- again, there's more, these are just high-priority
+ i did everything that used to be here. 
+ there are still more missing functions, i just cant be bothered to list them.
 
 directives
  undefine
- export 
  unexport
 
 
