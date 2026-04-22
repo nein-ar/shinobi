@@ -6,25 +6,17 @@ projects it can build (x means it builds)
  linux
 
 targets:
- .POSIX
  .SECONDEXPANSION (how?)
  a lot more, these are just high-priority
 
 functions:
- $(findstring ...)
- $(strip ...)
  $(join ...)
- $(origin ...)
- $(foreach ...)
  again, there's more, these are just high-priority
 
 directives
- define
- endef
  undefine
  export 
  unexport
-
 
 
 
