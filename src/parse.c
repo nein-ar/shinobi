@@ -48,7 +48,7 @@ parseerr(const struct PreLine *line, const char *msg, const char *detail)
 }
 
 static const char *const unsupported_kws[] = {
-    "export", "unexport",
+    "unexport",
     "undefine", "vpath", "private", "load", 0};
 
 static char *
@@ -651,6 +651,7 @@ parseassign(const struct PreLine *line, const char *s, size_t n, size_t base, st
 	state.loc.line0 = line->line0;
 	state.loc.line1 = line->line1;
 	state.data.assign.op = as.op;
+	state.data.assign.exported = 0;
 	state.data.assign.tspec = tspec;
 	state.data.assign.lhs = trimdup(s + base, as.pos - base);
 	state.data.assign.rhs = trimdup(s + as.pos + as.len, n - as.pos - as.len);
@@ -816,11 +817,13 @@ parseline(const struct PreLine *line)
 	char *trim;
 	int dcolon;
 	int is_override;
+	int is_export;
 	size_t n;
 	ptrdiff_t colon;
 
 	trim = trimdup(line->text, strlen(line->text));
 	is_override = 0;
+	is_export = 0;
 	if (haskw(trim, "override")) {
 		char *rest;
 
@@ -828,6 +831,14 @@ parseline(const struct PreLine *line)
 		free(trim);
 		trim = rest;
 		is_override = 1;
+	}
+	if (haskw(trim, "export")) {
+		char *rest;
+
+		rest = trimdup(trim + 6, strlen(trim + 6));
+		free(trim);
+		trim = rest;
+		is_export = 1;
 	}
 	n = strlen(trim);
 
@@ -894,6 +905,8 @@ parseline(const struct PreLine *line)
 			state = parseassign(line, trim, n, base, as, 1, (size_t)colon);
 			if (assign_override)
 				state.data.assign.origin = ORIGIN_OVERRIDE;
+			if (is_export)
+				state.data.assign.exported = 1;
 			free(trim);
 			return state;
 		}
@@ -902,6 +915,14 @@ parseline(const struct PreLine *line)
 		state = parseassign(line, trim, n, 0, as, 0, 0);
 		if (is_override)
 			state.data.assign.origin = ORIGIN_OVERRIDE;
+		if (is_export)
+			state.data.assign.exported = 1;
+		free(trim);
+		return state;
+	}
+	if (is_export) {
+		parseerr(line, "directive", "export");
+		state = blanknode(line);
 		free(trim);
 		return state;
 	}

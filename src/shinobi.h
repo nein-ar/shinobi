@@ -99,6 +99,7 @@ struct AssignNode {
 	char *rhs;
 	enum AssignOp op;
 	enum Origin origin;
+	int exported;
 	int tspec;
 	struct StrList targets;
 };
@@ -169,6 +170,7 @@ struct Var {
 	char *val;
 	int simple;
 	enum Origin origin;
+	int exported;
 };
 
 struct Env {

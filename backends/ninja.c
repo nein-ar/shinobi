@@ -20,6 +20,69 @@ emitrule(FILE *fp, const char *cmd, int id)
 }
 
 static char *
+shellquote(const char *s)
+{
+	size_t i, len, cap;
+	char *out;
+
+	cap = strlen(s) * 4 + 3;
+	out = xmalloc(cap);
+	len = 0;
+	out[len++] = '\'';
+	for (i = 0; s[i]; i++) {
+		if (s[i] == '\'') {
+			memcpy(out + len, "'\\''", 4);
+			len += 4;
+		} else {
+			out[len++] = s[i];
+		}
+	}
+	out[len++] = '\'';
+	out[len] = 0;
+	return out;
+}
+
+static char *
+exportenv(const struct Target *t)
+{
+	size_t i, len, cap;
+	char *out;
+
+	cap = 16;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+	for (i = 0; i < t->env.n; i++) {
+		char *quoted;
+		size_t need, nname, nquoted;
+
+		if (!t->env.v[i].exported)
+			continue;
+		quoted = shellquote(t->env.v[i].val);
+		nname = strlen(t->env.v[i].name);
+		nquoted = strlen(quoted);
+		need = len + nname + nquoted + 10;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		memcpy(out + len, "export ", 7);
+		len += 7;
+		memcpy(out + len, t->env.v[i].name, nname);
+		len += nname;
+		out[len++] = '=';
+		memcpy(out + len, quoted, nquoted);
+		len += nquoted;
+		out[len++] = ';';
+		out[len++] = ' ';
+		out[len] = 0;
+		free(quoted);
+	}
+	return out;
+}
+
+static char *
 joinrecipes(const struct Target *t)
 {
 	size_t i;
@@ -140,11 +203,12 @@ translateauto(const char *s, const struct Target *t)
 		}
 
 		if (!val) {
-			if (len + 2 > cap) {
-				cap *= 2;
+			if (len + 3 > cap) {
+				cap = len + (n - i) + 3;
 				out = xrealloc(out, cap);
 			}
-			out[len++] = s[i];
+			out[len++] = '$';
+			out[len++] = '$';
 			continue;
 		}
 
@@ -166,10 +230,14 @@ translateauto(const char *s, const struct Target *t)
 static char *
 rulecmd(const struct Target *t)
 {
-	char *cmd, *xlat;
+	char *cmd, *env, *full, *xlat;
 
 	cmd = joinrecipes(t);
-	xlat = translateauto(cmd, t);
+	env = exportenv(t);
+	full = cat3(env, cmd, "");
+	xlat = translateauto(full, t);
+	free(full);
+	free(env);
 	free(cmd);
 	return xlat;
 }

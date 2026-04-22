@@ -336,7 +336,6 @@ expandgraph(struct Graph *graph)
 		freestrs(&side_effects);
 		freerecipes(&t->recipes);
 		t->recipes = new_recipes;
-		freeenv(&t->env);
 	}
 
 	for (i = 0; i < graph->nsubs; i++) {

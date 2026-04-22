@@ -359,6 +359,65 @@ fnaddsuffix(const char *suffix, const char *names)
 }
 
 char *
+fnjoin(const char *list1, const char *list2)
+{
+	char *out;
+	size_t i1, j1, i2, j2, len, cap;
+
+	cap = strlen(list1) + strlen(list2) + 1;
+	if (cap < 64)
+		cap = 64;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+
+	i1 = 0;
+	i2 = 0;
+	for (;;) {
+		size_t w1, w2, need;
+
+		while (list1[i1] && isspace((unsigned char)list1[i1]))
+			i1++;
+		while (list2[i2] && isspace((unsigned char)list2[i2]))
+			i2++;
+		if (!list1[i1] && !list2[i2])
+			break;
+
+		j1 = i1;
+		while (list1[j1] && !isspace((unsigned char)list1[j1]))
+			j1++;
+		j2 = i2;
+		while (list2[j2] && !isspace((unsigned char)list2[j2]))
+			j2++;
+		w1 = j1 - i1;
+		w2 = j2 - i2;
+
+		need = len + w1 + w2 + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (len)
+			out[len++] = ' ';
+		if (w1) {
+			memcpy(out + len, list1 + i1, w1);
+			len += w1;
+		}
+		if (w2) {
+			memcpy(out + len, list2 + i2, w2);
+			len += w2;
+		}
+		out[len] = 0;
+
+		i1 = j1;
+		i2 = j2;
+	}
+
+	return out;
+}
+
+char *
 fnstrip(const char *text)
 {
 	char *out;
@@ -560,6 +619,22 @@ fnorigin(struct EvalCtx *ctx, const char *args)
 	}
 	free(trimmed);
 	return xstrdup(origin);
+}
+
+char *
+fnvalue(struct EvalCtx *ctx, const char *args)
+{
+	char *name, *trimmed;
+	struct Var *v;
+
+	name = expandstr(ctx, args);
+	trimmed = trimspacesdup(name);
+	free(name);
+	v = findvar(ctx->env, trimmed);
+	free(trimmed);
+	if (!v)
+		return xstrdup("");
+	return xstrdup(v->val);
 }
 
 char *
@@ -1104,6 +1179,7 @@ fnforeach(struct EvalCtx *ctx, const char *args)
 	struct Var *saved;
 	size_t argc, i, j, len, cap;
 	int saved_simple;
+	int saved_exported;
 	enum Origin saved_origin;
 	int had_saved;
 
@@ -1125,11 +1201,13 @@ fnforeach(struct EvalCtx *ctx, const char *args)
 		saved_val = xstrdup(saved->val);
 		saved_simple = saved->simple;
 		saved_origin = saved->origin;
+		saved_exported = saved->exported;
 	} else {
 		saved_name = 0;
 		saved_val = 0;
 		saved_simple = 0;
 		saved_origin = ORIGIN_FILE;
+		saved_exported = 0;
 	}
 
 	cap = strlen(list) + 1;
@@ -1151,7 +1229,7 @@ fnforeach(struct EvalCtx *ctx, const char *args)
 		while (list[j] && !isspace((unsigned char)list[j]))
 			j++;
 		word = xstrndup(list + i, j - i);
-		envsetvar(ctx->env, name, word, 1, ORIGIN_OVERRIDE);
+		envsetvar(ctx->env, name, word, 1, ORIGIN_OVERRIDE, 0);
 		exp = expandstr(ctx, raw[2]);
 		wn = strlen(exp);
 		need = len + wn + 2;
@@ -1170,7 +1248,7 @@ fnforeach(struct EvalCtx *ctx, const char *args)
 	}
 
 	if (had_saved) {
-		envsetvar(ctx->env, saved_name, saved_val, saved_simple, saved_origin);
+		envsetvar(ctx->env, saved_name, saved_val, saved_simple, saved_origin, saved_exported);
 		free(saved_name);
 	} else {
 		size_t k;

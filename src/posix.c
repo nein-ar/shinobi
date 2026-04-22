@@ -221,32 +221,32 @@ seedenv(struct Env *env, int posix, int envoverride)
 {
 	size_t i;
 
-	envsetvar(env, "CC", xstrdup("cc"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "CFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "CXX", xstrdup("c++"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "CPP", xstrdup("$(CC) -E"), 0, ORIGIN_DEFAULT);
-	envsetvar(env, "FC", xstrdup("fort77"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "FFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "AR", xstrdup("ar"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "ARFLAGS", xstrdup("-rv"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "RANLIB", xstrdup("ranlib"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "AS", xstrdup("as"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "GET", xstrdup("get"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "GFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "LD", xstrdup("ld"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "LDFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "LEX", xstrdup("lex"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "LFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "SCCSFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "SCCSGETFLAGS", xstrdup("-s"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "YACC", xstrdup("yacc"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "YFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "SHELL", xstrdup("/bin/sh"), 1, ORIGIN_DEFAULT);
-	envsetvar(env, "MAKE", xstrdup("make"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "CC", xstrdup("cc"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "CFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "CXX", xstrdup("c++"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "CPP", xstrdup("$(CC) -E"), 0, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "FC", xstrdup("fort77"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "FFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "AR", xstrdup("ar"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "ARFLAGS", xstrdup("-rv"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "RANLIB", xstrdup("ranlib"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "AS", xstrdup("as"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "GET", xstrdup("get"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "GFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "LD", xstrdup("ld"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "LDFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "LEX", xstrdup("lex"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "LFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "SCCSFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "SCCSGETFLAGS", xstrdup("-s"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "YACC", xstrdup("yacc"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "YFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "SHELL", xstrdup("/bin/sh"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "MAKE", xstrdup("make"), 1, ORIGIN_DEFAULT, 0);
 	if (posix) {
-		envsetvar(env, "CC", xstrdup("c99"), 1, ORIGIN_DEFAULT);
-		envsetvar(env, "CFLAGS", xstrdup("-O1"), 1, ORIGIN_DEFAULT);
-		envsetvar(env, "FFLAGS", xstrdup("-O1"), 1, ORIGIN_DEFAULT);
+		envsetvar(env, "CC", xstrdup("c99"), 1, ORIGIN_DEFAULT, 0);
+		envsetvar(env, "CFLAGS", xstrdup("-O1"), 1, ORIGIN_DEFAULT, 0);
+		envsetvar(env, "FFLAGS", xstrdup("-O1"), 1, ORIGIN_DEFAULT, 0);
 	}
 	for (i = 0; environ && environ[i]; i++) {
 		const char *eq;
@@ -257,7 +257,7 @@ seedenv(struct Env *env, int posix, int envoverride)
 			continue;
 		name = xstrndup(environ[i], (size_t)(eq - environ[i]));
 		envsetvar(env, name, xstrdup(eq + 1), 1,
-		          envoverride ? ORIGIN_ENV_OVERRIDE : ORIGIN_ENV);
+		          envoverride ? ORIGIN_ENV_OVERRIDE : ORIGIN_ENV, 0);
 		free(name);
 	}
 }
