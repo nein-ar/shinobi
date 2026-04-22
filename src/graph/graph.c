@@ -180,11 +180,11 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 	memset(&gs, 0, sizeof(gs));
 	memset(&ctx, 0, sizeof(ctx));
 	gs.graph = graph;
-	seedenv(&gs.env);
+	seedenv(&gs.env, ruleset->posix, ruleset->envoverride);
 	gs.rules = ruleset->rules;
 	gs.nrules = ruleset->nrules;
 	ctx.env = &gs.env;
-	imprules(&gs.sufs);
+	imprules(&gs.sufs, ruleset->posix);
 
 	for (i = 0; i < ruleset->nvars; i++)
 		evalassign(&ctx, &ruleset->vars[i]);

@@ -32,6 +32,8 @@ struct Inc {
 static int parseerrs;
 
 static int preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc);
+static int preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc,
+                        struct SpecialTargets *targets);
 
 static void
 parseerr(const struct PreLine *line, const char *msg, const char *detail)
@@ -253,7 +255,7 @@ splitwords(struct StrList *out, const char *s, size_t n)
 }
 
 static int
-readline(const char **src, int *lineno, struct PreLine *line)
+readline(const char **src, int *lineno, struct PreLine *line, char recipeprefix)
 {
 	const char *p, *start;
 	size_t cap, len, chunk;
@@ -274,6 +276,7 @@ readline(const char **src, int *lineno, struct PreLine *line)
 	comment_cont = 0;
 	first = 1;
 	line->isrecipe = 0;
+	line->recipeprefix = 0;
 
 	for (;;) {
 		start = p;
@@ -283,8 +286,10 @@ readline(const char **src, int *lineno, struct PreLine *line)
 		if (*p == '\n')
 			p++;
 
-		if (first && chunk > 0 && start[0] == '\t')
+		if (first && chunk > 0 && start[0] == recipeprefix) {
 			line->isrecipe = 1;
+			line->recipeprefix = recipeprefix;
+		}
 		/* a line that starts as a comment stays a comment across
 		   backslash line joins. this is a hack that bearssl uses
 		   to hide microsoft nmake directives, so nmake sees them
@@ -372,11 +377,12 @@ dirpart(const char *path)
 }
 
 static int
-preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc *inc)
+preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc *inc,
+               struct SpecialTargets *targets)
 {
 	int rc;
 
-	rc = preprocfile(incarg, 0, pre, inc);
+	rc = preprocfile0(incarg, 0, pre, inc, targets);
 	if (rc == 0)
 		return 0;
 	if (strcmp(dir, ".") == 0)
@@ -385,14 +391,15 @@ preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc 
 		char *full;
 
 		full = joinpath(dir, incarg);
-		rc = preprocfile(full, 0, pre, inc);
+		rc = preprocfile0(full, 0, pre, inc, targets);
 		free(full);
 		return rc;
 	}
 }
 
 static int
-preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc)
+preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc,
+             struct SpecialTargets *targets)
 {
 	char *src, *dir;
 	const char *p;
@@ -415,7 +422,7 @@ preprocfile(const char *path, const char *src_override, struct Pre *pre, struct 
 	dir = dirpart(path);
 	p = src;
 	lineno = 1;
-	while (readline(&p, &lineno, &line)) {
+	while (readline(&p, &lineno, &line, targets->recipeprefix)) {
 		line.path = xstrdup(path);
 		if (!line.isrecipe) {
 			char *trim, *incarg;
@@ -434,7 +441,7 @@ preprocfile(const char *path, const char *src_override, struct Pre *pre, struct 
 					free(line.path);
 					free(line.text);
 					free(trim);
-					rc = preprocinclude(dir, incarg, pre, inc);
+					rc = preprocinclude(dir, incarg, pre, inc, targets);
 					free(incarg);
 					if (rc < 0 && !opt) {
 						free(dir);
@@ -446,6 +453,24 @@ preprocfile(const char *path, const char *src_override, struct Pre *pre, struct 
 				}
 				free(incarg);
 			}
+			{
+				size_t n;
+				ptrdiff_t colon;
+				struct AssignScan as;
+
+				n = strlen(trim);
+				colon = findtop(trim, n, ':');
+				as = findassign(trim, n, 0);
+				if (as.ok && (colon < 0 || as.pos <= (size_t)colon)) {
+					char *lhs, *rhs;
+
+					lhs = trimdup(trim, as.pos);
+					rhs = trimdup(trim + as.pos + as.len, n - as.pos - as.len);
+					updatespecialassign(targets, lhs, rhs);
+					free(lhs);
+					free(rhs);
+				}
+			}
 			free(trim);
 		}
 		pre->v = xrealloc(pre->v, (pre->n + 1) * sizeof(pre->v[0]));
@@ -455,6 +480,15 @@ preprocfile(const char *path, const char *src_override, struct Pre *pre, struct 
 	free(src);
 	popinc(inc);
 	return 0;
+}
+
+static int
+preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc)
+{
+	struct SpecialTargets targets;
+
+	initspecialtargets(&targets);
+	return preprocfile0(path, src_override, pre, inc, &targets);
 }
 
 int
@@ -887,7 +921,8 @@ parseline(const struct PreLine *line)
 }
 
 static int
-parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node **last_rulep)
+parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node **last_rulep,
+           struct SpecialTargets *targets)
 {
 	struct Node state;
 	struct Node *last_rule;
@@ -941,7 +976,7 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 			state = parsecond(line, trim);
 			free(trim);
 			(*i)++;
-			if (parseblock(pre, i, &state.data.cond.thenpart, &last_rule) < 0)
+			if (parseblock(pre, i, &state.data.cond.thenpart, &last_rule, targets) < 0)
 				return -1;
 			if (*i < pre->n) {
 				struct PreLine *endline;
@@ -961,7 +996,7 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 						free(endline->text);
 						endline->text = rep;
 						free(endtrim);
-						if (parseblock(pre, i, &state.data.cond.elsepart, &last_rule) < 0)
+						if (parseblock(pre, i, &state.data.cond.elsepart, &last_rule, targets) < 0)
 							return -1;
 						state.loc.line1 = endline->line1;
 						addnode(out, state);
@@ -971,7 +1006,7 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 					}
 					free(endtrim);
 					(*i)++;
-					if (parseblock(pre, i, &state.data.cond.elsepart, &last_rule) < 0)
+					if (parseblock(pre, i, &state.data.cond.elsepart, &last_rule, targets) < 0)
 						return -1;
 					if (*i >= pre->n)
 						return -1;
@@ -996,6 +1031,8 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 		free(trim);
 
 		state = parseline(line);
+		if (state.kind == NODE_ASSIGN)
+			updatespecialassign(targets, state.data.assign.lhs, state.data.assign.rhs);
 		addnode(out, state);
 		if (state.kind == NODE_RULE)
 			last_rule = &out->v[out->n - 1];
@@ -1012,12 +1049,14 @@ int
 buildast(const char *path, const struct Pre *pre, struct Ast *ast)
 {
 	size_t i;
+	struct SpecialTargets targets;
 
 	(void)path;
 	memset(ast, 0, sizeof(*ast));
 	parseerrs = 0;
+	initspecialtargets(&targets);
 	i = 0;
-	if (parseblock(pre, &i, (struct NodeList *)ast, 0) < 0)
+	if (parseblock(pre, &i, (struct NodeList *)ast, 0, &targets) < 0)
 		return -1;
 	if (parseerrs)
 		return -1;

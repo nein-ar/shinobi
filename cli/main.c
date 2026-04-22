@@ -215,6 +215,7 @@ main(int argc, char **argv)
 	char *src;
 	int dump_ast;
 	int dump_graph;
+	int env_override;
 	int i;
 	char **assigns;
 	size_t nassigns;
@@ -227,6 +228,7 @@ main(int argc, char **argv)
 	pathbuf = 0;
 	dump_ast = 0;
 	dump_graph = 0;
+	env_override = 0;
 	gen = GEN_NINJA;
 	assigns = 0;
 	nassigns = 0;
@@ -280,6 +282,8 @@ main(int argc, char **argv)
 			}
 			++i;
 			path = argv[i];
+		} else if (strcmp(argv[i], "-e") == 0) {
+			env_override = 1;
 		} else if (isvarassign(argv[i])) {
 			assigns = realloc(assigns, (nassigns + 1) * sizeof(assigns[0]));
 			if (!assigns) {
@@ -342,6 +346,7 @@ main(int argc, char **argv)
 			freesubgraph(&sg);
 			return 1;
 		}
+		rs.envoverride = env_override;
 		dumpruleset(&rs);
 		freeruleset(&rs);
 		freeast(&ast);
@@ -349,6 +354,8 @@ main(int argc, char **argv)
 	}
 	if (path)
 		sg.makefile = xstrdup(path);
+	if (env_override)
+		addstr(&sg.flags, "-e");
 	free(assigns);
 	assigns = 0;
 	if (buildsubgraph(&sg) < 0) {

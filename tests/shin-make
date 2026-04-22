@@ -14,6 +14,7 @@ dryrun=0
 jobs=
 targets=
 vars=
+pass_flags=
 
 lie() {
 	printf '%s\n' 'GNU Make 4.4'
@@ -127,7 +128,12 @@ while [ "$#" -gt 0 ]; do
 		dryrun=1
 		shift
 		;;
-	--no-print-directory|--warn-undefined-variables|-r|-R|-k|-B|-e|-i|-q|-t)
+	-e)
+		pass_flags=${pass_flags}${pass_flags:+'
+'}$1
+		shift
+		;;
+	--no-print-directory|--warn-undefined-variables|-r|-R|-k|-B|-i|-q|-t)
 		shift
 		;;
 	--)
@@ -182,6 +188,15 @@ if [ "$makefile_set" -eq 1 ]; then
 	set -- "$shin_bin" -f "$makefile"
 else
 	set -- "$shin_bin"
+fi
+if [ -n "$pass_flags" ]; then
+	oldifs=$IFS
+	IFS='
+'
+	for flag in $pass_flags; do
+		set -- "$@" "$flag"
+	done
+	IFS=$oldifs
 fi
 if [ -n "$vars" ]; then
 	oldifs=$IFS

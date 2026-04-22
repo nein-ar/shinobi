@@ -31,7 +31,9 @@ enum AssignOp {
 
 enum Origin {
 	ORIGIN_DEFAULT,
+	ORIGIN_ENV,
 	ORIGIN_FILE,
+	ORIGIN_ENV_OVERRIDE,
 	ORIGIN_COMMAND,
 	ORIGIN_OVERRIDE,
 };
@@ -56,6 +58,7 @@ struct PreLine {
 	int line0;
 	int line1;
 	int isrecipe;
+	char recipeprefix;
 };
 
 struct Pre {
@@ -157,6 +160,8 @@ struct RuleSet {
 	size_t ntvars;
 	struct RuleNode *rules;
 	size_t nrules;
+	int posix;
+	int envoverride;
 };
 
 struct Var {

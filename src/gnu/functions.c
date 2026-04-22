@@ -539,8 +539,14 @@ fnorigin(struct EvalCtx *ctx, const char *args)
 	case ORIGIN_DEFAULT:
 		origin = "default";
 		break;
+	case ORIGIN_ENV:
+		origin = "environment";
+		break;
 	case ORIGIN_FILE:
 		origin = "file";
+		break;
+	case ORIGIN_ENV_OVERRIDE:
+		origin = "environment override";
 		break;
 	case ORIGIN_COMMAND:
 		origin = "command line";

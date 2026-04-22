@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern char **environ;
+
 static int
 sufeq(const char *a, const char *b)
 {
@@ -215,8 +217,10 @@ expandauto(const char *s, const struct Target *t, const char *stem)
 }
 
 void
-seedenv(struct Env *env)
+seedenv(struct Env *env, int posix, int envoverride)
 {
+	size_t i;
+
 	envsetvar(env, "CC", xstrdup("cc"), 1, ORIGIN_DEFAULT);
 	envsetvar(env, "CFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
 	envsetvar(env, "CXX", xstrdup("c++"), 1, ORIGIN_DEFAULT);
@@ -238,10 +242,28 @@ seedenv(struct Env *env)
 	envsetvar(env, "YACC", xstrdup("yacc"), 1, ORIGIN_DEFAULT);
 	envsetvar(env, "YFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT);
 	envsetvar(env, "SHELL", xstrdup("/bin/sh"), 1, ORIGIN_DEFAULT);
+	envsetvar(env, "MAKE", xstrdup("make"), 1, ORIGIN_DEFAULT);
+	if (posix) {
+		envsetvar(env, "CC", xstrdup("c99"), 1, ORIGIN_DEFAULT);
+		envsetvar(env, "CFLAGS", xstrdup("-O1"), 1, ORIGIN_DEFAULT);
+		envsetvar(env, "FFLAGS", xstrdup("-O1"), 1, ORIGIN_DEFAULT);
+	}
+	for (i = 0; environ && environ[i]; i++) {
+		const char *eq;
+		char *name;
+
+		eq = strchr(environ[i], '=');
+		if (!eq || eq == environ[i])
+			continue;
+		name = xstrndup(environ[i], (size_t)(eq - environ[i]));
+		envsetvar(env, name, xstrdup(eq + 1), 1,
+		          envoverride ? ORIGIN_ENV_OVERRIDE : ORIGIN_ENV);
+		free(name);
+	}
 }
 
 void
-imprules(struct SufRules *rules)
+imprules(struct SufRules *rules, int posix)
 {
 	static const char *const c_bin[] = {
 	    "$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<",
@@ -253,13 +275,17 @@ imprules(struct SufRules *rules)
 	    "cp $< $@",
 	    "chmod a+x $@",
 	};
-	/* TODO -o here is NOT POSIX. im keeping it here for now for gnu compatibility,
-	 * because it's conveinient. when .POSIX is passed, we should drop the -o. */
 	static const char *const c_o[] = {
 	    "$(CC) $(CFLAGS) -c -o $@ $<",
 	};
+	static const char *const c_o_posix[] = {
+	    "$(CC) $(CFLAGS) -c $<",
+	};
 	static const char *const f_o[] = {
 	    "$(FC) $(FFLAGS) -c -o $@ $<",
+	};
+	static const char *const f_o_posix[] = {
+	    "$(FC) $(FFLAGS) -c $<",
 	};
 	static const char *const y_o[] = {
 	    "$(YACC) $(YFLAGS) $<",
@@ -299,8 +325,12 @@ imprules(struct SufRules *rules)
 	addimpsingle(rules, ".c", c_bin, sizeof(c_bin) / sizeof(c_bin[0]));
 	addimpsingle(rules, ".f", f_bin, sizeof(f_bin) / sizeof(f_bin[0]));
 	addimpsingle(rules, ".sh", sh_bin, sizeof(sh_bin) / sizeof(sh_bin[0]));
-	addimpdouble(rules, ".c", ".o", c_o, sizeof(c_o) / sizeof(c_o[0]));
-	addimpdouble(rules, ".f", ".o", f_o, sizeof(f_o) / sizeof(f_o[0]));
+	addimpdouble(rules, ".c", ".o",
+	             posix ? c_o_posix : c_o,
+	             posix ? sizeof(c_o_posix) / sizeof(c_o_posix[0]) : sizeof(c_o) / sizeof(c_o[0]));
+	addimpdouble(rules, ".f", ".o",
+	             posix ? f_o_posix : f_o,
+	             posix ? sizeof(f_o_posix) / sizeof(f_o_posix[0]) : sizeof(f_o) / sizeof(f_o[0]));
 	addimpdouble(rules, ".y", ".o", y_o, sizeof(y_o) / sizeof(y_o[0]));
 	addimpdouble(rules, ".l", ".o", l_o, sizeof(l_o) / sizeof(l_o[0]));
 	addimpdouble(rules, ".y", ".c", y_c, sizeof(y_c) / sizeof(y_c[0]));

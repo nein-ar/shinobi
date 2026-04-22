@@ -212,6 +212,9 @@ static int
 evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 {
 	size_t i;
+	struct SpecialTargets targets;
+
+	initspecialtargets(&targets);
 
 	for (i = 0; i < in->n; i++) {
 		const struct Node *src;
@@ -243,6 +246,7 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 			}
 			continue;
 		case NODE_ASSIGN:
+			updatespecialassign(&targets, src->data.assign.lhs, src->data.assign.rhs);
 			if (src->data.assign.tspec) {
 				addrulesetassign(&out->tvars, &out->ntvars, src, ctx);
 			} else {
@@ -251,10 +255,14 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 			}
 			break;
 		case NODE_RULE:
+			if (handlespecialrule(&targets, &src->data.rule))
+				break;
 			addrulesetrule(out, &src->data.rule, ctx);
 			break;
 		}
 	}
+	if (out)
+		out->posix = targets.posix;
 	return 0;
 }
 
@@ -281,7 +289,7 @@ eval(const struct Ast *ast, struct RuleSet *out)
 	memset(out, 0, sizeof(*out));
 	memset(&env, 0, sizeof(env));
 	memset(&ctx, 0, sizeof(ctx));
-	seedenv(&env);
+	seedenv(&env, 0, out->envoverride);
 	ctx.env = &env;
 	ctx.out = out;
 	rc = evalnodes((const struct NodeList *)ast, out, &ctx);

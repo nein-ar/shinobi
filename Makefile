@@ -10,6 +10,7 @@ SRCS =  cli/main.c \
 	src/graph/graph.c \
 	src/graph/subgraph.c \
 	src/posix.c \
+	src/targets.c \
 	src/gnu/pattern.c \
 	backends/ninja.c \
 	backends/graphviz.c \

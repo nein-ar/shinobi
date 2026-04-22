@@ -487,6 +487,8 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	int rc;
 	size_t marked;
 	size_t k;
+	size_t i;
+	int envoverride;
 
 	memset(&ast, 0, sizeof(ast));
 	memset(&rs, 0, sizeof(rs));
@@ -519,6 +521,13 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	}
 	pushstack(stack, key);
 	free(key);
+	envoverride = 0;
+	for (i = 0; i < sg->flags.n; i++) {
+		if (strcmp(sg->flags.v[i], "-e") == 0) {
+			envoverride = 1;
+			break;
+		}
+	}
 	src = appendassigns(src, &sg->assigns);
 	rc = parse(path, src, &ast);
 	if (rc < 0) {
@@ -539,6 +548,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 		fprintf(stderr, "eval error in %s/%s\n", sg->cwd, path);
 		goto out;
 	}
+	rs.envoverride = envoverride;
 	rc = buildgraph(&rs, &sg->graph);
 	if (rc < 0) {
 		fprintf(stderr, "graph error in %s/%s\n", sg->cwd, path);

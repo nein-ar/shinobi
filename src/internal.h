@@ -21,6 +21,11 @@ struct EvalCtx {
 	struct StrList *side_effects;
 };
 
+struct SpecialTargets {
+	int posix;
+	char recipeprefix;
+};
+
 void *xmalloc(size_t n);
 void *xrealloc(void *p, size_t n);
 char *xstrndup(const char *s, size_t n);
@@ -50,10 +55,13 @@ int parsesubmake(struct SubMake *dst, const char *cmd);
 void envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin origin);
 struct Target *findtarget(struct Graph *graph, const char *name);
 const struct Target *findctarget(const struct Graph *graph, const char *name);
+void initspecialtargets(struct SpecialTargets *targets);
+void updatespecialassign(struct SpecialTargets *targets, const char *lhs, const char *rhs);
+int handlespecialrule(struct SpecialTargets *targets, const struct RuleNode *rule);
 
 struct Var *findvar(struct Env *env, const char *name);
 char *expandstr(struct EvalCtx *ctx, const char *s);
-void seedenv(struct Env *env);
+void seedenv(struct Env *env, int posix, int envoverride);
 void freeenv(struct Env *env);
 void copyenv(struct Env *dst, const struct Env *src);
 void evalassign(struct EvalCtx *ctx, const struct AssignNode *in);
