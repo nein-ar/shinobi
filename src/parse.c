@@ -755,6 +755,33 @@ blanknode(const struct PreLine *line)
 }
 
 static int
+ruleinlist(const struct NodeList *out, const struct Node *rule)
+{
+	size_t i;
+
+	for (i = 0; i < out->n; i++) {
+		if (&out->v[i] == rule)
+			return 1;
+	}
+	return 0;
+}
+
+static struct Node *
+branchrule(struct NodeList *out, const struct Node *src, const struct PreLine *line)
+{
+	struct Node state;
+
+	memset(&state, 0, sizeof(state));
+	state.kind = NODE_RULE;
+	state.loc.line0 = line->line0;
+	state.loc.line1 = line->line1;
+	state.data.rule.dcolon = src->data.rule.dcolon;
+	addwords(&state.data.rule.targets, &src->data.rule.targets);
+	addnode(out, state);
+	return &out->v[out->n - 1];
+}
+
+static int
 parsedefine(const struct Pre *pre, size_t *i, struct Node *out)
 {
 	struct PreLine *line;
@@ -970,6 +997,8 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 		line = &pre->v[*i];
 		if (line->isrecipe) {
 			if (last_rule) {
+				if (!ruleinlist(out, last_rule))
+					last_rule = branchrule(out, last_rule, line);
 				addrecipe(&last_rule->data.rule.recipes, line->text + 1);
 				last_rule->loc.line1 = line->line1;
 				(*i)++;
@@ -996,18 +1025,9 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 			int last_rule_in_out;
 
 			last_rule_idx = 0;
-			last_rule_in_out = 0;
-			if (last_rule) {
-				size_t lrk;
-
-				for (lrk = 0; lrk < out->n; lrk++) {
-					if (&out->v[lrk] == last_rule) {
-						last_rule_idx = lrk;
-						last_rule_in_out = 1;
-						break;
-					}
-				}
-			}
+			last_rule_in_out = last_rule && ruleinlist(out, last_rule);
+			if (last_rule_in_out)
+				last_rule_idx = (size_t)(last_rule - out->v);
 			state = parsecond(line, trim);
 			free(trim);
 			(*i)++;
