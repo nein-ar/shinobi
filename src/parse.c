@@ -174,6 +174,20 @@ findassign(const char *s, size_t n, size_t start)
 			i--;
 			continue;
 		}
+		if (i + 3 < n && s[i] == ':' && s[i + 1] == ':' && s[i + 2] == ':' && s[i + 3] == '=') {
+			out.pos = i;
+			out.len = 4;
+			out.op = ASSIGN_COLON_EQ;
+			out.ok = 1;
+			return out;
+		}
+		if (i + 2 < n && s[i] == ':' && s[i + 1] == ':' && s[i + 2] == '=') {
+			out.pos = i;
+			out.len = 3;
+			out.op = ASSIGN_COLON_EQ;
+			out.ok = 1;
+			return out;
+		}
 		if (i + 1 < n && s[i] == '+' && s[i + 1] == '=') {
 			out.pos = i;
 			out.len = 2;
