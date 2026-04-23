@@ -93,6 +93,10 @@ delayed_only() {
 	done
 }
 
+nowork_only() {
+	[ "$1" = "ninja: no work to do." ]
+}
+
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 	-v|--version)
@@ -208,8 +212,11 @@ if [ -n "$vars" ]; then
 	IFS=$oldifs
 fi
 
-if ! "$@"; then
-	exit $?
+if "$@"; then
+	:
+else
+	rc=$?
+	exit "$rc"
 fi
 
 set -- "$ninja_bin" --quiet -f build.ninja
@@ -246,6 +253,13 @@ if [ "$dryrun" -eq 0 ]; then
 	if [ "$probe_status" -ne 0 ]; then
 		printf '%s' "$probe_out"
 		exit "$probe_status"
+	fi
+	if nowork_only "$probe_out"; then
+		target=$(uptodate_target)
+		if [ -n "$target" ]; then
+			printf "%s: '%s' is up to date.\n" "${0##*/}" "$target"
+		fi
+		exit 0
 	fi
 	if delayed_only "$probe_out"; then
 		run_out=$("$@" 2>&1)

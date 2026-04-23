@@ -30,6 +30,7 @@ struct Inc {
 };
 
 static int parseerrs;
+static int deadlikemake;
 
 static int preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc);
 static int preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc,
@@ -44,6 +45,22 @@ parseerr(const struct PreLine *line, const char *msg, const char *detail)
 	else
 		fprintf(stderr, "%s:%d: unsupported: %s\n",
 		        line->path, line->line0, msg);
+	parseerrs++;
+}
+
+static void
+parsewarn(const struct PreLine *line, const char *msg)
+{
+	fprintf(stderr, "%s:%d: warning: %s\n",
+	        line->path, line->line0, msg);
+}
+
+static void
+dielikemake(const struct PreLine *line, const char *msg)
+{
+	fprintf(stderr, "%s:%d: *** %s.  Stop.\n",
+	        line->path, line->line0, msg);
+	deadlikemake = 1;
 	parseerrs++;
 }
 
@@ -72,6 +89,26 @@ haskw(const char *s, const char *kw)
 	if (strncmp(s, kw, n) != 0)
 		return 0;
 	return s[n] == 0 || isspace((unsigned char)s[n]);
+}
+
+static int
+iscondkw(const char *s)
+{
+	return haskw(s, "ifeq") || haskw(s, "ifneq") ||
+	       haskw(s, "ifdef") || haskw(s, "ifndef") ||
+	       haskw(s, "else") || haskw(s, "endif");
+}
+
+static int
+hasws(const char *s)
+{
+	size_t i;
+
+	for (i = 0; s[i]; i++) {
+		if (isspace((unsigned char)s[i]))
+			return 1;
+	}
+	return 0;
 }
 
 static int
@@ -730,11 +767,15 @@ parseexpr(const struct PreLine *line, const char *s)
 
 /* unclassified line, treat as unsupported syntax */
 static struct Node
-parseraw(const struct PreLine *line, const char *s)
+parseraw(const struct PreLine *line, const char *s, char recipeprefix)
 {
 	struct Node state;
 
-	parseerr(line, "unrecognized line", s);
+	(void)s;
+	if (recipeprefix == '\t' && strncmp(line->text, "        ", 8) == 0)
+		dielikemake(line, "missing separator (did you mean TAB instead of 8 spaces?)");
+	else
+		dielikemake(line, "missing separator");
 	memset(&state, 0, sizeof(state));
 	state.kind = NODE_BLANK;
 	state.loc.line0 = line->line0;
@@ -851,7 +892,7 @@ parsedefine(const struct Pre *pre, size_t *i, struct Node *out)
 }
 
 static struct Node
-parseline(const struct PreLine *line)
+parseline(const struct PreLine *line, const struct SpecialTargets *targets)
 {
 	struct Node state;
 	struct AssignScan as;
@@ -898,6 +939,11 @@ parseline(const struct PreLine *line)
 		state.loc.line1 = line->line1;
 		state.data.raw.text = trim;
 		return state;
+	}
+	if (strncmp(trim, "ifeq(", 5) == 0 || strncmp(trim, "ifneq(", 6) == 0) {
+		dielikemake(line, "missing separator (ifeq/ifneq must be followed by whitespace)");
+		free(trim);
+		return blanknode(line);
 	}
 	if (haskw(trim, "ifeq") || haskw(trim, "ifneq") ||
 	    haskw(trim, "ifdef") || haskw(trim, "ifndef") ||
@@ -953,6 +999,16 @@ parseline(const struct PreLine *line)
 		}
 	}
 	if (as.ok && (colon < 0 || as.pos <= (size_t)colon)) {
+		char *lhs;
+
+		lhs = trimdup(trim, as.pos);
+		if (hasws(lhs)) {
+			free(lhs);
+			dielikemake(line, "missing separator");
+			free(trim);
+			return blanknode(line);
+		}
+		free(lhs);
 		state = parseassign(line, trim, n, 0, as, 0, 0);
 		if (is_override)
 			state.data.assign.origin = ORIGIN_OVERRIDE;
@@ -977,7 +1033,7 @@ parseline(const struct PreLine *line)
 		free(trim);
 		return state;
 	}
-	state = parseraw(line, trim);
+	state = parseraw(line, trim, targets->recipeprefix);
 	free(trim);
 	return state;
 }
@@ -995,6 +1051,19 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 		char *trim;
 
 		line = &pre->v[*i];
+		if (line->isrecipe) {
+			char *rt;
+			int condtab;
+
+			rt = trimdup(line->text + 1, strlen(line->text + 1));
+			condtab = iscondkw(rt);
+			free(rt);
+			if (condtab) {
+				parsewarn(line, "conditional directive lines cannot start with TAB");
+				memmove(line->text, line->text + 1, strlen(line->text + 1) + 1);
+				line->isrecipe = 0;
+			}
+		}
 		if (line->isrecipe) {
 			if (last_rule) {
 				if (!ruleinlist(out, last_rule))
@@ -1063,19 +1132,28 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 					(*i)++;
 					if (parseblock(pre, i, &state.data.cond.elsepart, &last_rule, targets) < 0)
 						return -1;
-					if (*i >= pre->n)
+					if (*i >= pre->n) {
+						dielikemake(&pre->v[pre->n - 1], "missing 'endif'");
 						return -1;
+					}
 					endline = &pre->v[*i];
 					endtrim = trimdup(endline->text, strlen(endline->text));
+					if (haskw(endtrim, "else")) {
+						free(endtrim);
+						dielikemake(endline, "only one 'else' per conditional");
+						return -1;
+					}
 				}
 				if (!haskw(endtrim, "endif")) {
 					free(endtrim);
+					dielikemake(endline, "missing 'endif'");
 					return -1;
 				}
 				state.loc.line1 = endline->line1;
 				free(endtrim);
 				(*i)++;
 			} else {
+				dielikemake(&pre->v[pre->n - 1], "missing 'endif'");
 				return -1;
 			}
 			addnode(out, state);
@@ -1085,7 +1163,9 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 		}
 		free(trim);
 
-		state = parseline(line);
+		state = parseline(line, targets);
+		if (deadlikemake)
+			return -1;
 		if (state.kind == NODE_ASSIGN)
 			updatespecialassign(targets, state.data.assign.lhs, state.data.assign.rhs);
 		addnode(out, state);
@@ -1109,12 +1189,23 @@ buildast(const char *path, const struct Pre *pre, struct Ast *ast)
 	(void)path;
 	memset(ast, 0, sizeof(*ast));
 	parseerrs = 0;
+	deadlikemake = 0;
 	initspecialtargets(&targets);
 	i = 0;
 	if (parseblock(pre, &i, (struct NodeList *)ast, 0, &targets) < 0)
-		return -1;
+		return deadlikemake ? -2 : -1;
+	if (i < pre->n) {
+		char *trim;
+
+		trim = trimdup(pre->v[i].text, strlen(pre->v[i].text));
+		if (haskw(trim, "endif"))
+			dielikemake(&pre->v[i], "extraneous 'endif'");
+		else if (haskw(trim, "else"))
+			dielikemake(&pre->v[i], "extraneous 'else'");
+		free(trim);
+	}
 	if (parseerrs)
-		return -1;
+		return deadlikemake ? -2 : -1;
 
 	return 0;
 }

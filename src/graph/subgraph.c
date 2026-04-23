@@ -531,7 +531,8 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	src = appendassigns(src, &sg->assigns);
 	rc = parse(path, src, &ast);
 	if (rc < 0) {
-		fprintf(stderr, "parse error in %s/%s\n", sg->cwd, path);
+		if (rc != -2)
+			fprintf(stderr, "parse error in %s/%s\n", sg->cwd, path);
 		goto out;
 	}
 	marked = 0;
@@ -571,15 +572,17 @@ int
 buildsubgraph(struct SubGraph *sg)
 {
 	struct SubGraphStack stack;
+	int rc;
 
 	memset(&stack, 0, sizeof(stack));
 	if (!sg->cwd)
 		sg->cwd = getcwddup();
-	if (buildsubgraph0(sg, &stack) < 0) {
+	rc = buildsubgraph0(sg, &stack);
+	if (rc < 0) {
 		while (stack.n)
 			popstack(&stack);
 		free(stack.v);
-		return -1;
+		return rc;
 	}
 	free(stack.v);
 	return 0;

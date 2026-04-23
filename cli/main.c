@@ -317,13 +317,19 @@ main(int argc, char **argv)
 		path = mkpath;
 		pathbuf = mkpath;
 		src = appendassigns(src, &sg.assigns);
-		if (parse(path, src, &ast) < 0) {
-			fprintf(stderr, "parse error in %s\n", path);
-			free(assigns);
-			free(pathbuf);
-			free(src);
-			freesubgraph(&sg);
-			return 1;
+		{
+			int rc;
+
+			rc = parse(path, src, &ast);
+			if (rc < 0) {
+				if (rc != -2)
+					fprintf(stderr, "parse error in %s\n", path);
+				free(assigns);
+				free(pathbuf);
+				free(src);
+				freesubgraph(&sg);
+				return rc == -2 ? 2 : 1;
+			}
 		}
 		{
 			size_t marked = 0;
@@ -358,11 +364,17 @@ main(int argc, char **argv)
 		addstr(&sg.flags, "-e");
 	free(assigns);
 	assigns = 0;
-	if (buildsubgraph(&sg) < 0) {
-		fprintf(stderr, "graph error in %s\n", path ? path : "(default)");
-		free(pathbuf);
-		freesubgraph(&sg);
-		return 1;
+	{
+		int rc;
+
+		rc = buildsubgraph(&sg);
+		if (rc < 0) {
+			if (rc != -2)
+				fprintf(stderr, "graph error in %s\n", path ? path : "(default)");
+			free(pathbuf);
+			freesubgraph(&sg);
+			return rc == -2 ? 2 : 1;
+		}
 	}
 	if (expandgraph(&sg.graph) < 0) {
 		fprintf(stderr, "expand error in %s\n", path ? path : "(default)");
