@@ -479,18 +479,18 @@ static int
 buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 {
 	struct Ast ast;
+	struct Ast pre;
 	struct RuleSet rs;
 	char *src;
 	char *path;
 	char *oldcwd;
 	char *key;
 	int rc;
-	size_t marked;
-	size_t k;
 	size_t i;
 	int envoverride;
 
 	memset(&ast, 0, sizeof(ast));
+	memset(&pre, 0, sizeof(pre));
 	memset(&rs, 0, sizeof(rs));
 	freegraph(&sg->graph);
 	memset(&sg->graph, 0, sizeof(sg->graph));
@@ -528,28 +528,33 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 			break;
 		}
 	}
-	src = appendassigns(src, &sg->assigns);
+	if (sg->assigns.n) {
+		char *assignsrc;
+
+		assignsrc = appendassigns(xstrdup(""), &sg->assigns);
+		rc = parse("<command line>", assignsrc, &pre);
+		free(assignsrc);
+		if (rc < 0) {
+			if (rc != -2)
+				fprintf(stderr, "parse error in command line assignments\n");
+			goto out;
+		}
+		for (i = 0; i < pre.n; i++) {
+			if (pre.v[i].kind == NODE_ASSIGN)
+				pre.v[i].data.assign.origin = ORIGIN_COMMAND;
+		}
+	}
 	rc = parse(path, src, &ast);
 	if (rc < 0) {
 		if (rc != -2)
 			fprintf(stderr, "parse error in %s/%s\n", sg->cwd, path);
 		goto out;
 	}
-	marked = 0;
-	k = ast.n;
-	while (k > 0 && marked < sg->assigns.n) {
-		k--;
-		if (ast.v[k].kind == NODE_ASSIGN) {
-			ast.v[k].data.assign.origin = ORIGIN_COMMAND;
-			marked++;
-		}
-	}
-	rc = eval(&ast, &rs);
+	rc = eval(&ast, sg->assigns.n ? &pre : 0, envoverride, &rs);
 	if (rc < 0) {
 		fprintf(stderr, "eval error in %s/%s\n", sg->cwd, path);
 		goto out;
 	}
-	rs.envoverride = envoverride;
 	rc = buildgraph(&rs, &sg->graph);
 	if (rc < 0) {
 		fprintf(stderr, "graph error in %s/%s\n", sg->cwd, path);
@@ -559,6 +564,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	rc = expandsubgraphs(sg, stack);
 out:
 	freeruleset(&rs);
+	freeast(&pre);
 	freeast(&ast);
 	free(src);
 	free(path);
