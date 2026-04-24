@@ -1,3 +1,4 @@
+.POSIX: 
 PREFIX = /usr
 DESTDIR =
 BINDIR = $(DESTDIR)$(PREFIX)/bin
@@ -36,6 +37,11 @@ CPPFLAGS =
 LDFLAGS = -static
 
 all: $(BIN)
+
+.SUFFIXES: .c .o
+
+.c.o:
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 $(BIN): $(OBJS)
 	$(CC) $(LDFLAGS) -o $(BIN) $(OBJS) $(LDLIBS)

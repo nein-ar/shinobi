@@ -242,11 +242,11 @@ main(int argc, char **argv)
 		} else if (strcmp(argv[i], "-g") == 0) {
 			dump_graph = 1;
 		} else if (strcmp(argv[i], "-G") == 0) {
-			if (i + 1 >= argc) {
-				fprintf(stderr, "specify a generator\n\n");
-				usage(stderr, argv[0]);
-				return 1;
-			}
+				if (i + 1 >= argc) {
+					fprintf(stderr, "specify a generator\n\n");
+					usage(stderr, argv[0]);
+					return 2;
+				}
 			++i;
 			if (strcmp(argv[i], "ninja") == 0) {
 				gen = GEN_NINJA;
@@ -254,50 +254,50 @@ main(int argc, char **argv)
 				gen = GEN_DOT;
 			} else if (strcmp(argv[i], "compcmd") == 0) {
 				gen = GEN_COMPCMD;
-			} else {
-				fprintf(stderr, "unknown generator: %s\n\n", argv[i]);
-				usage(stderr, argv[0]);
-				return 1;
-			}
+				} else {
+					fprintf(stderr, "unknown generator: %s\n\n", argv[i]);
+					usage(stderr, argv[0]);
+					return 2;
+				}
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
 			usage(stdout, argv[0]);
 			return 0;
-		} else if (strcmp(argv[i], "-C") == 0) {
-			if (i + 1 >= argc) {
-				fprintf(stderr, "specify a directory\n\n");
-				usage(stderr, argv[0]);
-				return 1;
-			}
+			} else if (strcmp(argv[i], "-C") == 0) {
+				if (i + 1 >= argc) {
+					fprintf(stderr, "specify a directory\n\n");
+					usage(stderr, argv[0]);
+					return 2;
+				}
 			++i;
 
-			if (chdir(argv[i]) != 0) {
-				fprintf(stderr, "failed to chdir to %s", argv[i]);
-				return 1;
-			}
-		} else if (strcmp(argv[i], "-f") == 0) {
-			if (i + 1 >= argc) {
-				fprintf(stderr, "specify a file\n\n");
-				usage(stderr, argv[0]);
-				return 1;
-			}
+				if (chdir(argv[i]) != 0) {
+					fprintf(stderr, "failed to chdir to %s", argv[i]);
+					return 2;
+				}
+			} else if (strcmp(argv[i], "-f") == 0) {
+				if (i + 1 >= argc) {
+					fprintf(stderr, "specify a file\n\n");
+					usage(stderr, argv[0]);
+					return 2;
+				}
 			++i;
 			path = argv[i];
 		} else if (strcmp(argv[i], "-e") == 0) {
 			env_override = 1;
-		} else if (isvarassign(argv[i])) {
-			assigns = realloc(assigns, (nassigns + 1) * sizeof(assigns[0]));
-			if (!assigns) {
-				fprintf(stderr, "out of memory\n");
-				return 1;
+			} else if (isvarassign(argv[i])) {
+				assigns = realloc(assigns, (nassigns + 1) * sizeof(assigns[0]));
+				if (!assigns) {
+					fprintf(stderr, "out of memory\n");
+					return 2;
+				}
+				assigns[nassigns++] = argv[i];
+			} else if (argv[i][0] == '-') {
+				usage(stderr, argv[0]);
+				return 2;
+			} else {
+				usage(stderr, argv[0]);
+				return 2;
 			}
-			assigns[nassigns++] = argv[i];
-		} else if (argv[i][0] == '-') {
-			usage(stderr, argv[0]);
-			return 1;
-		} else {
-			usage(stderr, argv[0]);
-			return 1;
-		}
 	}
 	for (i = 0; i < (int)nassigns; i++)
 		addstr(&sg.assigns, assigns[i]);
@@ -305,15 +305,15 @@ main(int argc, char **argv)
 		char *mkpath;
 
 		mkpath = 0;
-		if (loadmakefile(path, &mkpath, &src) < 0) {
-			if (path)
-				fprintf(stderr, "could not read %s\n", path);
-			else
-				fprintf(stderr, "could not find a makefile\n");
-			free(assigns);
-			freesubgraph(&sg);
-			return 1;
-		}
+			if (loadmakefile(path, &mkpath, &src) < 0) {
+				if (path)
+					fprintf(stderr, "could not read %s\n", path);
+				else
+					fprintf(stderr, "could not find a makefile\n");
+				free(assigns);
+				freesubgraph(&sg);
+				return 2;
+			}
 		path = mkpath;
 		pathbuf = mkpath;
 		src = appendassigns(src, &sg.assigns);
@@ -343,15 +343,15 @@ main(int argc, char **argv)
 				}
 			}
 		}
-		if (eval(&ast, &rs) < 0) {
-			fprintf(stderr, "eval error in %s\n", path);
-			free(assigns);
-			freeast(&ast);
-			free(pathbuf);
-			free(src);
-			freesubgraph(&sg);
-			return 1;
-		}
+			if (eval(&ast, &rs) < 0) {
+				fprintf(stderr, "eval error in %s\n", path);
+				free(assigns);
+				freeast(&ast);
+				free(pathbuf);
+				free(src);
+				freesubgraph(&sg);
+				return 2;
+			}
 		rs.envoverride = env_override;
 		dumpruleset(&rs);
 		freeruleset(&rs);
@@ -380,7 +380,7 @@ main(int argc, char **argv)
 		fprintf(stderr, "expand error in %s\n", path ? path : "(default)");
 		free(pathbuf);
 		freesubgraph(&sg);
-		return 1;
+		return 2;
 	}
 	if (dump_graph)
 		dumpgraph(&sg.graph);
@@ -389,7 +389,7 @@ main(int argc, char **argv)
 			fprintf(stderr, "graphviz generation error\n");
 			free(pathbuf);
 			freesubgraph(&sg);
-			return 1;
+			return 2;
 		}
 	}
 	if (gen == GEN_COMPCMD) {
@@ -397,14 +397,14 @@ main(int argc, char **argv)
 			fprintf(stderr, "compile_commands generation error\n");
 			free(pathbuf);
 			freesubgraph(&sg);
-			return 1;
+			return 2;
 		}
 	}
 	if (gen == GEN_NINJA && genninja(&sg.graph, "build.ninja") < 0) {
 		fprintf(stderr, "ninja generation error\n");
 		free(pathbuf);
 		freesubgraph(&sg);
-		return 1;
+		return 2;
 	}
 	free(pathbuf);
 	freesubgraph(&sg);

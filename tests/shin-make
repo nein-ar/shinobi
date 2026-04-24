@@ -97,6 +97,29 @@ nowork_only() {
 	[ "$1" = "ninja: no work to do." ]
 }
 
+rewrite_ninja_error() {
+	line=$1
+	case $line in
+	"ninja: error: '"*", needed by '"*", missing and no known rule to make it")
+		rest=${line#"ninja: error: '"}
+		target=${rest%%"', needed by '"*}
+		rest=${rest#*"', needed by '"}
+		needer=${rest%%"', missing and no known rule to make it"}
+		printf "%s: *** No rule to make target '%s', needed by '%s'.  Stop.\n" \
+			"${0##*/}" "$target" "$needer"
+		return 0
+		;;
+	"ninja: error: unknown target '"*"'")
+		target=${line#"ninja: error: unknown target '"}
+		target=${target%"'"}
+		printf "%s: *** No rule to make target '%s'.  Stop.\n" \
+			"${0##*/}" "$target"
+		return 0
+		;;
+	esac
+	return 1
+}
+
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 	-v|--version)
@@ -184,8 +207,13 @@ if [ -z "$makefile" ]; then
 	fi
 fi
 
-if probemk; then
+probemk
+probe_rc=$?
+if [ "$probe_rc" -eq 0 ]; then
 	exit 0
+fi
+if [ "$probe_rc" -eq 2 ]; then
+	exit 2
 fi
 
 if [ "$makefile_set" -eq 1 ]; then
@@ -216,7 +244,7 @@ if "$@"; then
 	:
 else
 	rc=$?
-	exit "$rc"
+	exit 2
 fi
 
 set -- "$ninja_bin" --quiet -f build.ninja
@@ -251,8 +279,10 @@ if [ "$dryrun" -eq 0 ]; then
 	probe_out=$(eval "$probe_cmd -n" 2>&1)
 	probe_status=$?
 	if [ "$probe_status" -ne 0 ]; then
-		printf '%s' "$probe_out"
-		exit "$probe_status"
+		if ! rewrite_ninja_error "$probe_out"; then
+			printf '%s' "$probe_out"
+		fi
+		exit 2
 	fi
 	if nowork_only "$probe_out"; then
 		target=$(uptodate_target)
@@ -268,7 +298,7 @@ if [ "$dryrun" -eq 0 ]; then
 			printf '%s\n' "$run_out"
 		fi
 		if [ "$run_status" -ne 0 ]; then
-			exit "$run_status"
+			exit 2
 		fi
 		target=$(uptodate_target)
 		if [ -n "$target" ]; then
