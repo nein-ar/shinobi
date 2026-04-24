@@ -343,7 +343,7 @@ main(int argc, char **argv)
 				}
 			}
 		}
-			if (eval(&ast, &rs) < 0) {
+			if (eval(&ast, 0, env_override, &rs) < 0) {
 				fprintf(stderr, "eval error in %s\n", path);
 				free(assigns);
 				freeast(&ast);
@@ -352,7 +352,6 @@ main(int argc, char **argv)
 				freesubgraph(&sg);
 				return 2;
 			}
-		rs.envoverride = env_override;
 		dumpruleset(&rs);
 		freeruleset(&rs);
 		freeast(&ast);
