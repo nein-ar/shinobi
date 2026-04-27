@@ -546,7 +546,7 @@ expandstr(struct EvalCtx *ctx, const char *s)
 	bufinit(&out, n + 1);
 	for (i = 0; i < n; i++) {
 		if (s[i] == '$' && i + 1 < n && s[i + 1] == '$') {
-			bufappend(&out, "$$");
+			bufappendc(&out, '$');
 			i++;
 			continue;
 		}

@@ -98,9 +98,12 @@ applytassigns(struct GraphState *gs, struct EvalCtx *ctx, const char *name)
 }
 
 static void
-targetenv(struct GraphState *gs, struct EvalCtx *ctx, const char *name)
+targetenv(struct GraphState *gs, struct EvalCtx *ctx, const struct Env *base, const char *name)
 {
-	copyenv(ctx->env, &gs->env);
+	if (base && base->n)
+		copyenv(ctx->env, base);
+	else
+		copyenv(ctx->env, &gs->env);
 	applytassigns(gs, ctx, name);
 }
 
@@ -133,11 +136,10 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	t->dcolon = rule->dcolon;
 	addwords(&t->prereqs, &rule->prereqs);
 	addwords(&t->order_only, &rule->order_only);
-	targetenv(gs, &ctx, name);
+	targetenv(gs, &ctx, t->env.n ? &t->env : 0, name);
 	addrecipes(&t->recipes, &rule->recipes);
 	freeenv(&t->env);
 	copyenv(&t->env, &env);
-	freeenv(&env);
 
 	for (i = 0; i < rule->prereqs.n; i++) {
 		if (strchr(rule->prereqs.v[i], '%'))
@@ -147,8 +149,10 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 			t = &gs->graph->v[gs->graph->n++];
 			memset(t, 0, sizeof(*t));
 			t->name = xstrdup(rule->prereqs.v[i]);
+			copyenv(&t->env, &env);
 		}
 	}
+	freeenv(&env);
 }
 static void
 addtassign(struct GraphState *gs, const struct AssignNode *assign)
@@ -235,7 +239,7 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 
 				memset(&targetctx, 0, sizeof(targetctx));
 				targetctx.env = &env;
-				targetenv(&gs, &targetctx, t->name);
+				targetenv(&gs, &targetctx, &t->env, t->name);
 				instpatrule(&gs.patterns, graph, t, &targetctx);
 				matched = t->recipes.n > 0;
 				if (!matched) {

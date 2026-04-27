@@ -243,6 +243,7 @@ seedenv(struct Env *env, int posix, int envoverride)
 	envsetvar(env, "YFLAGS", xstrdup(""), 1, ORIGIN_DEFAULT, 0);
 	envsetvar(env, "SHELL", xstrdup("/bin/sh"), 1, ORIGIN_DEFAULT, 0);
 	envsetvar(env, "MAKE", xstrdup("make"), 1, ORIGIN_DEFAULT, 0);
+	envsetvar(env, "RM", xstrdup("rm -f"), 1, ORIGIN_DEFAULT, 0);
 	if (posix) {
 		envsetvar(env, "CC", xstrdup("c99"), 1, ORIGIN_DEFAULT, 0);
 		envsetvar(env, "CFLAGS", xstrdup("-O1"), 1, ORIGIN_DEFAULT, 0);
@@ -276,10 +277,10 @@ imprules(struct SufRules *rules, int posix)
 	    "chmod a+x $@",
 	};
 	static const char *const c_o[] = {
-	    "$(CC) $(CFLAGS) -c -o $@ $<",
+	    "$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<",
 	};
 	static const char *const c_o_posix[] = {
-	    "$(CC) $(CFLAGS) -c $<",
+	    "$(CC) $(CPPFLAGS) $(CFLAGS) -c $<",
 	};
 	static const char *const f_o[] = {
 	    "$(FC) $(FFLAGS) -c -o $@ $<",
@@ -289,13 +290,13 @@ imprules(struct SufRules *rules, int posix)
 	};
 	static const char *const y_o[] = {
 	    "$(YACC) $(YFLAGS) $<",
-	    "$(CC) $(CFLAGS) -c y.tab.c",
+	    "$(CC) $(CPPFLAGS) $(CFLAGS) -c y.tab.c",
 	    "rm -f y.tab.c",
 	    "mv y.tab.o $@",
 	};
 	static const char *const l_o[] = {
 	    "$(LEX) $(LFLAGS) $<",
-	    "$(CC) $(CFLAGS) -c lex.yy.c",
+	    "$(CC) $(CPPFLAGS) $(CFLAGS) -c lex.yy.c",
 	    "rm -f lex.yy.c",
 	    "mv lex.yy.o $@",
 	};
