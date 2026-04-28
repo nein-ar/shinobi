@@ -440,9 +440,11 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			addwords(&child.goals, &r->sm.goals);
 			if (strcmp(child.cwd, sg->cwd) == 0 &&
 			    (!child.makefile || strcmp(child.makefile, sg->makefile) == 0)) {
+				fprintf(stderr, "cannot expand recursive submake graph: %s\n",
+				        r->body);
 				freesubgraph(&child);
-				k++;
-				continue;
+				freestrs(&prevgoals);
+				return -1;
 			}
 			rc = buildsubgraph0(&child, stack);
 			if (rc > 0) {
@@ -563,6 +565,11 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	rc = buildgraph(&rs, &sg->graph);
 	if (rc < 0) {
 		fprintf(stderr, "graph error in %s/%s\n", sg->cwd, path);
+		goto out;
+	}
+	rc = expandgraph(&sg->graph);
+	if (rc < 0) {
+		fprintf(stderr, "expand error in %s/%s\n", sg->cwd, path);
 		goto out;
 	}
 	scopegraph(&sg->graph, sg->prefix);

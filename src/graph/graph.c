@@ -329,6 +329,8 @@ expandgraph(struct Graph *graph)
 				nr = &new_recipes.v[new_recipes.n++];
 				*nr = *r;
 				nr->body = exp;
+				freesubmake(&nr->sm);
+				nr->submake = parsesubmake(&nr->sm, nr->body);
 				free(r->body);
 				r->body = 0;
 				memset(&r->sm, 0, sizeof(r->sm));

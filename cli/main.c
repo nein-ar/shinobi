@@ -387,12 +387,6 @@ main(int argc, char **argv)
 			return rc == -2 ? 2 : 1;
 		}
 	}
-	if (expandgraph(&sg.graph) < 0) {
-		fprintf(stderr, "expand error in %s\n", path ? path : "(default)");
-		free(pathbuf);
-		freesubgraph(&sg);
-		return 2;
-	}
 	if (dump_graph)
 		dumpgraph(&sg.graph);
 	if (gen == GEN_DOT) {
