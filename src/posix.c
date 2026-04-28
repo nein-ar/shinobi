@@ -1,6 +1,7 @@
 #include "posix.h"
 
 #include <unistd.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -28,65 +29,6 @@ static int
 sufactive(const struct SuffixList *list, const char *suf)
 {
 	return sufidx(list, suf) >= 0;
-}
-
-static void
-addimprecipe(struct RecipeList *recipes, const char *line)
-{
-	addrecipe(recipes, line);
-}
-
-static void
-addimpsingle(struct SufRules *rules, const char *from, const char *const *recipev, size_t nrecipe)
-{
-	size_t i, k;
-	struct SingleSufRule *sr;
-
-	for (i = 0; i < rules->nsinglesuf; i++) {
-		if (strcmp(rules->singlesuf[i].from, from) == 0) {
-			freerecipes(&rules->singlesuf[i].recipes);
-			memset(&rules->singlesuf[i].recipes, 0, sizeof(rules->singlesuf[i].recipes));
-			for (k = 0; k < nrecipe; k++)
-				addimprecipe(&rules->singlesuf[i].recipes, recipev[k]);
-			return;
-		}
-	}
-	rules->singlesuf = xrealloc(rules->singlesuf,
-	                            (rules->nsinglesuf + 1) * sizeof(rules->singlesuf[0]));
-	sr = &rules->singlesuf[rules->nsinglesuf++];
-	memset(sr, 0, sizeof(*sr));
-	sr->from = xstrdup(from);
-	for (k = 0; k < nrecipe; k++)
-		addimprecipe(&sr->recipes, recipev[k]);
-}
-
-static void
-addimpdouble(struct SufRules *rules,
-             const char *from,
-             const char *to,
-             const char *const *recipev,
-             size_t nrecipe)
-{
-	size_t i, k;
-	struct SufRule *sr;
-
-	for (i = 0; i < rules->nsufs; i++) {
-		if (strcmp(rules->sufs[i].from, from) == 0 &&
-		    strcmp(rules->sufs[i].to, to) == 0) {
-			freerecipes(&rules->sufs[i].recipes);
-			memset(&rules->sufs[i].recipes, 0, sizeof(rules->sufs[i].recipes));
-			for (k = 0; k < nrecipe; k++)
-				addimprecipe(&rules->sufs[i].recipes, recipev[k]);
-			return;
-		}
-	}
-	rules->sufs = xrealloc(rules->sufs, (rules->nsufs + 1) * sizeof(rules->sufs[0]));
-	sr = &rules->sufs[rules->nsufs++];
-	memset(sr, 0, sizeof(*sr));
-	sr->from = xstrdup(from);
-	sr->to = xstrdup(to);
-	for (k = 0; k < nrecipe; k++)
-		addimprecipe(&sr->recipes, recipev[k]);
 }
 
 static int
@@ -212,6 +154,71 @@ expandauto(const char *s, const struct Target *t, const char *stem)
 	return out;
 }
 
+#define IMPRULES_COMMON \
+	".SUFFIXES: .o .c .f .y .l .sh\n" \
+	".c:\n" \
+	"\t$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<\n" \
+	".f:\n" \
+	"\t$(FC) $(FFLAGS) $(LDFLAGS) -o $@ $<\n" \
+	".sh:\n" \
+	"\tcp $< $@\n" \
+	"\tchmod a+x $@\n" \
+	".y.o:\n" \
+	"\t$(YACC) $(YFLAGS) $<\n" \
+	"\t$(CC) $(CPPFLAGS) $(CFLAGS) -c y.tab.c\n" \
+	"\trm -f y.tab.c\n" \
+	"\tmv y.tab.o $@\n" \
+	".l.o:\n" \
+	"\t$(LEX) $(LFLAGS) $<\n" \
+	"\t$(CC) $(CPPFLAGS) $(CFLAGS) -c lex.yy.c\n" \
+	"\trm -f lex.yy.c\n" \
+	"\tmv lex.yy.o $@\n" \
+	".y.c:\n" \
+	"\t$(YACC) $(YFLAGS) $<\n" \
+	"\tmv y.tab.c $@\n" \
+	".l.c:\n" \
+	"\t$(LEX) $(LFLAGS) $<\n" \
+	"\tmv lex.yy.c $@\n"
+
+#define IMPRULES_POSIX \
+	IMPRULES_COMMON \
+	".c.o:\n" \
+	"\t$(CC) $(CFLAGS) -c $<\n" \
+	".f.o:\n" \
+	"\t$(FC) $(FFLAGS) -c $<\n"
+
+#define IMPRULES_GNU \
+	IMPRULES_COMMON \
+	".c.o:\n" \
+	"\t$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<\n" \
+	".f.o:\n" \
+	"\t$(FC) $(FFLAGS) -c -o $@ $<\n"
+
+static int
+loadimprules(struct SufRules *rules, const char *src)
+{
+	struct Ast ast;
+	size_t i;
+	int rc;
+
+	rc = parse("<built-in-rules>", src, &ast);
+	if (rc < 0)
+		return -1;
+	for (i = 0; i < ast.n; i++) {
+		struct Node *node = &ast.v[i];
+
+		if (node->kind != NODE_RULE)
+			continue;
+		if (issufrule(&node->data.rule)) {
+			addsufs(&rules->active, &node->data.rule.prereqs);
+			continue;
+		}
+		(void)collectsufrule(rules, &node->data.rule);
+	}
+	freeast(&ast);
+	return 0;
+}
+
 void
 seedenv(struct Env *env, int posix, int envoverride)
 {
@@ -262,76 +269,10 @@ seedenv(struct Env *env, int posix, int envoverride)
 void
 imprules(struct SufRules *rules, int posix)
 {
-	static const char *const c_bin[] = {
-	    "$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<",
-	};
-	static const char *const f_bin[] = {
-	    "$(FC) $(FFLAGS) $(LDFLAGS) -o $@ $<",
-	};
-	static const char *const sh_bin[] = {
-	    "cp $< $@",
-	    "chmod a+x $@",
-	};
-	static const char *const c_o[] = {
-	    "$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<",
-	};
-	static const char *const c_o_posix[] = {
-	    "$(CC) $(CPPFLAGS) $(CFLAGS) -c $<",
-	};
-	static const char *const f_o[] = {
-	    "$(FC) $(FFLAGS) -c -o $@ $<",
-	};
-	static const char *const f_o_posix[] = {
-	    "$(FC) $(FFLAGS) -c $<",
-	};
-	static const char *const y_o[] = {
-	    "$(YACC) $(YFLAGS) $<",
-	    "$(CC) $(CPPFLAGS) $(CFLAGS) -c y.tab.c",
-	    "rm -f y.tab.c",
-	    "mv y.tab.o $@",
-	};
-	static const char *const l_o[] = {
-	    "$(LEX) $(LFLAGS) $<",
-	    "$(CC) $(CPPFLAGS) $(CFLAGS) -c lex.yy.c",
-	    "rm -f lex.yy.c",
-	    "mv lex.yy.o $@",
-	};
-	static const char *const y_c[] = {
-	    "$(YACC) $(YFLAGS) $<",
-	    "mv y.tab.c $@",
-	};
-	static const char *const l_c[] = {
-	    "$(LEX) $(LFLAGS) $<",
-	    "mv lex.yy.c $@",
-	};
-	static const char *const suffixes[] = {
-	    ".o",
-	    ".c",
-	    ".f",
-	    ".y",
-	    ".l",
-	    ".sh",
-	};
-	struct StrList list;
-
-	memset(&list, 0, sizeof(list));
-	list.v = (char **)suffixes;
-	list.n = sizeof(suffixes) / sizeof(suffixes[0]);
-	addsufs(&rules->active, &list);
-
-	addimpsingle(rules, ".c", c_bin, sizeof(c_bin) / sizeof(c_bin[0]));
-	addimpsingle(rules, ".f", f_bin, sizeof(f_bin) / sizeof(f_bin[0]));
-	addimpsingle(rules, ".sh", sh_bin, sizeof(sh_bin) / sizeof(sh_bin[0]));
-	addimpdouble(rules, ".c", ".o",
-	             posix ? c_o_posix : c_o,
-	             posix ? sizeof(c_o_posix) / sizeof(c_o_posix[0]) : sizeof(c_o) / sizeof(c_o[0]));
-	addimpdouble(rules, ".f", ".o",
-	             posix ? f_o_posix : f_o,
-	             posix ? sizeof(f_o_posix) / sizeof(f_o_posix[0]) : sizeof(f_o) / sizeof(f_o[0]));
-	addimpdouble(rules, ".y", ".o", y_o, sizeof(y_o) / sizeof(y_o[0]));
-	addimpdouble(rules, ".l", ".o", l_o, sizeof(l_o) / sizeof(l_o[0]));
-	addimpdouble(rules, ".y", ".c", y_c, sizeof(y_c) / sizeof(y_c[0]));
-	addimpdouble(rules, ".l", ".c", l_c, sizeof(l_c) / sizeof(l_c[0]));
+	if (loadimprules(rules, posix ? IMPRULES_POSIX : IMPRULES_GNU) < 0) {
+		fprintf(stderr, "failed to load built-in implicit rules\n");
+		exit(1);
+	}
 }
 
 int
