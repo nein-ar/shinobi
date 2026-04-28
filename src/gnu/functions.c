@@ -1175,7 +1175,8 @@ fnforeach(struct EvalCtx *ctx, const char *args)
 {
 	char **raw;
 	char *name_raw, *name, *list, *out;
-	char *saved_name, *saved_val;
+	char *saved_val;
+	const char *iname;
 	struct Var *saved;
 	size_t argc, i, j, len, cap;
 	int saved_simple;
@@ -1193,17 +1194,16 @@ fnforeach(struct EvalCtx *ctx, const char *args)
 	name = trimspacesdup(name_raw);
 	free(name_raw);
 	list = expandstr(ctx, raw[1]);
+	iname = intern(name);
 
 	saved = findvar(ctx->env, name);
 	had_saved = saved != 0;
 	if (had_saved) {
-		saved_name = xstrdup(saved->name);
 		saved_val = xstrdup(saved->val);
 		saved_simple = saved->simple;
 		saved_origin = saved->origin;
 		saved_exported = saved->exported;
 	} else {
-		saved_name = 0;
 		saved_val = 0;
 		saved_simple = 0;
 		saved_origin = ORIGIN_FILE;
@@ -1248,14 +1248,16 @@ fnforeach(struct EvalCtx *ctx, const char *args)
 	}
 
 	if (had_saved) {
-		envsetvar(ctx->env, saved_name, saved_val, saved_simple, saved_origin, saved_exported);
-		free(saved_name);
+		free(saved->val);
+		saved->val = saved_val;
+		saved->simple = saved_simple;
+		saved->origin = saved_origin;
+		saved->exported = saved_exported;
 	} else {
 		size_t k;
 
 		for (k = 0; k < ctx->env->n; k++) {
-			if (strcmp(ctx->env->v[k].name, name) == 0) {
-				free(ctx->env->v[k].name);
+			if (ctx->env->v[k].name == iname) {
 				free(ctx->env->v[k].val);
 				memmove(&ctx->env->v[k], &ctx->env->v[k + 1],
 				        (ctx->env->n - k - 1) * sizeof(ctx->env->v[0]));
@@ -1265,7 +1267,6 @@ fnforeach(struct EvalCtx *ctx, const char *args)
 		}
 	}
 
-	free(saved_val);
 	free(list);
 	free(name);
 	freeargsraw(raw, argc);
