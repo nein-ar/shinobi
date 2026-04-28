@@ -15,10 +15,12 @@
 struct Var *
 findvar(struct Env *env, const char *name)
 {
+	const char *iname;
 	size_t i;
 
+	iname = intern(name);
 	for (i = 0; i < env->n; i++) {
-		if (strcmp(env->v[i].name, name) == 0)
+		if (env->v[i].name == iname)
 			return &env->v[i];
 	}
 	return 0;
@@ -29,13 +31,12 @@ freeenv(struct Env *env)
 {
 	size_t i;
 
-	for (i = 0; i < env->n; i++) {
-		free(env->v[i].name);
+	for (i = 0; i < env->n; i++)
 		free(env->v[i].val);
-	}
 	free(env->v);
 	env->v = 0;
 	env->n = 0;
+	env->cap = 0;
 }
 
 void
@@ -47,13 +48,14 @@ copyenv(struct Env *dst, const struct Env *src)
 	if (src->n)
 		dst->v = xrealloc(0, src->n * sizeof(dst->v[0]));
 	for (i = 0; i < src->n; i++) {
-		dst->v[i].name = xstrdup(src->v[i].name);
+		dst->v[i].name = src->v[i].name;
 		dst->v[i].val = xstrdup(src->v[i].val);
 		dst->v[i].simple = src->v[i].simple;
 		dst->v[i].origin = src->v[i].origin;
 		dst->v[i].exported = src->v[i].exported;
 	}
 	dst->n = src->n;
+	dst->cap = src->n;
 }
 
 void
@@ -349,35 +351,33 @@ freeruleset(struct RuleSet *ruleset)
 	memset(ruleset, 0, sizeof(*ruleset));
 }
 
+/*
+ * strings in ast nodes are arena-owned, only free the v arrays and
+ * the submake strings (xmalloc'd separately by parsesubmake)
+ */
 static void
 freenodes(struct NodeList *list)
 {
-	size_t i;
+	size_t i, j;
 
 	for (i = 0; i < list->n; i++) {
 		switch (list->v[i].kind) {
 		case NODE_COMMENT:
 		case NODE_RAW:
-			free(list->v[i].data.raw.text);
+		case NODE_INCLUDE:
 			break;
 		case NODE_ASSIGN:
-			free(list->v[i].data.assign.lhs);
-			free(list->v[i].data.assign.rhs);
-			freestrs(&list->v[i].data.assign.targets);
+			free(list->v[i].data.assign.targets.v);
 			break;
 		case NODE_RULE:
-			freestrs(&list->v[i].data.rule.targets);
-			freestrs(&list->v[i].data.rule.prereqs);
-			freestrs(&list->v[i].data.rule.order_only);
-			freerecipes(&list->v[i].data.rule.recipes);
-			break;
-		case NODE_INCLUDE:
-			free(list->v[i].data.include.path);
+			free(list->v[i].data.rule.targets.v);
+			free(list->v[i].data.rule.prereqs.v);
+			free(list->v[i].data.rule.order_only.v);
+			for (j = 0; j < list->v[i].data.rule.recipes.n; j++)
+				freesubmake(&list->v[i].data.rule.recipes.v[j].sm);
+			free(list->v[i].data.rule.recipes.v);
 			break;
 		case NODE_COND:
-			free(list->v[i].data.cond.arg1);
-			free(list->v[i].data.cond.arg2);
-			free(list->v[i].data.cond.raw);
 			freenodes(&list->v[i].data.cond.thenpart);
 			freenodes(&list->v[i].data.cond.elsepart);
 			break;
@@ -388,10 +388,12 @@ freenodes(struct NodeList *list)
 	free(list->v);
 	list->v = 0;
 	list->n = 0;
+	list->cap = 0;
 }
 
 void
 freeast(struct Ast *ast)
 {
 	freenodes((struct NodeList *)ast);
+	arena_free(&ast->arena);
 }

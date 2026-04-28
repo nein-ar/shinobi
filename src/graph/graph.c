@@ -126,7 +126,7 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 		gs->graph->v = xrealloc(gs->graph->v, (gs->graph->n + 1) * sizeof(gs->graph->v[0]));
 		t = &gs->graph->v[gs->graph->n++];
 		memset(t, 0, sizeof(*t));
-		t->name = xstrdup(name);
+		t->name = intern(name);
 		t->dcolon = rule->dcolon;
 	} else if (t->defined && t->dcolon != rule->dcolon) {
 		fprintf(stderr, "target file `%s' has both : and :: entries, i can't handle that!\n", name);
@@ -148,7 +148,7 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 			gs->graph->v = xrealloc(gs->graph->v, (gs->graph->n + 1) * sizeof(gs->graph->v[0]));
 			t = &gs->graph->v[gs->graph->n++];
 			memset(t, 0, sizeof(*t));
-			t->name = xstrdup(rule->prereqs.v[i]);
+			t->name = intern(rule->prereqs.v[i]);
 			copyenv(&t->env, &env);
 		}
 	}
@@ -259,7 +259,7 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 					graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
 					nt = &graph->v[graph->n++];
 					memset(nt, 0, sizeof(*nt));
-					nt->name = xstrdup(prereq);
+					nt->name = intern(prereq);
 					t = &graph->v[i];
 				}
 			}
@@ -357,7 +357,6 @@ freegraph(struct Graph *graph)
 	if (!graph)
 		return;
 	for (i = 0; i < graph->n; i++) {
-		free(graph->v[i].name);
 		free(graph->v[i].owner);
 		freestrs(&graph->v[i].prereqs);
 		freestrs(&graph->v[i].order_only);

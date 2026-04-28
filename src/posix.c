@@ -92,12 +92,8 @@ addimpdouble(struct SufRules *rules,
 static int
 pathorargetexists(const struct Graph *graph, const char *name)
 {
-	size_t i;
-
-	for (i = 0; i < graph->n; i++) {
-		if (strcmp(graph->v[i].name, name) == 0)
-			return 1;
-	}
+	if (findctarget(graph, name))
+		return 1;
 	return access(name, F_OK) == 0;
 }
 

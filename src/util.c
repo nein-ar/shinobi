@@ -51,6 +51,149 @@ xstrdup(const char *s)
 	return xstrndup(s, strlen(s));
 }
 
+/* bump-pointer arena: alloc grows a slab chain, arena_free drops all slabs */
+
+struct ArenaBlock {
+	struct ArenaBlock *next;
+	size_t cap;
+	size_t pos;
+	/* data follows in memory */
+};
+
+#define ARENA_DEFAULT_BLOCK (64 * 1024)
+#define ARENA_ALIGN sizeof(void *)
+
+void
+arena_init(struct Arena *a, size_t block_size)
+{
+	a->head = 0;
+	a->block_size = block_size ? block_size : ARENA_DEFAULT_BLOCK;
+}
+
+void *
+arena_alloc(struct Arena *a, size_t n)
+{
+	struct ArenaBlock *b;
+	size_t aligned;
+	char *p;
+
+	aligned = (n + ARENA_ALIGN - 1) & ~(ARENA_ALIGN - 1);
+	b = a->head;
+	if (!b || b->pos + aligned > b->cap) {
+		size_t bsz;
+
+		bsz = aligned > a->block_size ? aligned : a->block_size;
+		b = xmalloc(sizeof(*b) + bsz);
+		b->cap = bsz;
+		b->pos = 0;
+		b->next = a->head;
+		a->head = b;
+	}
+	p = (char *)(b + 1) + b->pos;
+	b->pos += aligned;
+	return p;
+}
+
+char *
+arena_strndup(struct Arena *a, const char *s, size_t n)
+{
+	char *p;
+
+	p = arena_alloc(a, n + 1);
+	memcpy(p, s, n);
+	p[n] = 0;
+	return p;
+}
+
+char *
+arena_strdup(struct Arena *a, const char *s)
+{
+	return arena_strndup(a, s, strlen(s));
+}
+
+void
+arena_free(struct Arena *a)
+{
+	struct ArenaBlock *b, *next;
+
+	for (b = a->head; b; b = next) {
+		next = b->next;
+		free(b);
+	}
+	a->head = 0;
+}
+
+/* intern table: == is enough to compare, strings live til exit */
+
+#define INTERN_INIT_CAP 512
+
+struct InternEntry {
+	const char *s;
+	size_t h;
+};
+
+static struct InternEntry *intern_table;
+static size_t intern_n;
+static size_t intern_cap;
+
+static size_t
+strhash(const char *s)
+{
+	/* fnv-1a */
+	size_t h = 2166136261u;
+	while (*s) {
+		h ^= (unsigned char)*s++;
+		h *= 16777619u;
+	}
+	return h;
+}
+
+static void
+interngrow(void)
+{
+	size_t i, newcap;
+	struct InternEntry *newtbl;
+
+	newcap = intern_cap ? intern_cap * 2 : INTERN_INIT_CAP;
+	newtbl = xmalloc(newcap * sizeof(newtbl[0]));
+	memset(newtbl, 0, newcap * sizeof(newtbl[0]));
+	for (i = 0; i < intern_cap; i++) {
+		size_t j;
+
+		if (!intern_table[i].s)
+			continue;
+		j = intern_table[i].h & (newcap - 1);
+		while (newtbl[j].s)
+			j = (j + 1) & (newcap - 1);
+		newtbl[j] = intern_table[i];
+	}
+	free(intern_table);
+	intern_table = newtbl;
+	intern_cap = newcap;
+}
+
+const char *
+intern(const char *s)
+{
+	size_t h, i;
+
+	if (!intern_cap || intern_n * 3 >= intern_cap * 2)
+		interngrow();
+	h = strhash(s);
+	i = h & (intern_cap - 1);
+	for (;;) {
+		if (!intern_table[i].s) {
+			intern_table[i].s = xstrdup(s);
+			intern_table[i].h = h;
+			intern_n++;
+			return intern_table[i].s;
+		}
+		if (intern_table[i].h == h && strcmp(intern_table[i].s, s) == 0)
+			return intern_table[i].s;
+		i = (i + 1) & (intern_cap - 1);
+	}
+}
+
 char *
 readfile(const char *path)
 {
@@ -254,22 +397,40 @@ normpath(const char *path)
 char *
 joinstrs(const struct StrList *list, const char *sep)
 {
-	size_t i;
-	char *s, *next;
+	size_t i, seplen, total, pos;
+	char *s;
 
-	s = xstrdup("");
+	if (!list->n)
+		return xstrdup("");
+	seplen = strlen(sep);
+	total = 0;
+	for (i = 0; i < list->n; i++)
+		total += strlen(list->v[i]);
+	total += seplen * (list->n - 1);
+	s = xmalloc(total + 1);
+	pos = 0;
 	for (i = 0; i < list->n; i++) {
-		next = s[0] ? cat3(s, sep, list->v[i]) : xstrdup(list->v[i]);
-		free(s);
-		s = next;
+		size_t n;
+
+		if (i > 0) {
+			memcpy(s + pos, sep, seplen);
+			pos += seplen;
+		}
+		n = strlen(list->v[i]);
+		memcpy(s + pos, list->v[i], n);
+		pos += n;
 	}
+	s[pos] = 0;
 	return s;
 }
 
 void
 addstr(struct StrList *list, const char *s)
 {
-	list->v = xrealloc(list->v, (list->n + 1) * sizeof(list->v[0]));
+	if (list->n >= list->cap) {
+		list->cap = list->cap ? list->cap * 2 : 4;
+		list->v = xrealloc(list->v, list->cap * sizeof(list->v[0]));
+	}
 	list->v[list->n++] = xstrdup(s);
 }
 
@@ -307,7 +468,7 @@ defaulttarget(const struct Graph *graph, const char *owner)
 	for (i = 0; i < graph->n; i++) {
 		if (!targetownedby(&graph->v[i], owner))
 			continue;
-		if (strcmp(graph->v[i].name, "clean") == 0 || strcmp(graph->v[i].name, "fmt") == 0)
+		if (graph->v[i].name == intern("clean") || graph->v[i].name == intern("fmt"))
 			continue;
 		if (graph->v[i].recipes.n > 0 || graph->v[i].prereqs.n > 0 || graph->v[i].order_only.n > 0)
 			return &graph->v[i];
@@ -335,7 +496,10 @@ cat3(const char *a, const char *b, const char *c)
 void
 addnode(struct NodeList *list, struct Node node)
 {
-	list->v = xrealloc(list->v, (list->n + 1) * sizeof(list->v[0]));
+	if (list->n >= list->cap) {
+		list->cap = list->cap ? list->cap * 2 : 4;
+		list->v = xrealloc(list->v, list->cap * sizeof(list->v[0]));
+	}
 	list->v[list->n++] = node;
 }
 
@@ -344,10 +508,12 @@ addwords(struct StrList *dest, const struct StrList *src)
 {
 	size_t i;
 
-	for (i = 0; i < src->n; i++) {
-		dest->v = xrealloc(dest->v, (dest->n + 1) * sizeof(dest->v[0]));
-		dest->v[dest->n++] = xstrdup(src->v[i]);
+	if (dest->n + src->n > dest->cap) {
+		dest->cap = dest->n + src->n;
+		dest->v = xrealloc(dest->v, dest->cap * sizeof(dest->v[0]));
 	}
+	for (i = 0; i < src->n; i++)
+		dest->v[dest->n++] = xstrdup(src->v[i]);
 }
 
 void
@@ -360,7 +526,10 @@ addrecipe(struct RecipeList *dest, const char *raw)
 	s = raw;
 	while (*s == ' ' || *s == '\t')
 		s++;
-	dest->v = xrealloc(dest->v, (dest->n + 1) * sizeof(dest->v[0]));
+	if (dest->n >= dest->cap) {
+		dest->cap = dest->cap ? dest->cap * 2 : 4;
+		dest->v = xrealloc(dest->v, dest->cap * sizeof(dest->v[0]));
+	}
 	r = &dest->v[dest->n++];
 	memset(r, 0, sizeof(*r));
 	while (*s == '@' || *s == '+' || *s == '-') {
@@ -386,8 +555,11 @@ addrecipes(struct RecipeList *dest, const struct RecipeList *src)
 {
 	size_t i;
 
+	if (dest->n + src->n > dest->cap) {
+		dest->cap = dest->n + src->n;
+		dest->v = xrealloc(dest->v, dest->cap * sizeof(dest->v[0]));
+	}
 	for (i = 0; i < src->n; i++) {
-		dest->v = xrealloc(dest->v, (dest->n + 1) * sizeof(dest->v[0]));
 		dest->v[dest->n].body = xstrdup(src->v[i].body);
 		dest->v[dest->n].silent = src->v[i].silent;
 		dest->v[dest->n].ignore = src->v[i].ignore;
@@ -401,10 +573,12 @@ addrecipes(struct RecipeList *dest, const struct RecipeList *src)
 static const struct Target *
 findtarget0(const struct Graph *graph, const char *name)
 {
+	const char *iname;
 	size_t i;
 
+	iname = intern(name);
 	for (i = 0; i < graph->n; i++) {
-		if (strcmp(graph->v[i].name, name) == 0)
+		if (graph->v[i].name == iname)
 			return &graph->v[i];
 	}
 	return 0;
@@ -434,6 +608,7 @@ freestrs(struct StrList *list)
 	free(list->v);
 	list->v = 0;
 	list->n = 0;
+	list->cap = 0;
 }
 
 void
@@ -450,6 +625,7 @@ freerecipes(struct RecipeList *list)
 	free(list->v);
 	list->v = 0;
 	list->n = 0;
+	list->cap = 0;
 }
 
 void
@@ -471,8 +647,11 @@ envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin 
 			v->exported = 1;
 		return;
 	}
-	env->v = xrealloc(env->v, (env->n + 1) * sizeof(env->v[0]));
-	env->v[env->n].name = xstrdup(name);
+	if (env->n >= env->cap) {
+		env->cap = env->cap ? env->cap * 2 : 4;
+		env->v = xrealloc(env->v, env->cap * sizeof(env->v[0]));
+	}
+	env->v[env->n].name = intern(name);
 	env->v[env->n].val = val;
 	env->v[env->n].simple = simple;
 	env->v[env->n].origin = origin;

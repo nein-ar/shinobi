@@ -31,10 +31,48 @@ struct Inc {
 
 static int parseerrs;
 static int deadlikemake;
+static struct Arena *g_ast_arena;
 
 static int preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc);
 static int preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc,
                         struct SpecialTargets *targets);
+
+static char *
+astdup(const char *s, size_t n)
+{
+	return arena_strndup(g_ast_arena, s, n);
+}
+
+static char *
+atrimdup(const char *s, size_t n)
+{
+	size_t i, j;
+
+	for (i = 0; i < n && isspace((unsigned char)s[i]); i++)
+		;
+	for (j = n; j > i && isspace((unsigned char)s[j - 1]); j--)
+		;
+	return astdup(s + i, j - i);
+}
+
+static void
+astsplitwords(struct StrList *out, const char *s, size_t n);
+
+static void
+addrecipe_ast(struct RecipeList *dest, const char *raw);
+
+static void
+addwords_ast(struct StrList *dest, const struct StrList *src)
+{
+	size_t i;
+
+	if (dest->n + src->n > dest->cap) {
+		dest->cap = dest->n + src->n;
+		dest->v = xrealloc(dest->v, dest->cap * sizeof(dest->v[0]));
+	}
+	for (i = 0; i < src->n; i++)
+		dest->v[dest->n++] = src->v[i];
+}
 
 static void
 parseerr(const struct PreLine *line, const char *msg, const char *detail)
@@ -299,10 +337,75 @@ splitwords(struct StrList *out, const char *s, size_t n)
 				break;
 			j++;
 		}
-		out->v = xrealloc(out->v, (out->n + 1) * sizeof(out->v[0]));
+		if (out->n >= out->cap) {
+			out->cap = out->cap ? out->cap * 2 : 4;
+			out->v = xrealloc(out->v, out->cap * sizeof(out->v[0]));
+		}
 		out->v[out->n++] = xstrndup(s + start, j - start);
 		i = j;
 	}
+}
+
+static void
+astsplitwords(struct StrList *out, const char *s, size_t n)
+{
+	size_t i, j, start;
+
+	for (i = 0; i < n;) {
+		while (i < n && isspace((unsigned char)s[i]))
+			i++;
+		if (i >= n)
+			break;
+		start = i;
+		j = i;
+		while (j < n) {
+			if (s[j] == '$' && skipref(s, n, &j))
+				continue;
+			if (isspace((unsigned char)s[j]))
+				break;
+			j++;
+		}
+		if (out->n >= out->cap) {
+			out->cap = out->cap ? out->cap * 2 : 4;
+			out->v = xrealloc(out->v, out->cap * sizeof(out->v[0]));
+		}
+		out->v[out->n++] = astdup(s + start, j - start);
+		i = j;
+	}
+}
+
+static void
+addrecipe_ast(struct RecipeList *dest, const char *raw)
+{
+	struct Recipe *r;
+	const char *s;
+	size_t n;
+
+	s = raw;
+	while (*s == ' ' || *s == '\t')
+		s++;
+	if (dest->n >= dest->cap) {
+		dest->cap = dest->cap ? dest->cap * 2 : 4;
+		dest->v = xrealloc(dest->v, dest->cap * sizeof(dest->v[0]));
+	}
+	r = &dest->v[dest->n++];
+	memset(r, 0, sizeof(*r));
+	while (*s == '@' || *s == '+' || *s == '-') {
+		if (*s == '@')
+			r->silent = 1;
+		else if (*s == '+')
+			r->recursive = 1;
+		else if (*s == '-')
+			r->ignore = 1;
+		s++;
+		while (*s == ' ' || *s == '\t')
+			s++;
+	}
+	n = strlen(s);
+	while (n > 0 && isspace((unsigned char)s[n - 1]))
+		n--;
+	r->body = astdup(s, n);
+	r->submake = parsesubmake(&r->sm, r->body);
 }
 
 static int
@@ -592,7 +695,7 @@ parseinclude(const struct PreLine *line, const char *s)
 	} else {
 		off = strlen("include");
 	}
-	state.data.include.path = trimdup(s + off, strlen(s + off));
+	state.data.include.path = atrimdup(s + off, strlen(s + off));
 	return state;
 }
 
@@ -607,7 +710,7 @@ parsecond(const struct PreLine *line, const char *s)
 	state.kind = NODE_COND;
 	state.loc.line0 = line->line0;
 	state.loc.line1 = line->line1;
-	state.data.cond.raw = xstrndup(s, strlen(s));
+	state.data.cond.raw = astdup(s, strlen(s));
 
 	if (haskw(s, "ifeq")) {
 		state.data.cond.kind = COND_IFEQ;
@@ -630,26 +733,24 @@ parsecond(const struct PreLine *line, const char *s)
 		p++;
 	n = strlen(p);
 	if (!n) {
-		state.data.cond.arg1 = xstrndup("", 0);
-		state.data.cond.arg2 = xstrndup("", 0);
+		state.data.cond.arg1 = astdup("", 0);
+		state.data.cond.arg2 = astdup("", 0);
 		return state;
 	}
 	if (state.data.cond.kind == COND_IFDEF || state.data.cond.kind == COND_IFNDEF) {
-		state.data.cond.arg1 = xstrndup(p, n);
-		state.data.cond.arg2 = xstrndup("", 0);
+		state.data.cond.arg1 = astdup(p, n);
+		state.data.cond.arg2 = astdup("", 0);
 		return state;
 	}
 	if (p[0] == '(' && p[n - 1] == ')') {
-		state.data.cond.arg1 = xstrndup("", 0);
-		state.data.cond.arg2 = xstrndup("", 0);
 		mid = (size_t)(findtop(p + 1, n - 2, ','));
 		if (mid != (size_t)-1) {
-			free(state.data.cond.arg1);
-			free(state.data.cond.arg2);
-			state.data.cond.arg1 = trimdup(p + 1, mid);
-			state.data.cond.arg2 = trimdup(p + 2 + mid, n - 3 - mid);
+			state.data.cond.arg1 = atrimdup(p + 1, mid);
+			state.data.cond.arg2 = atrimdup(p + 2 + mid, n - 3 - mid);
 		} else {
 			parseerr(line, "malformed ifeq/ifneq arguments", p);
+			state.data.cond.arg1 = astdup("", 0);
+			state.data.cond.arg2 = astdup("", 0);
 		}
 	} else if (p[0] == '"' || p[0] == '\'') {
 		size_t e1, s2, e2;
@@ -659,8 +760,8 @@ parsecond(const struct PreLine *line, const char *s)
 			e1++;
 		if (e1 >= n) {
 			parseerr(line, "malformed ifeq/ifneq arguments", p);
-			state.data.cond.arg1 = xstrndup("", 0);
-			state.data.cond.arg2 = xstrndup("", 0);
+			state.data.cond.arg1 = astdup("", 0);
+			state.data.cond.arg2 = astdup("", 0);
 			return state;
 		}
 		s2 = e1 + 1;
@@ -668,8 +769,8 @@ parsecond(const struct PreLine *line, const char *s)
 			s2++;
 		if (s2 >= n || (p[s2] != '"' && p[s2] != '\'')) {
 			parseerr(line, "malformed ifeq/ifneq arguments", p);
-			state.data.cond.arg1 = xstrndup("", 0);
-			state.data.cond.arg2 = xstrndup("", 0);
+			state.data.cond.arg1 = astdup("", 0);
+			state.data.cond.arg2 = astdup("", 0);
 			return state;
 		}
 		q2 = p[s2];
@@ -678,16 +779,16 @@ parsecond(const struct PreLine *line, const char *s)
 			e2++;
 		if (e2 >= n || e2 != n - 1) {
 			parseerr(line, "malformed ifeq/ifneq arguments", p);
-			state.data.cond.arg1 = xstrndup("", 0);
-			state.data.cond.arg2 = xstrndup("", 0);
+			state.data.cond.arg1 = astdup("", 0);
+			state.data.cond.arg2 = astdup("", 0);
 			return state;
 		}
-		state.data.cond.arg1 = xstrndup(p + 1, e1 - 1);
-		state.data.cond.arg2 = xstrndup(p + s2 + 1, e2 - s2 - 1);
+		state.data.cond.arg1 = astdup(p + 1, e1 - 1);
+		state.data.cond.arg2 = astdup(p + s2 + 1, e2 - s2 - 1);
 	} else {
 		parseerr(line, "malformed ifeq/ifneq arguments", p);
-		state.data.cond.arg1 = xstrndup("", 0);
-		state.data.cond.arg2 = xstrndup("", 0);
+		state.data.cond.arg1 = astdup("", 0);
+		state.data.cond.arg2 = astdup("", 0);
 	}
 	return state;
 }
@@ -704,10 +805,10 @@ parseassign(const struct PreLine *line, const char *s, size_t n, size_t base, st
 	state.data.assign.op = as.op;
 	state.data.assign.exported = 0;
 	state.data.assign.tspec = tspec;
-	state.data.assign.lhs = trimdup(s + base, as.pos - base);
-	state.data.assign.rhs = trimdup(s + as.pos + as.len, n - as.pos - as.len);
+	state.data.assign.lhs = atrimdup(s + base, as.pos - base);
+	state.data.assign.rhs = atrimdup(s + as.pos + as.len, n - as.pos - as.len);
 	if (tspec)
-		splitwords(&state.data.assign.targets, s, tend);
+		astsplitwords(&state.data.assign.targets, s, tend);
 	return state;
 }
 
@@ -726,7 +827,7 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon, int
 	state.loc.line1 = line->line1;
 	state.data.rule.dcolon = dcolon;
 
-	splitwords(&state.data.rule.targets, s, colon);
+	astsplitwords(&state.data.rule.targets, s, colon);
 
 	off = dcolon ? 2 : 1;
 	rhs = s + colon + off;
@@ -735,7 +836,7 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon, int
 	if (semi != (size_t)-1) {
 		recipe = trimdup(rhs + semi + 1, rhsn - semi - 1);
 		if (recipe[0]) {
-			addrecipe(&state.data.rule.recipes, recipe);
+			addrecipe_ast(&state.data.rule.recipes, recipe);
 			free(recipe);
 		} else {
 			free(recipe);
@@ -744,10 +845,10 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon, int
 	}
 	split = (size_t)findtop(rhs, rhsn, '|');
 	if (split != (size_t)-1) {
-		splitwords(&state.data.rule.prereqs, rhs, split);
-		splitwords(&state.data.rule.order_only, rhs + split + 1, rhsn - split - 1);
+		astsplitwords(&state.data.rule.prereqs, rhs, split);
+		astsplitwords(&state.data.rule.order_only, rhs + split + 1, rhsn - split - 1);
 	} else {
-		splitwords(&state.data.rule.prereqs, rhs, rhsn);
+		astsplitwords(&state.data.rule.prereqs, rhs, rhsn);
 	}
 	return state;
 }
@@ -761,7 +862,7 @@ parseexpr(const struct PreLine *line, const char *s)
 	state.kind = NODE_RAW;
 	state.loc.line0 = line->line0;
 	state.loc.line1 = line->line1;
-	state.data.raw.text = xstrndup(s, strlen(s));
+	state.data.raw.text = astdup(s, strlen(s));
 	return state;
 }
 
@@ -817,7 +918,7 @@ branchrule(struct NodeList *out, const struct Node *src, const struct PreLine *l
 	state.loc.line0 = line->line0;
 	state.loc.line1 = line->line1;
 	state.data.rule.dcolon = src->data.rule.dcolon;
-	addwords(&state.data.rule.targets, &src->data.rule.targets);
+	addwords_ast(&state.data.rule.targets, &src->data.rule.targets);
 	addnode(out, state);
 	return &out->v[out->n - 1];
 }
@@ -833,7 +934,7 @@ parsedefine(const struct Pre *pre, size_t *i, struct Node *out)
 
 	line = &pre->v[*i];
 	trim = trimdup(line->text, strlen(line->text));
-	name = trimdup(trim + strlen("define"), strlen(trim + strlen("define")));
+	name = atrimdup(trim + strlen("define"), strlen(trim + strlen("define")));
 	free(trim);
 
 	memset(out, 0, sizeof(*out));
@@ -866,7 +967,8 @@ parsedefine(const struct Pre *pre, size_t *i, struct Node *out)
 			if (depth == 0) {
 				out->loc.line1 = cur->line1;
 				(*i)++;
-				out->data.assign.rhs = body;
+				out->data.assign.rhs = astdup(body, bodylen);
+				free(body);
 				return 0;
 			}
 		} else {
@@ -937,7 +1039,8 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets)
 		state.kind = NODE_COMMENT;
 		state.loc.line0 = line->line0;
 		state.loc.line1 = line->line1;
-		state.data.raw.text = trim;
+		state.data.raw.text = astdup(trim, strlen(trim));
+		free(trim);
 		return state;
 	}
 	if (strncmp(trim, "ifeq(", 5) == 0 || strncmp(trim, "ifneq(", 6) == 0) {
@@ -1068,7 +1171,7 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 			if (last_rule) {
 				if (!ruleinlist(out, last_rule))
 					last_rule = branchrule(out, last_rule, line);
-				addrecipe(&last_rule->data.rule.recipes, line->text + 1);
+				addrecipe_ast(&last_rule->data.rule.recipes, line->text + 1);
 				last_rule->loc.line1 = line->line1;
 				(*i)++;
 				continue;
@@ -1185,14 +1288,19 @@ buildast(const char *path, const struct Pre *pre, struct Ast *ast)
 {
 	size_t i;
 	struct SpecialTargets targets;
+	int rc;
 
 	(void)path;
 	memset(ast, 0, sizeof(*ast));
+	arena_init(&ast->arena, 0);
+	g_ast_arena = &ast->arena;
 	parseerrs = 0;
 	deadlikemake = 0;
 	initspecialtargets(&targets);
 	i = 0;
-	if (parseblock(pre, &i, (struct NodeList *)ast, 0, &targets) < 0)
+	rc = parseblock(pre, &i, (struct NodeList *)ast, 0, &targets);
+	g_ast_arena = 0;
+	if (rc < 0)
 		return deadlikemake ? -2 : -1;
 	if (i < pre->n) {
 		char *trim;

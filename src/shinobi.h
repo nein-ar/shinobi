@@ -11,6 +11,13 @@
  * Ast: parsed nodes in source order with nested cond blocks
  */
 
+struct ArenaBlock;
+
+struct Arena {
+	struct ArenaBlock *head;
+	size_t block_size;
+};
+
 enum NodeKind {
 	NODE_BLANK,
 	NODE_COMMENT,
@@ -69,6 +76,7 @@ struct Pre {
 struct StrList {
 	char **v;
 	size_t n;
+	size_t cap;
 };
 
 struct SubMake {
@@ -92,6 +100,7 @@ struct Recipe {
 struct RecipeList {
 	struct Recipe *v;
 	size_t n;
+	size_t cap;
 };
 
 struct AssignNode {
@@ -126,6 +135,7 @@ struct Node;
 struct NodeList {
 	struct Node *v;
 	size_t n;
+	size_t cap;
 };
 
 struct CondNode {
@@ -152,6 +162,8 @@ struct Node {
 struct Ast {
 	struct Node *v;
 	size_t n;
+	size_t cap;
+	struct Arena arena;
 };
 
 struct RuleSet {
@@ -166,7 +178,7 @@ struct RuleSet {
 };
 
 struct Var {
-	char *name;
+	const char *name; /* interned */
 	char *val;
 	int simple;
 	enum Origin origin;
@@ -176,10 +188,11 @@ struct Var {
 struct Env {
 	struct Var *v;
 	size_t n;
+	size_t cap;
 };
 
 struct Target {
-	char *name;
+	const char *name; /* interned */
 	char *owner;
 	struct StrList prereqs;
 	struct StrList order_only;

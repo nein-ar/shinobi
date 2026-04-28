@@ -149,22 +149,30 @@ instack(const struct SubGraphStack *stack, const char *key)
 static char *
 subgraphkey(const struct SubGraph *sg)
 {
-	size_t i, n;
+	size_t i, n, pos, len;
 	char *key;
 
 	n = strlen(sg->cwd) + 1 + strlen(sg->makefile ? sg->makefile : "") + 1;
 	for (i = 0; i < sg->assigns.n; i++)
 		n += strlen(sg->assigns.v[i]) + 1;
 	key = xmalloc(n + 1);
-	key[0] = 0;
-	strcat(key, sg->cwd);
-	strcat(key, "|");
-	if (sg->makefile)
-		strcat(key, sg->makefile);
-	for (i = 0; i < sg->assigns.n; i++) {
-		strcat(key, "|");
-		strcat(key, sg->assigns.v[i]);
+	pos = 0;
+	len = strlen(sg->cwd);
+	memcpy(key + pos, sg->cwd, len);
+	pos += len;
+	key[pos++] = '|';
+	if (sg->makefile) {
+		len = strlen(sg->makefile);
+		memcpy(key + pos, sg->makefile, len);
+		pos += len;
 	}
+	for (i = 0; i < sg->assigns.n; i++) {
+		key[pos++] = '|';
+		len = strlen(sg->assigns.v[i]);
+		memcpy(key + pos, sg->assigns.v[i], len);
+		pos += len;
+	}
+	key[pos] = 0;
 	return key;
 }
 
@@ -225,8 +233,8 @@ scopegraph(struct Graph *graph, const char *prefix)
 		char *name;
 
 		name = rebaseword(prefix, graph->v[i].name);
-		free(graph->v[i].name);
-		graph->v[i].name = name;
+		graph->v[i].name = intern(name);
+		free(name);
 		free(graph->v[i].owner);
 		if (graph->v[i].defined || graph->v[i].recipes.n > 0 ||
 		    graph->v[i].prereqs.n > 0 || graph->v[i].order_only.n > 0)
@@ -249,7 +257,7 @@ mergetarget(struct Graph *graph, const struct Target *src)
 		graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
 		dst = &graph->v[graph->n++];
 		memset(dst, 0, sizeof(*dst));
-		dst->name = xstrdup(src->name);
+		dst->name = src->name;
 		if (src->owner)
 			dst->owner = xstrdup(src->owner);
 	} else if (!dst->owner && src->owner) {
@@ -404,11 +412,11 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 
 	for (i = 0; i < sg->graph.n; i++) {
 		size_t k;
-		char *tname;
+		const char *tname;
 		struct StrList prevgoals;
 
 		memset(&prevgoals, 0, sizeof(prevgoals));
-		tname = xstrdup(sg->graph.v[i].name);
+		tname = sg->graph.v[i].name;
 		for (k = 0; k < sg->graph.v[i].recipes.n;) {
 			struct Recipe *r;
 			struct SubGraph child;
@@ -444,7 +452,6 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			if (rc < 0) {
 				freesubgraph(&child);
 				freestrs(&prevgoals);
-				free(tname);
 				return -1;
 			}
 			/* remove the make invocation, we replace it with a graph*/
@@ -452,7 +459,6 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			if (resolvegoals(&child, &goals) < 0) {
 				freesubgraph(&child);
 				freestrs(&prevgoals);
-				free(tname);
 				return -1;
 			}
 			subgraphorder(&child.graph, child.prefix, &prevgoals);
@@ -460,7 +466,6 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 				freesubgraph(&child);
 				freestrs(&goals);
 				freestrs(&prevgoals);
-				free(tname);
 				return -1;
 			}
 			freestrs(&prevgoals);
@@ -470,7 +475,6 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			freesubgraph(&child);
 		}
 		freestrs(&prevgoals);
-		free(tname);
 	}
 	return 0;
 }
