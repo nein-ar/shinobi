@@ -245,6 +245,7 @@ main(int argc, char **argv)
 				if (i + 1 >= argc) {
 					fprintf(stderr, "specify a generator\n\n");
 					usage(stderr, argv[0]);
+					free(assigns);
 					return 2;
 				}
 			++i;
@@ -257,27 +258,32 @@ main(int argc, char **argv)
 				} else {
 					fprintf(stderr, "unknown generator: %s\n\n", argv[i]);
 					usage(stderr, argv[0]);
+					free(assigns);
 					return 2;
 				}
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
 			usage(stdout, argv[0]);
+			free(assigns);
 			return 0;
 			} else if (strcmp(argv[i], "-C") == 0) {
 				if (i + 1 >= argc) {
 					fprintf(stderr, "specify a directory\n\n");
 					usage(stderr, argv[0]);
+					free(assigns);
 					return 2;
 				}
 			++i;
 
 				if (chdir(argv[i]) != 0) {
 					fprintf(stderr, "failed to chdir to %s", argv[i]);
+					free(assigns);
 					return 2;
 				}
 			} else if (strcmp(argv[i], "-f") == 0) {
 				if (i + 1 >= argc) {
 					fprintf(stderr, "specify a file\n\n");
 					usage(stderr, argv[0]);
+					free(assigns);
 					return 2;
 				}
 			++i;
@@ -285,17 +291,23 @@ main(int argc, char **argv)
 		} else if (strcmp(argv[i], "-e") == 0) {
 			env_override = 1;
 			} else if (isvarassign(argv[i])) {
-				assigns = realloc(assigns, (nassigns + 1) * sizeof(assigns[0]));
-				if (!assigns) {
+				char **tmp;
+
+				tmp = realloc(assigns, (nassigns + 1) * sizeof(assigns[0]));
+				if (!tmp) {
 					fprintf(stderr, "out of memory\n");
+					free(assigns);
 					return 2;
 				}
+				assigns = tmp;
 				assigns[nassigns++] = argv[i];
 			} else if (argv[i][0] == '-') {
 				usage(stderr, argv[0]);
+				free(assigns);
 				return 2;
 			} else {
 				usage(stderr, argv[0]);
+				free(assigns);
 				return 2;
 			}
 	}

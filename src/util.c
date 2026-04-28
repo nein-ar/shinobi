@@ -255,8 +255,10 @@ loadmakefile(const char *path, char **path_out, char **src_out)
 			break;
 		}
 	}
-	if (!src)
+	if (!src) {
+		free(fullpath);
 		return -1;
+	}
 	*path_out = fullpath;
 	*src_out = src;
 	return 0;

@@ -8,6 +8,7 @@
 struct SubGraphStack {
 	char **v;
 	size_t n;
+	struct Arena arena;
 };
 
 static int
@@ -122,7 +123,7 @@ static void
 pushstack(struct SubGraphStack *stack, const char *key)
 {
 	stack->v = xrealloc(stack->v, (stack->n + 1) * sizeof(stack->v[0]));
-	stack->v[stack->n++] = xstrdup(key);
+	stack->v[stack->n++] = arena_strdup(&stack->arena, key);
 }
 
 static void
@@ -130,7 +131,6 @@ popstack(struct SubGraphStack *stack)
 {
 	if (!stack->n)
 		return;
-	free(stack->v[stack->n - 1]);
 	stack->n--;
 }
 
@@ -585,15 +585,18 @@ buildsubgraph(struct SubGraph *sg)
 	int rc;
 
 	memset(&stack, 0, sizeof(stack));
+	arena_init(&stack.arena, 0);
 	if (!sg->cwd)
 		sg->cwd = getcwddup();
 	rc = buildsubgraph0(sg, &stack);
 	if (rc < 0) {
 		while (stack.n)
 			popstack(&stack);
+		arena_free(&stack.arena);
 		free(stack.v);
 		return rc;
 	}
+	arena_free(&stack.arena);
 	free(stack.v);
 	return 0;
 }
