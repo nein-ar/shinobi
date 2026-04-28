@@ -236,8 +236,7 @@ scopegraph(struct Graph *graph, const char *prefix)
 		graph->v[i].name = intern(name);
 		free(name);
 		free(graph->v[i].owner);
-		if (graph->v[i].defined || graph->v[i].recipes.n > 0 ||
-		    graph->v[i].prereqs.n > 0 || graph->v[i].order_only.n > 0)
+		if (graph->v[i].defined || graph->v[i].recipes.n > 0)
 			graph->v[i].owner = xstrdup(prefix);
 		else
 			graph->v[i].owner = 0;
@@ -263,11 +262,13 @@ mergetarget(struct Graph *graph, const struct Target *src)
 	} else if (!dst->owner && src->owner) {
 		dst->owner = xstrdup(src->owner);
 	} else if (dst->owner && src->owner && !sameprefix(dst->owner, src->owner)) {
-		fprintf(stderr, "target `%s' crosses subgraph ownership (%s vs %s)\n",
-		        src->name,
-		        dst->owner ? dst->owner : ".",
-		        src->owner ? src->owner : ".");
-		return -1;
+		/*
+		 * shared targets like ../lib/libzstd.a may be referenced from
+		 * multiple sibling subgraphs; if that happens, treat the
+		 * target as shared instead of attributing it to one owner and erroring.
+		 */
+		free(dst->owner);
+		dst->owner = 0;
 	} else if (dst->defined && src->defined && dst->dcolon != src->dcolon) {
 		fprintf(stderr, "target file `%s' has both : and :: entries, i can't handle that!\n", dst->name);
 		return -1;
