@@ -31,9 +31,9 @@ FMTSRCS = $(SRCS) \
 
 OBJS = $(SRCS:.c=.o)
 
-CC = clang
-CFLAGS = -O2 -Wall -Wextra -pedantic -Isrc -Ibackends
-CPPFLAGS =
+CC = cc
+CFLAGS = -O2 -Wall -Wextra -pedantic
+CPPFLAGS = -Isrc -Ibackends
 LDFLAGS = -static
 
 all: $(BIN)
