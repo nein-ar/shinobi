@@ -277,7 +277,7 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	fp = fopen(path, "w");
 	if (!fp)
 		return -1;
-
+	fprintf(fp, "# this file was generated from a makefile by shinobi\n");
 	ruleid = 0;
 	rules = 0;
 	nrules = 0;
