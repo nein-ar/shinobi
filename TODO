@@ -10,12 +10,14 @@ targets:
  a lot more, these are just high-priority
 
 functions:
- i did everything that used to be here. 
- there are still more missing functions, i just cant be bothered to list them.
-
+ abspath
+ realpath
+ more...
+ 
 directives
  undefine
  unexport
+ vpath
 
 
 
