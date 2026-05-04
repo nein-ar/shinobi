@@ -142,15 +142,25 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	copyenv(&t->env, &env);
 
 	for (i = 0; i < rule->prereqs.n; i++) {
+		struct Env penv;
+		struct EvalCtx pctx;
+
 		if (strchr(rule->prereqs.v[i], '%'))
 			continue;
-		if (!findtarget(gs->graph, rule->prereqs.v[i])) {
+		t = findtarget(gs->graph, rule->prereqs.v[i]);
+		if (!t) {
 			gs->graph->v = xrealloc(gs->graph->v, (gs->graph->n + 1) * sizeof(gs->graph->v[0]));
 			t = &gs->graph->v[gs->graph->n++];
 			memset(t, 0, sizeof(*t));
 			t->name = intern(rule->prereqs.v[i]);
-			copyenv(&t->env, &env);
 		}
+		memset(&penv, 0, sizeof(penv));
+		memset(&pctx, 0, sizeof(pctx));
+		pctx.env = &penv;
+		targetenv(gs, &pctx, &env, t->name);
+		freeenv(&t->env);
+		copyenv(&t->env, pctx.env);
+		freeenv(&penv);
 	}
 	freeenv(&env);
 }
