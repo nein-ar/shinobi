@@ -58,6 +58,51 @@ copyenv(struct Env *dst, const struct Env *src)
 	dst->cap = src->n;
 }
 
+static char *
+runshellassign(const char *cmd)
+{
+	FILE *fp;
+	char buf[4096];
+	char *out;
+	size_t len, cap, nread, i;
+
+	fp = popen(cmd, "r");
+	if (!fp)
+		return xstrdup("");
+
+	cap = 64;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+
+	while ((nread = fread(buf, 1, sizeof(buf), fp)) > 0) {
+		if (len + nread + 1 > cap) {
+			while (cap < len + nread + 1)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		memcpy(out + len, buf, nread);
+		len += nread;
+	}
+	out[len] = 0;
+	pclose(fp);
+	if (len > 0 && out[len - 1] == '\n') {
+		len--;
+		if (len > 0 && out[len - 1] == '\r')
+			len--;
+		out[len] = 0;
+	} else if (len > 0 && out[len - 1] == '\r') {
+		len--;
+		out[len] = 0;
+	}
+
+	for (i = 0; i < len; i++) {
+		if (out[i] == '\n' || out[i] == '\r')
+			out[i] = ' ';
+	}
+	return out;
+}
+
 void
 evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 {
@@ -97,7 +142,10 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 			v->exported = 1;
 		break;
 	case ASSIGN_BANG_EQ:
-		envsetvar(env, in->lhs, expandstr(ctx, in->rhs), 1, o, in->exported);
+		rhs = expandstr(ctx, in->rhs);
+		joined = runshellassign(rhs);
+		free(rhs);
+		envsetvar(env, in->lhs, joined, 1, o, in->exported);
 		break;
 	}
 }
