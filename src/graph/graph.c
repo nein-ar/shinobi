@@ -3,6 +3,7 @@
 #include "posix.h"
 #include "gnu/pattern.h"
 
+#include <glob.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -107,6 +108,45 @@ targetenv(struct GraphState *gs, struct EvalCtx *ctx, const struct Env *base, co
 	applytassigns(gs, ctx, name);
 }
 
+static int
+hasglobmeta(const char *s)
+{
+	size_t i;
+
+	for (i = 0; s[i]; i++) {
+		if (s[i] == '\\' && s[i + 1]) {
+			i++;
+			continue;
+		}
+		if (s[i] == '*' || s[i] == '?' || s[i] == '[')
+			return 1;
+	}
+	return 0;
+}
+
+static void
+addglobword(struct StrList *out, const char *s)
+{
+	glob_t g;
+	size_t i;
+	int rc;
+
+	if (!hasglobmeta(s)) {
+		addstr(out, s);
+		return;
+	}
+
+	memset(&g, 0, sizeof(g));
+	rc = glob(s, 0, 0, &g);
+	if (rc == 0 && g.gl_pathc > 0) {
+		for (i = 0; i < g.gl_pathc; i++)
+			addstr(out, g.gl_pathv[i]);
+	} else {
+		addstr(out, s);
+	}
+	globfree(&g);
+}
+
 /* add an explicit target rule to the graph, and add all
  * non-pattern prereqs also as placeholder nodes. later
  * we discorver how to build them if they need to be built */
@@ -117,8 +157,12 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	struct Target *t;
 	struct Env env;
 	struct EvalCtx ctx;
+	struct StrList prereqs;
+	struct StrList order_only;
 
 	memset(&ctx, 0, sizeof(ctx));
+	memset(&prereqs, 0, sizeof(prereqs));
+	memset(&order_only, 0, sizeof(order_only));
 	ctx.env = &env;
 
 	t = findtarget(gs->graph, name);
@@ -134,25 +178,29 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	}
 	t->defined = 1;
 	t->dcolon = rule->dcolon;
-	addwords(&t->prereqs, &rule->prereqs);
-	addwords(&t->order_only, &rule->order_only);
+	for (i = 0; i < rule->prereqs.n; i++)
+		addglobword(&prereqs, rule->prereqs.v[i]);
+	for (i = 0; i < rule->order_only.n; i++)
+		addglobword(&order_only, rule->order_only.v[i]);
+	addwords(&t->prereqs, &prereqs);
+	addwords(&t->order_only, &order_only);
 	targetenv(gs, &ctx, t->env.n ? &t->env : 0, name);
 	addrecipes(&t->recipes, &rule->recipes);
 	freeenv(&t->env);
 	copyenv(&t->env, &env);
 
-	for (i = 0; i < rule->prereqs.n; i++) {
+	for (i = 0; i < prereqs.n; i++) {
 		struct Env penv;
 		struct EvalCtx pctx;
 
-		if (strchr(rule->prereqs.v[i], '%'))
+		if (strchr(prereqs.v[i], '%'))
 			continue;
-		t = findtarget(gs->graph, rule->prereqs.v[i]);
+		t = findtarget(gs->graph, prereqs.v[i]);
 		if (!t) {
 			gs->graph->v = xrealloc(gs->graph->v, (gs->graph->n + 1) * sizeof(gs->graph->v[0]));
 			t = &gs->graph->v[gs->graph->n++];
 			memset(t, 0, sizeof(*t));
-			t->name = intern(rule->prereqs.v[i]);
+			t->name = intern(prereqs.v[i]);
 		}
 		memset(&penv, 0, sizeof(penv));
 		memset(&pctx, 0, sizeof(pctx));
@@ -162,6 +210,8 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 		copyenv(&t->env, pctx.env);
 		freeenv(&penv);
 	}
+	freestrs(&prereqs);
+	freestrs(&order_only);
 	freeenv(&env);
 }
 static void

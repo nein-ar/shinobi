@@ -230,6 +230,28 @@ static char *expandvarref(struct EvalCtx *ctx, const char *s, size_t n);
 static char *expandref(struct EvalCtx *ctx, const char *s, size_t n);
 
 static char *
+autoprereqsval(const struct StrList *prereqs, char kind)
+{
+	if (kind == '+')
+		return joinstrs(prereqs, " ");
+
+	{
+		size_t i;
+		struct StrList uniq;
+		char *joined;
+
+		memset(&uniq, 0, sizeof(uniq));
+		for (i = 0; i < prereqs->n; i++) {
+			if (!hasword(&uniq, prereqs->v[i]))
+				addstr(&uniq, prereqs->v[i]);
+		}
+		joined = joinstrs(&uniq, " ");
+		freestrs(&uniq);
+		return joined;
+	}
+}
+
+static char *
 expandname(struct EvalCtx *ctx, const char *s)
 {
 	size_t i, j, n;
@@ -264,7 +286,7 @@ expandname(struct EvalCtx *ctx, const char *s)
 		    ctx->auto_prereqs) {
 			char *joined;
 
-			joined = joinstrs(ctx->auto_prereqs, " ");
+			joined = autoprereqsval(ctx->auto_prereqs, s[i + 1]);
 			bufappend(&out, joined);
 			free(joined);
 			i++;
@@ -555,7 +577,33 @@ expandstr(struct EvalCtx *ctx, const char *s)
 			continue;
 		}
 		if (s[i + 1] != '(' && s[i + 1] != '{') {
-			/* leave automatic variables for expandauto and translateauto */
+			if (s[i + 1] == '@' && ctx->auto_target) {
+				bufappend(&out, ctx->auto_target);
+				i++;
+				continue;
+			}
+			if (s[i + 1] == '<' && ctx->auto_prereqs) {
+				if (ctx->auto_prereqs->n > 0)
+					bufappend(&out, ctx->auto_prereqs->v[0]);
+				i++;
+				continue;
+			}
+			if ((s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') &&
+			    ctx->auto_prereqs) {
+				char *joined;
+
+				joined = autoprereqsval(ctx->auto_prereqs, s[i + 1]);
+				bufappend(&out, joined);
+				free(joined);
+				i++;
+				continue;
+			}
+			if (s[i + 1] == '*' && ctx->auto_stem) {
+				bufappend(&out, ctx->auto_stem);
+				i++;
+				continue;
+			}
+			/* leave unresolved automatic vars for later translation */
 			if (s[i + 1] == '@' || s[i + 1] == '<' || s[i + 1] == '^' ||
 			    s[i + 1] == '+' || s[i + 1] == '?' || s[i + 1] == '*' ||
 			    s[i + 1] == '%') {
