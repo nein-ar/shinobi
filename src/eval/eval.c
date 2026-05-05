@@ -316,7 +316,10 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 		}
 	}
 	if (out)
+		addwords(&out->phony, &targets.phony);
+	if (out)
 		out->posix = targets.posix;
+	freestrs(&targets.phony);
 	return 0;
 }
 
@@ -396,6 +399,7 @@ freeruleset(struct RuleSet *ruleset)
 	freeassigns(ruleset->vars, ruleset->nvars);
 	freeassigns(ruleset->tvars, ruleset->ntvars);
 	freerules(ruleset->rules, ruleset->nrules);
+	freestrs(&ruleset->phony);
 	memset(ruleset, 0, sizeof(*ruleset));
 }
 

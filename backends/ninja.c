@@ -278,6 +278,7 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	if (!fp)
 		return -1;
 	fprintf(fp, "# this file was generated from a makefile by shinobi\n");
+	fprintf(fp, "build __shin_always_build__: phony\n\n");
 	ruleid = 0;
 	rules = 0;
 	nrules = 0;
@@ -305,6 +306,8 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 				free(cmd);
 			}
 			fprintf(fp, "build %s: r%d", graph->v[i].name, id);
+			if (graph->v[i].phony)
+				fprintf(fp, " __shin_always_build__");
 			for (j = 0; j < graph->v[i].prereqs.n; j++)
 				fprintf(fp, " %s", graph->v[i].prereqs.v[j]);
 			if (graph->v[i].order_only.n) {
@@ -315,6 +318,8 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			fprintf(fp, "\n\n");
 		} else if (graph->v[i].defined || graph->v[i].prereqs.n > 0 || graph->v[i].order_only.n > 0) {
 			fprintf(fp, "build %s: phony", graph->v[i].name);
+			if (graph->v[i].phony)
+				fprintf(fp, " __shin_always_build__");
 			for (j = 0; j < graph->v[i].prereqs.n; j++)
 				fprintf(fp, " %s", graph->v[i].prereqs.v[j]);
 			if (graph->v[i].order_only.n) {

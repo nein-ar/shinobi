@@ -23,6 +23,7 @@ struct EvalCtx {
 
 struct SpecialTargets {
 	int posix;
+	struct StrList phony;
 	char recipeprefix;
 };
 

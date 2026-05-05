@@ -7,6 +7,7 @@ void
 initspecialtargets(struct SpecialTargets *targets)
 {
 	targets->posix = 0;
+	memset(&targets->phony, 0, sizeof(targets->phony));
 	targets->recipeprefix = '\t';
 }
 
@@ -26,8 +27,17 @@ updatespecialassign(struct SpecialTargets *targets, const char *lhs, const char 
 int
 handlespecialrule(struct SpecialTargets *targets, const struct RuleNode *rule)
 {
+	size_t i;
+
 	if (rule->targets.n == 1 && strcmp(rule->targets.v[0], ".POSIX") == 0) {
 		targets->posix = 1;
+		return 1;
+	}
+	if (rule->targets.n == 1 && strcmp(rule->targets.v[0], ".PHONY") == 0) {
+		for (i = 0; i < rule->prereqs.n; i++) {
+			if (!hasword(&targets->phony, rule->prereqs.v[i]))
+				addstr(&targets->phony, rule->prereqs.v[i]);
+		}
 		return 1;
 	}
 	return 0;

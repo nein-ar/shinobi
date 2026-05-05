@@ -173,6 +173,7 @@ struct RuleSet {
 	size_t ntvars;
 	struct RuleNode *rules;
 	size_t nrules;
+	struct StrList phony;
 	int posix;
 	int envoverride;
 };
@@ -200,6 +201,7 @@ struct Target {
 	struct Env env;
 	int dcolon;
 	int defined;
+	int phony;
 };
 
 struct SubGraph;

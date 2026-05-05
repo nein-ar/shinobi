@@ -21,6 +21,7 @@ struct TAssign {
 struct GraphState {
 	struct Graph *graph;
 	struct Env env;
+	const struct StrList *phony;
 	const struct RuleNode *rules;
 	size_t nrules;
 	struct PatRules patterns;
@@ -178,6 +179,8 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	}
 	t->defined = 1;
 	t->dcolon = rule->dcolon;
+	if (hasword(gs->phony, name))
+		t->phony = 1;
 	for (i = 0; i < rule->prereqs.n; i++)
 		addglobword(&prereqs, rule->prereqs.v[i]);
 	for (i = 0; i < rule->order_only.n; i++)
@@ -202,6 +205,8 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 			memset(t, 0, sizeof(*t));
 			t->name = intern(prereqs.v[i]);
 		}
+		if (hasword(gs->phony, t->name))
+			t->phony = 1;
 		memset(&penv, 0, sizeof(penv));
 		memset(&pctx, 0, sizeof(pctx));
 		pctx.env = &penv;
@@ -244,6 +249,7 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 	memset(&gs, 0, sizeof(gs));
 	memset(&ctx, 0, sizeof(ctx));
 	gs.graph = graph;
+	gs.phony = &ruleset->phony;
 	seedenv(&gs.env, ruleset->posix, ruleset->envoverride);
 	gs.rules = ruleset->rules;
 	gs.nrules = ruleset->nrules;
@@ -320,6 +326,8 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 					nt = &graph->v[graph->n++];
 					memset(nt, 0, sizeof(*nt));
 					nt->name = intern(prereq);
+					if (hasword(gs.phony, nt->name))
+						nt->phony = 1;
 					t = &graph->v[i];
 				}
 			}
