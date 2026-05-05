@@ -28,6 +28,19 @@ sameprefix(const char *a, const char *b)
 }
 
 static int
+isunderprefix(const char *prefix, const char *name)
+{
+	size_t n;
+
+	if (isempty(prefix))
+		return 1;
+	n = strlen(prefix);
+	if (strncmp(name, prefix, n) != 0)
+		return 0;
+	return name[n] == 0 || name[n] == '/';
+}
+
+static int
 samelist(const struct StrList *a, const struct StrList *b)
 {
 	size_t i;
@@ -117,6 +130,39 @@ resolvegoals(const struct SubGraph *sg, struct StrList *out)
 	}
 	fprintf(stderr, "submake has no default target\n");
 	return -1;
+}
+
+static void
+markreachable(const struct Graph *graph, const char *name, unsigned char *seen)
+{
+	const struct Target *t;
+	size_t i, idx;
+
+	t = findctarget(graph, name);
+	if (!t)
+		return;
+	idx = (size_t)(t - graph->v);
+	if (seen[idx])
+		return;
+	seen[idx] = 1;
+	for (i = 0; i < t->prereqs.n; i++)
+		markreachable(graph, t->prereqs.v[i], seen);
+	for (i = 0; i < t->order_only.n; i++)
+		markreachable(graph, t->order_only.v[i], seen);
+}
+
+static int
+allsubmake(const struct Target *t)
+{
+	size_t i;
+
+	if (!t || t->recipes.n == 0)
+		return 0;
+	for (i = 0; i < t->recipes.n; i++) {
+		if (!t->recipes.v[i].submake)
+			return 0;
+	}
+	return 1;
 }
 
 static void
@@ -236,7 +282,8 @@ scopegraph(struct Graph *graph, const char *prefix)
 		graph->v[i].name = intern(name);
 		free(name);
 		free(graph->v[i].owner);
-		if (graph->v[i].defined || graph->v[i].recipes.n > 0)
+		if ((graph->v[i].defined || graph->v[i].recipes.n > 0) &&
+		    isunderprefix(prefix, graph->v[i].name))
 			graph->v[i].owner = xstrdup(prefix);
 		else
 			graph->v[i].owner = 0;
@@ -370,6 +417,7 @@ mergechildgraph(struct SubGraph *parent,
                 const struct StrList *goals)
 {
 	struct SubGraph *known;
+	unsigned char *reachable;
 	struct Target *t;
 	size_t i;
 
@@ -380,10 +428,19 @@ mergechildgraph(struct SubGraph *parent,
 		return -1;
 	}
 	if (!known) {
+		reachable = xmalloc(child->graph.n ? child->graph.n : 1);
+		memset(reachable, 0, child->graph.n ? child->graph.n : 1);
+		for (i = 0; i < goals->n; i++)
+			markreachable(&child->graph, goals->v[i], reachable);
 		for (i = 0; i < child->graph.n; i++) {
-			if (mergetarget(&parent->graph, &child->graph.v[i]) < 0)
+			if (!reachable[i])
+				continue;
+			if (mergetarget(&parent->graph, &child->graph.v[i]) < 0) {
+				free(reachable);
 				return -1;
+			}
 		}
+		free(reachable);
 	}
 	t = findtarget(&parent->graph, tname);
 	if (!t) {
@@ -409,12 +466,34 @@ static int buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack);
 static int
 expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 {
-	size_t i;
+	struct StrList roots;
+	unsigned char *reachable;
+	size_t i, n;
 
+	if (resolvegoals(sg, &roots) < 0)
+		return -1;
 	for (i = 0; i < sg->graph.n; i++) {
+		if (!targetownedby(&sg->graph.v[i], sg->prefix))
+			continue;
+		if (!sg->graph.v[i].phony && !allsubmake(&sg->graph.v[i]))
+			continue;
+		if (!hasword(&roots, sg->graph.v[i].name))
+			addstr(&roots, sg->graph.v[i].name);
+	}
+	n = sg->graph.n;
+	reachable = xmalloc(n ? n : 1);
+	memset(reachable, 0, n ? n : 1);
+	for (i = 0; i < roots.n; i++)
+		markreachable(&sg->graph, roots.v[i], reachable);
+	freestrs(&roots);
+
+	for (i = 0; i < n; i++) {
 		size_t k;
 		const char *tname;
 		struct StrList prevgoals;
+
+		if (!reachable[i])
+			continue;
 
 		memset(&prevgoals, 0, sizeof(prevgoals));
 		tname = sg->graph.v[i].name;
@@ -440,14 +519,32 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			addwords(&child.goals, &r->sm.goals);
 			if (strcmp(child.cwd, sg->cwd) == 0 &&
 			    (!child.makefile || strcmp(child.makefile, sg->makefile) == 0)) {
-				fprintf(stderr, "cannot expand recursive submake graph: %s\n",
-				        r->body);
 				freesubgraph(&child);
-				freestrs(&prevgoals);
-				return -1;
+				k++;
+				continue;
 			}
 			rc = buildsubgraph0(&child, stack);
 			if (rc > 0) {
+				struct SubGraph *known;
+
+				known = sameprefix(sg->prefix, child.prefix) ? 0 : findgraphsub(&sg->graph, child.prefix);
+				if (known && sameinvocation(known, &child) && child.goals.n > 0) {
+					size_t gi;
+					struct Target *pt;
+
+					removerecipe(&sg->graph.v[i].recipes, k);
+					pt = findtarget(&sg->graph, tname);
+					for (gi = 0; pt && gi < child.goals.n; gi++) {
+						char *gname;
+
+						gname = rebaseword(child.prefix, child.goals.v[gi]);
+						if (!hasword(&pt->prereqs, gname))
+							addstr(&pt->prereqs, gname);
+						free(gname);
+					}
+					freesubgraph(&child);
+					continue;
+				}
 				freesubgraph(&child);
 				k++;
 				continue;
@@ -455,6 +552,7 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			if (rc < 0) {
 				freesubgraph(&child);
 				freestrs(&prevgoals);
+				free(reachable);
 				return -1;
 			}
 			/* remove the make invocation, we replace it with a graph*/
@@ -462,6 +560,7 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			if (resolvegoals(&child, &goals) < 0) {
 				freesubgraph(&child);
 				freestrs(&prevgoals);
+				free(reachable);
 				return -1;
 			}
 			subgraphorder(&child.graph, child.prefix, &prevgoals);
@@ -469,6 +568,7 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 				freesubgraph(&child);
 				freestrs(&goals);
 				freestrs(&prevgoals);
+				free(reachable);
 				return -1;
 			}
 			freestrs(&prevgoals);
@@ -479,6 +579,7 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 		}
 		freestrs(&prevgoals);
 	}
+	free(reachable);
 	return 0;
 }
 

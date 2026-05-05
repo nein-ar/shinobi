@@ -88,43 +88,18 @@ joinrecipes(const struct Target *t)
 	size_t i;
 	struct StrList bodies;
 	char *s;
-	char *prefix;
-	size_t nprefix;
-	int strip_prefix;
 
 	memset(&bodies, 0, sizeof(bodies));
-	prefix = 0;
-	nprefix = 0;
-	strip_prefix = 0;
-	if (t->owner && t->owner[0]) {
-		prefix = cat3("cd ", t->owner, " && ");
-		nprefix = strlen(prefix);
-		strip_prefix = 1;
-		for (i = 0; i < t->recipes.n; i++) {
-			if (strncmp(t->recipes.v[i].body, prefix, nprefix) != 0) {
-				strip_prefix = 0;
-				break;
-			}
-		}
-	}
 	for (i = 0; i < t->recipes.n; i++) {
-		const char *body;
+		char *body;
 
-		body = t->recipes.v[i].body;
-		if (strip_prefix)
-			body += nprefix;
+		body = cat3("( ", t->recipes.v[i].body, " )");
 		bodies.v = xrealloc(bodies.v, (bodies.n + 1) * sizeof(bodies.v[0]));
-		bodies.v[bodies.n++] = (char *)body;
+		bodies.v[bodies.n++] = body;
 	}
 	s = joinstrs(&bodies, " && ");
-	if (strip_prefix) {
-		char *tmp;
-
-		tmp = cat3(prefix, s, "");
-		free(s);
-		s = tmp;
-	}
-	free(prefix);
+	for (i = 0; i < bodies.n; i++)
+		free(bodies.v[i]);
 	free(bodies.v);
 	return s;
 }
@@ -316,7 +291,11 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 				for (j = 0; j < graph->v[i].order_only.n; j++)
 					fprintf(fp, " %s", graph->v[i].order_only.v[j]);
 			}
-			fprintf(fp, "\n\n");
+			fprintf(fp, "\n");
+			if (prefix && prefix[0])
+				fprintf(fp, "  description = [%s] build %s\n\n", prefix, graph->v[i].name);
+			else
+				fprintf(fp, "  description = build %s\n\n", graph->v[i].name);
 		} else if (graph->v[i].defined || graph->v[i].prereqs.n > 0 || graph->v[i].order_only.n > 0) {
 			fprintf(fp, "build %s: phony", graph->v[i].name);
 			if (graph->v[i].phony)

@@ -6,33 +6,81 @@
 
 /* recursive make handling */
 
+static void
+tokview(const char *s, const char **out, size_t *n)
+{
+	const char *p;
+	size_t len;
+
+	p = s;
+	while (*p == '(')
+		p++;
+	len = strlen(p);
+	while (len > 0 && (p[len - 1] == ')' || p[len - 1] == ';'))
+		len--;
+	*out = p;
+	*n = len;
+}
+
+static int
+tokeq(const char *s, const char *lit)
+{
+	const char *p;
+	size_t n, ln;
+
+	tokview(s, &p, &n);
+	ln = strlen(lit);
+	return n == ln && strncmp(p, lit, n) == 0;
+}
+
+static char *
+tokdup(const char *s)
+{
+	const char *p;
+	size_t n;
+
+	tokview(s, &p, &n);
+	return xstrndup(p, n);
+}
+
 static int
 ismakevarref(const char *s)
 {
+	const char *p;
 	char close;
 	size_t n;
 
-	if (!s || s[0] != '$')
+	if (!s)
 		return 0;
-	if (s[1] != '(' && s[1] != '{')
+	tokview(s, &p, &n);
+	if (n == 0 || p[0] != '$')
 		return 0;
-	n = strlen(s);
 	if (n != 7)
 		return 0;
-	close = s[1] == '(' ? ')' : '}';
-	return strncmp(s + 2, "MAKE", 4) == 0 && s[6] == close && s[7] == 0;
+	if (p[1] != '(' && p[1] != '{')
+		return 0;
+	close = p[1] == '(' ? ')' : '}';
+	return strncmp(p + 2, "MAKE", 4) == 0 && p[6] == close;
 }
 
 static int
 ismaketoken(const char *s)
 {
+	const char *p;
 	const char *base;
+	size_t n;
+	int ok;
+	char *tmp;
 
 	if (ismakevarref(s))
 		return 1;
-	base = strrchr(s, '/');
-	base = base ? base + 1 : s;
-	return strcmp(base, "make") == 0 || strcmp(base, "gmake") == 0;
+	tokview(s, &p, &n);
+	tmp = xstrndup(p, n);
+	base = strrchr(tmp, '/');
+	base = base ? base + 1 : tmp;
+	ok = strcmp(base, "make") == 0 || strcmp(base, "gmake") == 0;
+	free(tmp);
+	return ok;
 }
 
 static int
@@ -170,7 +218,7 @@ parsesubmake(struct SubMake *dst, const char *cmd)
 	makeprog = 0;
 	tokenizecmd(&toks, cmd);
 	start = 0;
-	if (toks.n >= 3 && strcmp(toks.v[0], "cd") == 0 && strcmp(toks.v[2], "&&") == 0) {
+	if (toks.n >= 3 && tokeq(toks.v[0], "cd") && tokeq(toks.v[2], "&&")) {
 		cddir = toks.v[1];
 		start = 3;
 	}
@@ -179,65 +227,79 @@ parsesubmake(struct SubMake *dst, const char *cmd)
 		return 0;
 	}
 	makeprog = toks.v[start];
-	dst->makeprog = xstrdup(makeprog);
+	dst->makeprog = tokdup(makeprog);
 	if (cddir)
-		dst->dir = xstrdup(cddir);
+		dst->dir = tokdup(cddir);
 	for (i = start + 1; i < toks.n; i++) {
 		const char *tok;
+		char *ntok;
 
 		tok = toks.v[i];
-		if (strcmp(tok, "&&") == 0)
+		ntok = tokdup(tok);
+		if (strcmp(ntok, "&&") == 0) {
+			free(ntok);
 			break;
-		if ((strcmp(tok, "-C") == 0 || strcmp(tok, "--directory") == 0) && i + 1 < toks.n) {
-			addstr(&dst->flags, tok);
+ 		}
+		if ((strcmp(ntok, "-C") == 0 || strcmp(ntok, "--directory") == 0) && i + 1 < toks.n) {
+			addstr(&dst->flags, ntok);
 			free(dst->dir);
-			dst->dir = xstrdup(toks.v[++i]);
+			dst->dir = tokdup(toks.v[++i]);
+			free(ntok);
 			continue;
 		}
-		if (strncmp(tok, "-C", 2) == 0 && tok[2]) {
+		if (strncmp(ntok, "-C", 2) == 0 && ntok[2]) {
 			addstr(&dst->flags, "-C");
 			free(dst->dir);
-			dst->dir = xstrdup(tok + 2);
+			dst->dir = xstrdup(ntok + 2);
+			free(ntok);
 			continue;
 		}
-		if (strncmp(tok, "--directory=", 12) == 0) {
+		if (strncmp(ntok, "--directory=", 12) == 0) {
 			addstr(&dst->flags, "--directory");
 			free(dst->dir);
-			dst->dir = xstrdup(tok + 12);
+			dst->dir = xstrdup(ntok + 12);
+			free(ntok);
 			continue;
 		}
-		if ((strcmp(tok, "-f") == 0 || strcmp(tok, "--file") == 0) && i + 1 < toks.n) {
-			addstr(&dst->flags, tok);
+		if ((strcmp(ntok, "-f") == 0 || strcmp(ntok, "--file") == 0) && i + 1 < toks.n) {
+			addstr(&dst->flags, ntok);
 			free(dst->makefile);
-			dst->makefile = xstrdup(toks.v[++i]);
+			dst->makefile = tokdup(toks.v[++i]);
+			free(ntok);
 			continue;
 		}
-		if (strncmp(tok, "-f", 2) == 0 && tok[2]) {
+		if (strncmp(ntok, "-f", 2) == 0 && ntok[2]) {
 			addstr(&dst->flags, "-f");
 			free(dst->makefile);
-			dst->makefile = xstrdup(tok + 2);
+			dst->makefile = xstrdup(ntok + 2);
+			free(ntok);
 			continue;
 		}
-		if (strncmp(tok, "--file=", 7) == 0) {
+		if (strncmp(ntok, "--file=", 7) == 0) {
 			addstr(&dst->flags, "--file");
 			free(dst->makefile);
-			dst->makefile = xstrdup(tok + 7);
+			dst->makefile = xstrdup(ntok + 7);
+			free(ntok);
 			continue;
 		}
-		if (flagsarg(tok) && i + 1 < toks.n) {
-			addstr(&dst->flags, tok);
+		if (flagsarg(ntok) && i + 1 < toks.n) {
+			addstr(&dst->flags, ntok);
 			i++;
+			free(ntok);
 			continue;
 		}
-		if (tok[0] == '-') {
-			addstr(&dst->flags, tok);
+		if (ntok[0] == '-') {
+			addstr(&dst->flags, ntok);
+			free(ntok);
 			continue;
 		}
-		if (isassignment(tok)) {
-			addstr(&dst->assigns, tok);
+		if (isassignment(ntok)) {
+			addstr(&dst->assigns, ntok);
+			free(ntok);
 			continue;
 		}
-		addstr(&dst->goals, tok);
+		addstr(&dst->goals, ntok);
+		free(ntok);
 	}
 	freetoks(&toks);
 	return 1;

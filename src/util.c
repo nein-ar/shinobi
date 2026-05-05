@@ -462,13 +462,28 @@ const struct Target *
 defaulttarget(const struct Graph *graph, const char *owner)
 {
 	const struct Target *all;
+	const char *base;
+	char *ownedall;
 	size_t i;
 
-	all = findctarget(graph, "all");
+	ownedall = 0;
+	if (owner && owner[0]) {
+		ownedall = cat3(owner, "/", "all");
+		all = findctarget(graph, ownedall);
+		free(ownedall);
+	} else {
+		all = findctarget(graph, "all");
+	}
 	if (targetownedby(all, owner))
 		return all;
 	for (i = 0; i < graph->n; i++) {
 		if (!targetownedby(&graph->v[i], owner))
+			continue;
+		base = strrchr(graph->v[i].name, '/');
+		base = base ? base + 1 : graph->v[i].name;
+		if (base[0] == '.')
+			continue;
+		if (strcmp(base, "_PHONY") == 0)
 			continue;
 		if (graph->v[i].name == intern("clean") || graph->v[i].name == intern("fmt"))
 			continue;
