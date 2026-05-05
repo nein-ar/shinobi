@@ -334,8 +334,6 @@ main(int argc, char **argv)
 
 			rc = parse(path, src, &ast);
 			if (rc < 0) {
-				if (rc != -2)
-					fprintf(stderr, "parse error in %s\n", path);
 				free(assigns);
 				free(pathbuf);
 				free(src);
@@ -355,8 +353,7 @@ main(int argc, char **argv)
 				}
 			}
 		}
-			if (eval(&ast, 0, env_override, &rs) < 0) {
-				fprintf(stderr, "eval error in %s\n", path);
+			if (eval(path, &ast, 0, env_override, &rs) < 0) {
 				free(assigns);
 				freeast(&ast);
 				free(pathbuf);
@@ -380,8 +377,6 @@ main(int argc, char **argv)
 
 		rc = buildsubgraph(&sg);
 		if (rc < 0) {
-			if (rc != -2)
-				fprintf(stderr, "graph error in %s\n", path ? path : "(default)");
 			free(pathbuf);
 			freesubgraph(&sg);
 			return rc == -2 ? 2 : 1;

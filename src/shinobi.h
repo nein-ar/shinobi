@@ -227,7 +227,7 @@ struct SubGraph {
 int preproc(const char *path, struct Pre *pre);
 void freepre(struct Pre *pre);
 int buildast(const char *path, const struct Pre *pre, struct Ast *ast);
-int eval(const struct Ast *ast, const struct Ast *pre, int envoverride, struct RuleSet *out);
+int eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, struct RuleSet *out);
 int parse(const char *path, const char *src, struct Ast *ast);
 void freeast(struct Ast *ast);
 void freeruleset(struct RuleSet *ruleset);

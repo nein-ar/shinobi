@@ -17,10 +17,7 @@ struct Buf {
 static void
 evalerr(struct EvalCtx *ctx, const char *msg, const char *detail)
 {
-	if (detail)
-		fprintf(stderr, "eval: unsupported: %s: %s\n", msg, detail);
-	else
-		fprintf(stderr, "eval: unsupported: %s\n", msg);
+	dielikemake(ctx->cur_path, ctx->cur_line, msg, detail);
 	ctx->errors++;
 }
 
@@ -553,7 +550,12 @@ expandref(struct EvalCtx *ctx, const char *s, size_t n)
 	val = funcref(ctx, s, n);
 	if (val)
 		return val;
-	return expandvarref(ctx, s, n);
+	{
+		char *detail = xstrndup(s, n);
+		evalerr(ctx, "i don't know how to handle that yet", detail);
+		free(detail);
+	}
+	return xstrdup("");
 }
 
 char *

@@ -77,12 +77,8 @@ addwords_ast(struct StrList *dest, const struct StrList *src)
 static void
 parseerr(const struct PreLine *line, const char *msg, const char *detail)
 {
-	if (detail)
-		fprintf(stderr, "%s:%d: unsupported: %s: %s\n",
-		        line->path, line->line0, msg, detail);
-	else
-		fprintf(stderr, "%s:%d: unsupported: %s\n",
-		        line->path, line->line0, msg);
+	dielikemake(line->path, line->line0, msg, detail);
+	deadlikemake = 1;
 	parseerrs++;
 }
 
@@ -91,15 +87,6 @@ parsewarn(const struct PreLine *line, const char *msg)
 {
 	fprintf(stderr, "%s:%d: warning: %s\n",
 	        line->path, line->line0, msg);
-}
-
-static void
-dielikemake(const struct PreLine *line, const char *msg)
-{
-	fprintf(stderr, "%s:%d: *** %s.  Stop.\n",
-	        line->path, line->line0, msg);
-	deadlikemake = 1;
-	parseerrs++;
 }
 
 static const char *const unsupported_kws[] = {
@@ -561,7 +548,7 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 	struct PreLine line;
 
 	if (hasinc(inc, path)) {
-		fprintf(stderr, "include cycle: %s\n", path);
+		dielikemake(path, 0, "include cycle", path);
 		return -1;
 	}
 	if (src_override) {
@@ -591,18 +578,20 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 				opt = haskw(trim, "-include") || haskw(trim, "sinclude");
 				kwlen = haskw(trim, "-include") || haskw(trim, "sinclude") ? 8 : 7;
 				incarg = trimdup(trim + kwlen, strlen(trim + kwlen));
-				if (isplainpath(incarg)) {
-					free(line.path);
-					free(line.text);
-					free(trim);
-					rc = preprocinclude(dir, incarg, pre, inc, targets);
-					free(incarg);
-					if (rc < 0 && !opt) {
-						free(dir);
-						free(src);
-						popinc(inc);
-						return -1;
-					}
+			if (isplainpath(incarg)) {
+				free(trim);
+				rc = preprocinclude(dir, incarg, pre, inc, targets);
+				if (rc < 0 && !opt)
+					parseerr(&line, "include not found", 0);
+				free(incarg);
+				free(line.path);
+				free(line.text);
+				if (rc < 0 && !opt) {
+					free(dir);
+					free(src);
+					popinc(inc);
+					return -1;
+				}
 					continue;
 				}
 				free(incarg);
@@ -874,9 +863,9 @@ parseraw(const struct PreLine *line, const char *s, char recipeprefix)
 
 	(void)s;
 	if (recipeprefix == '\t' && strncmp(line->text, "        ", 8) == 0)
-		dielikemake(line, "missing separator (did you mean TAB instead of 8 spaces?)");
+		parseerr(line, "missing separator (did you mean TAB instead of 8 spaces?)", 0);
 	else
-		dielikemake(line, "missing separator");
+		parseerr(line, "missing separator", 0);
 	memset(&state, 0, sizeof(state));
 	state.kind = NODE_BLANK;
 	state.loc.line0 = line->line0;
@@ -989,6 +978,7 @@ parsedefine(const struct Pre *pre, size_t *i, struct Node *out)
 		(*i)++;
 	}
 
+	parseerr(&pre->v[*i > 0 ? *i - 1 : 0], "unterminated 'define'", 0);
 	free(body);
 	return -1;
 }
@@ -1044,7 +1034,7 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets)
 		return state;
 	}
 	if (strncmp(trim, "ifeq(", 5) == 0 || strncmp(trim, "ifneq(", 6) == 0) {
-		dielikemake(line, "missing separator (ifeq/ifneq must be followed by whitespace)");
+		parseerr(line, "missing separator (ifeq/ifneq must be followed by whitespace)", 0);
 		free(trim);
 		return blanknode(line);
 	}
@@ -1107,7 +1097,7 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets)
 		lhs = trimdup(trim, as.pos);
 		if (hasws(lhs)) {
 			free(lhs);
-			dielikemake(line, "missing separator");
+			parseerr(line, "missing separator", 0);
 			free(trim);
 			return blanknode(line);
 		}
@@ -1236,27 +1226,27 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 					if (parseblock(pre, i, &state.data.cond.elsepart, &last_rule, targets) < 0)
 						return -1;
 					if (*i >= pre->n) {
-						dielikemake(&pre->v[pre->n - 1], "missing 'endif'");
+						parseerr(&pre->v[pre->n - 1], "missing 'endif'", 0);
 						return -1;
 					}
 					endline = &pre->v[*i];
 					endtrim = trimdup(endline->text, strlen(endline->text));
 					if (haskw(endtrim, "else")) {
 						free(endtrim);
-						dielikemake(endline, "only one 'else' per conditional");
+						parseerr(endline, "only one 'else' per conditional", 0);
 						return -1;
 					}
 				}
 				if (!haskw(endtrim, "endif")) {
 					free(endtrim);
-					dielikemake(endline, "missing 'endif'");
+					parseerr(endline, "missing 'endif'", 0);
 					return -1;
 				}
 				state.loc.line1 = endline->line1;
 				free(endtrim);
 				(*i)++;
 			} else {
-				dielikemake(&pre->v[pre->n - 1], "missing 'endif'");
+				parseerr(&pre->v[pre->n - 1], "missing 'endif'", 0);
 				return -1;
 			}
 			addnode(out, state);
@@ -1307,9 +1297,9 @@ buildast(const char *path, const struct Pre *pre, struct Ast *ast)
 
 		trim = trimdup(pre->v[i].text, strlen(pre->v[i].text));
 		if (haskw(trim, "endif"))
-			dielikemake(&pre->v[i], "extraneous 'endif'");
+			parseerr(&pre->v[i], "extraneous 'endif'", 0);
 		else if (haskw(trim, "else"))
-			dielikemake(&pre->v[i], "extraneous 'else'");
+			parseerr(&pre->v[i], "extraneous 'else'", 0);
 		free(trim);
 	}
 	if (parseerrs)

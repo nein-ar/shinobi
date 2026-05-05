@@ -19,6 +19,8 @@ struct EvalCtx {
 	int errors;
 	int avoid_io;
 	struct StrList *side_effects;
+	const char *cur_path;
+	int cur_line;
 };
 
 struct SpecialTargets {
@@ -28,6 +30,7 @@ struct SpecialTargets {
 };
 
 void *xmalloc(size_t n);
+void dielikemake(const char *path, int line, const char *msg, const char *detail);
 void *xrealloc(void *p, size_t n);
 char *xstrndup(const char *s, size_t n);
 char *xstrdup(const char *s);

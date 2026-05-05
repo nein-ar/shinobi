@@ -244,7 +244,7 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 		src = readfile(paths.v[i]);
 		if (!src) {
 			if (!inc->optional) {
-				fprintf(stderr, "eval: include not found: %s\n", paths.v[i]);
+				dielikemake(ctx->cur_path, ctx->cur_line, "include not found", paths.v[i]);
 				ctx->errors++;
 				freestrs(&paths);
 				return -1;
@@ -274,6 +274,7 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 		const struct Node *src;
 
 		src = &in->v[i];
+		ctx->cur_line = src->loc.line0;
 		switch (src->kind) {
 		case NODE_BLANK:
 			break;
@@ -327,17 +328,21 @@ int
 evalsnippet(struct EvalCtx *ctx, const char *path, const char *src)
 {
 	struct Ast ast;
+	const char *saved_path;
 	int rc;
 
 	if (parse(path, src, &ast) < 0)
 		return -1;
+	saved_path = ctx->cur_path;
+	ctx->cur_path = path;
 	rc = evalnodes((const struct NodeList *)&ast, ctx->out, ctx);
+	ctx->cur_path = saved_path;
 	freeast(&ast);
 	return rc;
 }
 
 int
-eval(const struct Ast *ast, const struct Ast *pre, int envoverride, struct RuleSet *out)
+eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, struct RuleSet *out)
 {
 	struct Env env;
 	struct EvalCtx ctx;
@@ -350,6 +355,7 @@ eval(const struct Ast *ast, const struct Ast *pre, int envoverride, struct RuleS
 	seedenv(&env, 0, out->envoverride);
 	ctx.env = &env;
 	ctx.out = out;
+	ctx.cur_path = path;
 	if (pre) {
 		rc = evalnodes((const struct NodeList *)pre, out, &ctx);
 		if (rc < 0) {

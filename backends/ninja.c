@@ -278,7 +278,8 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	if (!fp)
 		return -1;
 	fprintf(fp, "# this file was generated from a makefile by shinobi\n");
-	fprintf(fp, "build __shin_always_build__: phony\n\n");
+	if (root)
+		fprintf(fp, "build __shin_always_build__: phony\n\n");
 	ruleid = 0;
 	rules = 0;
 	nrules = 0;

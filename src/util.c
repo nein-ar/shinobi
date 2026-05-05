@@ -660,3 +660,19 @@ envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin 
 	env->v[env->n].exported = exported;
 	env->n++;
 }
+
+void
+dielikemake(const char *path, int line, const char *msg, const char *detail)
+{
+	if (path)
+		fprintf(stderr, "%s:%d: *** %s%s%s.  Stop.\n",
+		        path, line,
+		        msg,
+		        detail ? ": " : "",
+		        detail ? detail : "");
+	else
+		fprintf(stderr, "*** %s%s%s.  Stop.\n",
+		        msg,
+		        detail ? ": " : "",
+		        detail ? detail : "");
+}

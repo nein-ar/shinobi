@@ -541,37 +541,25 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 		assignsrc = appendassigns(xstrdup(""), &sg->assigns);
 		rc = parse("<command line>", assignsrc, &pre);
 		free(assignsrc);
-		if (rc < 0) {
-			if (rc != -2)
-				fprintf(stderr, "parse error in command line assignments\n");
+		if (rc < 0)
 			goto out;
-		}
 		for (i = 0; i < pre.n; i++) {
 			if (pre.v[i].kind == NODE_ASSIGN)
 				pre.v[i].data.assign.origin = ORIGIN_COMMAND;
 		}
 	}
 	rc = parse(path, src, &ast);
-	if (rc < 0) {
-		if (rc != -2)
-			fprintf(stderr, "parse error in %s/%s\n", sg->cwd, path);
+	if (rc < 0)
 		goto out;
-	}
-	rc = eval(&ast, sg->assigns.n ? &pre : 0, envoverride, &rs);
-	if (rc < 0) {
-		fprintf(stderr, "eval error in %s/%s\n", sg->cwd, path);
+	rc = eval(path, &ast, sg->assigns.n ? &pre : 0, envoverride, &rs);
+	if (rc < 0)
 		goto out;
-	}
 	rc = buildgraph(&rs, &sg->graph);
-	if (rc < 0) {
-		fprintf(stderr, "graph error in %s/%s\n", sg->cwd, path);
+	if (rc < 0)
 		goto out;
-	}
 	rc = expandgraph(&sg->graph);
-	if (rc < 0) {
-		fprintf(stderr, "expand error in %s/%s\n", sg->cwd, path);
+	if (rc < 0)
 		goto out;
-	}
 	scopegraph(&sg->graph, sg->prefix);
 	rc = expandsubgraphs(sg, stack);
 out:
