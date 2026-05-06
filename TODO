@@ -2,22 +2,32 @@ projects it can build (x means it builds)
  shinobi x
  musl x
  sndio x
+ dropbear x
  zstd
  linux
 
 targets:
  .SECONDEXPANSION (how?)
- a lot more, these are just high-priority
+ .DEFAULT
+ .ONESHELL
+a lot of things like .PRECIOUS etc dont map to ninja, those are non-goals
 
 functions:
  abspath
+ flavor
+ file
+ error
+ warning
+ intcmp
+ let
  realpath
- more...
- 
+  
 directives
  undefine
  unexport
+ private
  vpath
 
-
+special vars
+ .VARIABLES
 

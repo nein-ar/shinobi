@@ -17,6 +17,6 @@ if you want to help out, there's lots to do. feel free to make a
 contibution. some high-priority tasks are listed in the TODO file.
 
 it is implemented in C99. the perl in this repo is just the gnu make 
-test suite (of which 2606/3865 tests pass, at the time of writing)
+test suite (of which 2617/3865 tests pass, at the time of writing)
 
 this is public domain software
