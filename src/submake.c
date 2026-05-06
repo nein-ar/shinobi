@@ -239,7 +239,7 @@ parsesubmake(struct SubMake *dst, const char *cmd)
 		if (strcmp(ntok, "&&") == 0) {
 			free(ntok);
 			break;
- 		}
+		}
 		if ((strcmp(ntok, "-C") == 0 || strcmp(ntok, "--directory") == 0) && i + 1 < toks.n) {
 			addstr(&dst->flags, ntok);
 			free(dst->dir);

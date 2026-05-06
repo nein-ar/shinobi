@@ -5,7 +5,23 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ninja backend */
+/* check so we dont export special vars */
+static int
+isvarname(const char *s)
+{
+	size_t i;
+
+	if (!s || !s[0])
+		return 0;
+	for (i = 0; s[i]; i++) {
+		if (!(('a' <= s[i] && s[i] <= 'z') ||
+		      ('A' <= s[i] && s[i] <= 'Z') ||
+		      ('0' <= s[i] && s[i] <= '9') ||
+		      s[i] == '_'))
+			return 0;
+	}
+	return 1;
+}
 
 struct Rule {
 	char *cmd;
@@ -58,6 +74,8 @@ exportenv(const struct Target *t)
 
 		if (!t->env.v[i].exported)
 			continue;
+		if (!isvarname(t->env.v[i].name))
+			continue;
 		quoted = shellquote(t->env.v[i].val);
 		nname = strlen(t->env.v[i].name);
 		nquoted = strlen(quoted);
@@ -93,7 +111,10 @@ joinrecipes(const struct Target *t)
 	for (i = 0; i < t->recipes.n; i++) {
 		char *body;
 
-		body = cat3("( ", t->recipes.v[i].body, " )");
+		if (t->recipes.n > 1)
+			body = cat3("( ", t->recipes.v[i].body, " )");
+		else
+			body = xstrdup(t->recipes.v[i].body);
 		bodies.v = xrealloc(bodies.v, (bodies.n + 1) * sizeof(bodies.v[0]));
 		bodies.v[bodies.n++] = body;
 	}

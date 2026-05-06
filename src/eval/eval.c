@@ -103,6 +103,35 @@ runshellassign(const char *cmd)
 	return out;
 }
 
+static void
+removeexportname(struct StrList *list, const char *name)
+{
+	size_t i;
+
+	for (i = 0; i < list->n; i++) {
+		if (strcmp(list->v[i], name) != 0)
+			continue;
+		free(list->v[i]);
+		memmove(&list->v[i], &list->v[i + 1], (list->n - i - 1) * sizeof(list->v[0]));
+		list->n--;
+		return;
+	}
+}
+
+static int
+assignexported(const struct EvalCtx *ctx, const struct AssignNode *in)
+{
+	if (in->exported > 0)
+		return 1;
+	if (in->exported < 0)
+		return 0;
+	if (hasword(&ctx->unexports, in->lhs))
+		return 0;
+	if (hasword(&ctx->exports, in->lhs))
+		return 1;
+	return ctx->export_all;
+}
+
 void
 evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 {
@@ -110,19 +139,21 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 	struct Var *v;
 	char *rhs, *joined;
 	enum Origin o;
+	int exported;
 
 	env = ctx->env;
 	o = in->origin ? in->origin : ORIGIN_FILE;
+	exported = assignexported(ctx, in);
 	switch (in->op) {
 	case ASSIGN_EQ:
-		envsetvar(env, in->lhs, xstrdup(in->rhs), 0, o, in->exported);
+		envsetvar(env, in->lhs, xstrdup(in->rhs), 0, o, exported);
 		break;
 	case ASSIGN_COLON_EQ:
-		envsetvar(env, in->lhs, expandstr(ctx, in->rhs), 1, o, in->exported);
+		envsetvar(env, in->lhs, expandstr(ctx, in->rhs), 1, o, exported);
 		break;
 	case ASSIGN_QMARK_EQ:
 		if (!findvar(env, in->lhs))
-			envsetvar(env, in->lhs, xstrdup(in->rhs), 0, o, in->exported);
+			envsetvar(env, in->lhs, xstrdup(in->rhs), 0, o, exported);
 		break;
 	case ASSIGN_PLUS_EQ:
 		v = findvar(env, in->lhs);
@@ -138,16 +169,66 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 		free(v->val);
 		v->val = joined;
 		v->origin = o;
-		if (in->exported)
+		if (exported)
 			v->exported = 1;
 		break;
 	case ASSIGN_BANG_EQ:
 		rhs = expandstr(ctx, in->rhs);
 		joined = runshellassign(rhs);
 		free(rhs);
-		envsetvar(env, in->lhs, joined, 1, o, in->exported);
+		envsetvar(env, in->lhs, joined, 1, o, exported);
 		break;
 	}
+}
+
+static void
+evalexport(struct EvalCtx *ctx, const struct ExportNode *exp)
+{
+	struct StrList names;
+	struct Var *v;
+	size_t i, j;
+
+	if (exp->all) {
+		ctx->export_all = exp->exported;
+		for (i = 0; i < ctx->env->n; i++)
+			ctx->env->v[i].exported = exp->exported;
+		return;
+	}
+	memset(&names, 0, sizeof(names));
+	for (i = 0; i < exp->names.n; i++) {
+		char *s;
+
+		s = expandstr(ctx, exp->names.v[i]);
+		splitwords(&names, s, strlen(s));
+		free(s);
+	}
+	for (i = 0; i < names.n; i++) {
+		if (exp->exported) {
+			removeexportname(&ctx->unexports, names.v[i]);
+			if (!hasword(&ctx->exports, names.v[i]))
+				addstr(&ctx->exports, names.v[i]);
+		} else {
+			removeexportname(&ctx->exports, names.v[i]);
+			if (!hasword(&ctx->unexports, names.v[i]))
+				addstr(&ctx->unexports, names.v[i]);
+		}
+		v = findvar(ctx->env, names.v[i]);
+		if (v)
+			v->exported = exp->exported;
+	}
+	for (j = 0; j < ctx->out->nvars; j++) {
+		if (hasword(&ctx->exports, ctx->out->vars[j].lhs))
+			ctx->out->vars[j].exported = 1;
+		if (hasword(&ctx->unexports, ctx->out->vars[j].lhs))
+			ctx->out->vars[j].exported = 0;
+	}
+	for (j = 0; j < ctx->out->ntvars; j++) {
+		if (hasword(&ctx->exports, ctx->out->tvars[j].lhs))
+			ctx->out->tvars[j].exported = 1;
+		if (hasword(&ctx->unexports, ctx->out->tvars[j].lhs))
+			ctx->out->tvars[j].exported = 0;
+	}
+	freestrs(&names);
 }
 
 static int
@@ -203,7 +284,7 @@ addrulesetassign(struct AssignNode **vec, size_t *n, const struct Node *src, str
 	dst->lhs = xstrdup(src->data.assign.lhs);
 	dst->op = src->data.assign.op;
 	dst->origin = src->data.assign.origin;
-	dst->exported = src->data.assign.exported;
+	dst->exported = assignexported(ctx, &src->data.assign);
 	dst->tspec = src->data.assign.tspec;
 	if (src->data.assign.op == ASSIGN_COLON_EQ || src->data.assign.op == ASSIGN_BANG_EQ)
 		dst->rhs = expandstr(ctx, src->data.assign.rhs);
@@ -309,7 +390,15 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 				evalassign(ctx, &src->data.assign);
 			}
 			break;
+		case NODE_EXPORT:
+			evalexport(ctx, &src->data.export);
+			break;
 		case NODE_RULE:
+			if (src->data.rule.targets.n == 1 &&
+			    strcmp(src->data.rule.targets.v[0], ".EXPORT_ALL_VARIABLES") == 0) {
+				ctx->export_all = 1;
+				break;
+			}
 			if (handlespecialrule(&targets, &src->data.rule))
 				break;
 			addrulesetrule(out, &src->data.rule, ctx);
@@ -318,6 +407,8 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 	}
 	if (out)
 		addwords(&out->phony, &targets.phony);
+	if (out)
+		out->export_all = targets.export_all;
 	if (out)
 		out->posix = targets.posix;
 	freestrs(&targets.phony);
@@ -365,6 +456,8 @@ eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envover
 	}
 	rc = evalnodes((const struct NodeList *)ast, out, &ctx);
 	freeenv(&env);
+	freestrs(&ctx.exports);
+	freestrs(&ctx.unexports);
 	if (rc == 0 && ctx.errors)
 		return -1;
 	return rc;
@@ -423,6 +516,9 @@ freenodes(struct NodeList *list)
 		case NODE_COMMENT:
 		case NODE_RAW:
 		case NODE_INCLUDE:
+			break;
+		case NODE_EXPORT:
+			free(list->v[i].data.export.names.v);
 			break;
 		case NODE_ASSIGN:
 			free(list->v[i].data.assign.targets.v);

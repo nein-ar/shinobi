@@ -276,7 +276,7 @@ if [ "$dryrun" -eq 0 ]; then
 		probe_cmd="$probe_cmd '$target'"
 	done
 	IFS=$oldifs
-	probe_out=$(eval "$probe_cmd -n" 2>&1)
+	probe_out=$(eval "$probe_cmd -v -n" 2>&1)
 	probe_status=$?
 	if [ "$probe_status" -ne 0 ]; then
 		if ! rewrite_ninja_error "$probe_out"; then

@@ -25,6 +25,7 @@ enum NodeKind {
 	NODE_RULE,
 	NODE_INCLUDE,
 	NODE_COND,
+	NODE_EXPORT,
 	NODE_RAW,
 };
 
@@ -130,6 +131,12 @@ struct RawNode {
 	char *text;
 };
 
+struct ExportNode {
+	int all;
+	int exported;
+	struct StrList names;
+};
+
 struct Node;
 
 struct NodeList {
@@ -155,6 +162,7 @@ struct Node {
 		struct RuleNode rule;
 		struct IncludeNode include;
 		struct CondNode cond;
+		struct ExportNode export;
 		struct RawNode raw;
 	} data;
 };
@@ -174,6 +182,7 @@ struct RuleSet {
 	struct RuleNode *rules;
 	size_t nrules;
 	struct StrList phony;
+	int export_all;
 	int posix;
 	int envoverride;
 };

@@ -132,6 +132,10 @@ resolvegoals(const struct SubGraph *sg, struct StrList *out)
 	return -1;
 }
 
+/* when expanding a submake, start from a target name and walk the graph backwards
+ * only for that target. if we expand the entire subgraph from the beginning,
+ * we get a lot of cases where the subgraph will recurse and try to create a new
+ * subgraph of itself */
 static void
 markreachable(const struct Graph *graph, const char *name, unsigned char *seen)
 {

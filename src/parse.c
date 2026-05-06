@@ -90,7 +90,6 @@ parsewarn(const struct PreLine *line, const char *msg)
 }
 
 static const char *const unsupported_kws[] = {
-    "unexport",
     "undefine", "vpath", "private", "load", 0};
 
 static char *
@@ -578,20 +577,20 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 				opt = haskw(trim, "-include") || haskw(trim, "sinclude");
 				kwlen = haskw(trim, "-include") || haskw(trim, "sinclude") ? 8 : 7;
 				incarg = trimdup(trim + kwlen, strlen(trim + kwlen));
-			if (isplainpath(incarg)) {
-				free(trim);
-				rc = preprocinclude(dir, incarg, pre, inc, targets);
-				if (rc < 0 && !opt)
-					parseerr(&line, "include not found", 0);
-				free(incarg);
-				free(line.path);
-				free(line.text);
-				if (rc < 0 && !opt) {
-					free(dir);
-					free(src);
-					popinc(inc);
-					return -1;
-				}
+				if (isplainpath(incarg)) {
+					free(trim);
+					rc = preprocinclude(dir, incarg, pre, inc, targets);
+					if (rc < 0 && !opt)
+						parseerr(&line, "include not found", 0);
+					free(incarg);
+					free(line.path);
+					free(line.text);
+					if (rc < 0 && !opt) {
+						free(dir);
+						free(src);
+						popinc(inc);
+						return -1;
+					}
 					continue;
 				}
 				free(incarg);
@@ -855,6 +854,22 @@ parseexpr(const struct PreLine *line, const char *s)
 	return state;
 }
 
+static struct Node
+parseexport(const struct PreLine *line, const char *s, int exported)
+{
+	struct Node state;
+
+	memset(&state, 0, sizeof(state));
+	state.kind = NODE_EXPORT;
+	state.loc.line0 = line->line0;
+	state.loc.line1 = line->line1;
+	state.data.export.exported = exported;
+	state.data.export.all = *s == 0;
+	if (!state.data.export.all)
+		astsplitwords(&state.data.export.names, s, strlen(s));
+	return state;
+}
+
 /* unclassified line, treat as unsupported syntax */
 static struct Node
 parseraw(const struct PreLine *line, const char *s, char recipeprefix)
@@ -992,12 +1007,14 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets)
 	int dcolon;
 	int is_override;
 	int is_export;
+	int is_unexport;
 	size_t n;
 	ptrdiff_t colon;
 
 	trim = trimdup(line->text, strlen(line->text));
 	is_override = 0;
 	is_export = 0;
+	is_unexport = 0;
 	if (haskw(trim, "override")) {
 		char *rest;
 
@@ -1013,6 +1030,14 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets)
 		free(trim);
 		trim = rest;
 		is_export = 1;
+	}
+	if (haskw(trim, "unexport")) {
+		char *rest;
+
+		rest = trimdup(trim + 8, strlen(trim + 8));
+		free(trim);
+		trim = rest;
+		is_unexport = 1;
 	}
 	n = strlen(trim);
 
@@ -1087,6 +1112,8 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets)
 				state.data.assign.origin = ORIGIN_OVERRIDE;
 			if (is_export)
 				state.data.assign.exported = 1;
+			if (is_unexport)
+				state.data.assign.exported = -1;
 			free(trim);
 			return state;
 		}
@@ -1107,12 +1134,13 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets)
 			state.data.assign.origin = ORIGIN_OVERRIDE;
 		if (is_export)
 			state.data.assign.exported = 1;
+		if (is_unexport)
+			state.data.assign.exported = -1;
 		free(trim);
 		return state;
 	}
-	if (is_export) {
-		parseerr(line, "directive", "export");
-		state = blanknode(line);
+	if (is_export || is_unexport) {
+		state = parseexport(line, trim, is_export && !is_unexport);
 		free(trim);
 		return state;
 	}

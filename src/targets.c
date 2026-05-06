@@ -9,6 +9,7 @@ initspecialtargets(struct SpecialTargets *targets)
 	targets->posix = 0;
 	memset(&targets->phony, 0, sizeof(targets->phony));
 	targets->recipeprefix = '\t';
+	targets->export_all = 0;
 }
 
 void
@@ -38,6 +39,10 @@ handlespecialrule(struct SpecialTargets *targets, const struct RuleNode *rule)
 			if (!hasword(&targets->phony, rule->prereqs.v[i]))
 				addstr(&targets->phony, rule->prereqs.v[i]);
 		}
+		return 1;
+	}
+	if (rule->targets.n == 1 && strcmp(rule->targets.v[0], ".EXPORT_ALL_VARIABLES") == 0) {
+		targets->export_all = 1;
 		return 1;
 	}
 	return 0;

@@ -21,12 +21,16 @@ struct EvalCtx {
 	struct StrList *side_effects;
 	const char *cur_path;
 	int cur_line;
+	struct StrList exports;
+	struct StrList unexports;
+	int export_all;
 };
 
 struct SpecialTargets {
 	int posix;
 	struct StrList phony;
 	char recipeprefix;
+	int export_all;
 };
 
 void *xmalloc(size_t n);
@@ -34,11 +38,11 @@ void dielikemake(const char *path, int line, const char *msg, const char *detail
 void *xrealloc(void *p, size_t n);
 char *xstrndup(const char *s, size_t n);
 char *xstrdup(const char *s);
-void  arena_init(struct Arena *a, size_t block_size);
+void arena_init(struct Arena *a, size_t block_size);
 void *arena_alloc(struct Arena *a, size_t n);
 char *arena_strndup(struct Arena *a, const char *s, size_t n);
 char *arena_strdup(struct Arena *a, const char *s);
-void  arena_free(struct Arena *a);
+void arena_free(struct Arena *a);
 const char *intern(const char *s);
 char *readfile(const char *path);
 int loadmakefile(const char *path, char **path_out, char **src_out);
