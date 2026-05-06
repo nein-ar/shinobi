@@ -413,6 +413,16 @@ struct func {
 	} fn;
 };
 
+static const char *const allfuncs[] = {
+	"abspath", "addprefix", "addsuffix", "and", "basename",
+	"call", "dir", "error", "eval", "file", "filter",
+	"filter-out", "findstring", "firstword", "flavor", "foreach",
+	"guile", "if", "info", "intcmp", "join", "lastword", "let",
+	"notdir", "or", "origin", "patsubst", "realpath", "shell",
+	"sort", "strip", "subst", "suffix", "value", "warning",
+	"wildcard", "word", "wordlist", "words", 0,
+};
+
 static const struct func funcs[] = {
     {"wildcard", FNEXP1, {.f1 = fnwildcard}},
     {"shell", FNEXP1, {.f1 = fnshell}},
@@ -537,10 +547,22 @@ funcref(struct EvalCtx *ctx, const char *s, size_t n)
 	return 0;
 }
 
+static int
+isfunc(const char *s, size_t n)
+{
+	size_t i;
+
+	for (i = 0; allfuncs[i]; i++) {
+		if (strlen(allfuncs[i]) == n && strncmp(allfuncs[i], s, n) == 0)
+			return 1;
+	}
+	return 0;
+}
+
 static char *
 expandref(struct EvalCtx *ctx, const char *s, size_t n)
 {
-	size_t colon, eq;
+	size_t colon, eq, i;
 	char *val;
 
 	if (isplainvar(s, n))
@@ -550,12 +572,17 @@ expandref(struct EvalCtx *ctx, const char *s, size_t n)
 	val = funcref(ctx, s, n);
 	if (val)
 		return val;
-	{
-		char *detail = xstrndup(s, n);
+	for (i = 0; i < n && !isspace((unsigned char)s[i]); i++)
+		;
+	if (i < n && isfunc(s, i)) {
+		char *detail;
+
+		detail = xstrndup(s, n);
 		evalerr(ctx, "i don't know how to handle that yet", detail);
 		free(detail);
+		return xstrdup("");
 	}
-	return xstrdup("");
+	return expandvarref(ctx, s, n);
 }
 
 char *
