@@ -280,6 +280,8 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 	for (i = 0; i < gs.nrules; i++) {
 		size_t k;
 
+		if (issufrule(&gs.rules[i]))
+			continue;
 		if (collectsufrule(&gs.sufs, &gs.rules[i]))
 			continue;
 		collectpat(&gs.patterns, &gs.rules[i]);
