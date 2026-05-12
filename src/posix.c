@@ -222,6 +222,7 @@ loadimprules(struct SufRules *rules, const char *src)
 void
 seedenv(struct Env *env, int posix, int envoverride)
 {
+	char *cwd;
 	size_t i;
 
 	envsetvar(env, "CC", xstrdup("cc"), 1, ORIGIN_DEFAULT, 0);
@@ -247,6 +248,11 @@ seedenv(struct Env *env, int posix, int envoverride)
 	envsetvar(env, "SHELL", xstrdup("/bin/sh"), 1, ORIGIN_DEFAULT, 0);
 	envsetvar(env, "MAKE", xstrdup("make"), 1, ORIGIN_DEFAULT, 0);
 	envsetvar(env, "RM", xstrdup("rm -f"), 1, ORIGIN_DEFAULT, 0);
+	cwd = getcwddup();
+	/*TODO: do this properly, this only expands at evaluation time,
+	 * unsure about behaviour under directory change condition or 
+	 * in submakes. should work for most simple cases. */
+	envsetvar(env, "CURDIR", cwd, 1, ORIGIN_FILE, 0);
 	if (posix) {
 		envsetvar(env, "CC", xstrdup("c99"), 1, ORIGIN_DEFAULT, 0);
 		envsetvar(env, "CFLAGS", xstrdup("-O1"), 1, ORIGIN_DEFAULT, 0);
