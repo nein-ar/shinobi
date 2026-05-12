@@ -105,6 +105,8 @@ char *fnword(const char *n, const char *list);
 char *fnwordlist(const char *s, const char *e, const char *list);
 char *fnfirstword(const char *list);
 char *fnlastword(const char *list);
+char *fnrealpath(const char *path);
+char *fnabspath(const char *path);
 
 char *fncall(struct EvalCtx *ctx, const char *args);
 char *fnforeach(struct EvalCtx *ctx, const char *args);

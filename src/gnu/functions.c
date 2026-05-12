@@ -1103,6 +1103,106 @@ trimspacesdup(const char *s)
 }
 
 char *
+fnrealpath(const char *names)
+{
+	size_t i, j, cap, len, need, rplen;
+	char *out, *rp, *w;
+
+	cap = strlen(names) + 1;
+	if (cap < 16)
+		cap = 16;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+	for (i = 0; names[i];) {
+		while (names[i] && isspace((unsigned char)names[i]))
+			i++;
+		if (!names[i])
+			break;
+		j = i;
+		while (names[j] && !isspace((unsigned char)names[j]))
+			j++;
+		w = xstrndup(names + i, j - i);
+		rp = realpath(w, NULL);
+		free(w);
+		rplen = rp ? strlen(rp) : 0;
+		need = len + rplen + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (rp) {
+			if (len)
+				out[len++] = ' ';
+			memcpy(out + len, rp, rplen);
+			free(rp);
+			len += rplen;
+			out[len] = 0;
+		}
+		i = j;
+	}
+	return out;
+}
+
+static char *
+normabspath(const char *path)
+{
+	char *cwd, *jp, *np;
+
+	if (*path == '/') {
+		return normpath(path);
+	}
+	cwd = getcwddup();
+	jp = joinpath(cwd, path);
+	np = normpath(jp);
+	free(cwd);
+	free(jp);
+	return np;
+}
+
+char *
+fnabspath(const char *names)
+{
+	size_t i, j, cap, len, need, nplen;
+	char *out, *np, *w;
+
+	cap = strlen(names) + 1;
+	if (cap < 16)
+		cap = 16;
+	len = 0;
+	out = xmalloc(cap);
+	out[0] = 0;
+	for (i = 0; names[i];) {
+		while (names[i] && isspace((unsigned char)names[i]))
+			i++;
+		if (!names[i])
+			break;
+		j = i;
+		while (names[j] && !isspace((unsigned char)names[j]))
+			j++;
+		w = xstrndup(names + i, j - i);
+		np = normabspath(w);
+		free(w);
+		nplen = strlen(np);
+		need = len + nplen + 2;
+		if (need > cap) {
+			while (cap < need)
+				cap *= 2;
+			out = xrealloc(out, cap);
+		}
+		if (len)
+			out[len++] = ' ';
+		memcpy(out + len, np, nplen);
+		free(np);
+		len += nplen;
+		out[len] = 0;
+		i = j;
+	}
+	return out;
+}
+
+char *
 fncall(struct EvalCtx *ctx, const char *args)
 {
 	char **raw, **exp;
