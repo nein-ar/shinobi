@@ -241,7 +241,7 @@ addtassign(struct GraphState *gs, const struct AssignNode *assign)
 int
 buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 {
-	size_t i, j, start;
+	size_t i, j;
 	struct GraphState gs;
 	struct EvalCtx ctx;
 
@@ -291,12 +291,18 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 		}
 	}
 
-	start = 0;
-	while (start < graph->n) {
-		size_t current_n = graph->n;
-		for (i = start; i < current_n; i++) {
+	for (;;) {
+		int changed;
+
+		changed = 0;
+		for (i = 0; i < graph->n; i++) {
 			struct Target *t = &graph->v[i];
 			size_t nprereqs;
+			size_t old_graph_n, old_recipes_n, old_impprereqs_n;
+
+			old_graph_n = graph->n;
+			old_recipes_n = t->recipes.n;
+			old_impprereqs_n = t->impprereqs.n;
 			/* for targets with no recipe, try a pattern rule or
 			 * suffix rule. existing prereqs dont block this,
 			 * the rule may still supply the recipe */
@@ -317,9 +323,17 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 				if (targetctx.errors)
 					ctx.errors += targetctx.errors;
 			}
-			nprereqs = t->prereqs.n;
+			if (graph->n != old_graph_n || t->recipes.n != old_recipes_n ||
+			    t->impprereqs.n != old_impprereqs_n)
+				changed = 1;
+			nprereqs = totalprereqs(t);
 			for (j = 0; j < nprereqs; j++) {
-				const char *prereq = t->prereqs.v[j];
+				const char *prereq;
+
+				if (j < t->impprereqs.n)
+					prereq = t->impprereqs.v[j];
+				else
+					prereq = t->prereqs.v[j - t->impprereqs.n];
 
 				if (!findtarget(graph, prereq)) {
 					struct Target *nt;
@@ -330,11 +344,13 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 					nt->name = intern(prereq);
 					if (hasword(gs.phony, nt->name))
 						nt->phony = 1;
+					changed = 1;
 					t = &graph->v[i];
 				}
 			}
 		}
-		start = current_n;
+		if (!changed)
+			break;
 	}
 
 	for (i = 0; i < gs.ntas; i++) {
@@ -370,43 +386,51 @@ expandgraph(struct Graph *graph)
 		memset(&new_recipes, 0, sizeof(new_recipes));
 		ctx.env = &t->env;
 		ctx.auto_target = t->name;
-		ctx.auto_prereqs = &t->prereqs;
-		ctx.avoid_io = 1;
-		ctx.side_effects = &side_effects;
+		{
+			struct StrList allprereqs;
 
-		for (k = 0; k < t->recipes.n; k++) {
-			struct Recipe *r = &t->recipes.v[k];
-			char *exp;
+			memset(&allprereqs, 0, sizeof(allprereqs));
+			addwords(&allprereqs, &t->impprereqs);
+			addwords(&allprereqs, &t->prereqs);
+			ctx.auto_prereqs = &allprereqs;
+			ctx.avoid_io = 1;
+			ctx.side_effects = &side_effects;
 
-			freestrs(&side_effects);
-			exp = expandstr(&ctx, r->body);
-			for (j = 0; j < side_effects.n; j++) {
-				struct Recipe *nr;
+			for (k = 0; k < t->recipes.n; k++) {
+				struct Recipe *r = &t->recipes.v[k];
+				char *exp;
 
-				new_recipes.v = xrealloc(new_recipes.v,
-				                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
-				nr = &new_recipes.v[new_recipes.n++];
-				memset(nr, 0, sizeof(*nr));
-				nr->body = xstrdup(side_effects.v[j]);
-				nr->silent = r->silent;
-				nr->ignore = r->ignore;
+				freestrs(&side_effects);
+				exp = expandstr(&ctx, r->body);
+				for (j = 0; j < side_effects.n; j++) {
+					struct Recipe *nr;
+
+					new_recipes.v = xrealloc(new_recipes.v,
+					                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
+					nr = &new_recipes.v[new_recipes.n++];
+					memset(nr, 0, sizeof(*nr));
+					nr->body = xstrdup(side_effects.v[j]);
+					nr->silent = r->silent;
+					nr->ignore = r->ignore;
+				}
+				if (exp[0]) {
+					struct Recipe *nr;
+
+					new_recipes.v = xrealloc(new_recipes.v,
+					                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
+					nr = &new_recipes.v[new_recipes.n++];
+					*nr = *r;
+					nr->body = exp;
+					freesubmake(&nr->sm);
+					nr->submake = parsesubmake(&nr->sm, nr->body);
+					free(r->body);
+					r->body = 0;
+					memset(&r->sm, 0, sizeof(r->sm));
+				} else {
+					free(exp);
+				}
 			}
-			if (exp[0]) {
-				struct Recipe *nr;
-
-				new_recipes.v = xrealloc(new_recipes.v,
-				                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
-				nr = &new_recipes.v[new_recipes.n++];
-				*nr = *r;
-				nr->body = exp;
-				freesubmake(&nr->sm);
-				nr->submake = parsesubmake(&nr->sm, nr->body);
-				free(r->body);
-				r->body = 0;
-				memset(&r->sm, 0, sizeof(r->sm));
-			} else {
-				free(exp);
-			}
+			freestrs(&allprereqs);
 		}
 
 		freestrs(&side_effects);
@@ -431,6 +455,7 @@ freegraph(struct Graph *graph)
 	for (i = 0; i < graph->n; i++) {
 		free(graph->v[i].owner);
 		freestrs(&graph->v[i].prereqs);
+		freestrs(&graph->v[i].impprereqs);
 		freestrs(&graph->v[i].order_only);
 		freerecipes(&graph->v[i].recipes);
 		freeenv(&graph->v[i].env);

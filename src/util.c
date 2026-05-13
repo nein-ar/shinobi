@@ -487,7 +487,8 @@ defaulttarget(const struct Graph *graph, const char *owner)
 			continue;
 		if (graph->v[i].name == intern("clean") || graph->v[i].name == intern("fmt"))
 			continue;
-		if (graph->v[i].recipes.n > 0 || graph->v[i].prereqs.n > 0 || graph->v[i].order_only.n > 0)
+		if (graph->v[i].recipes.n > 0 || graph->v[i].prereqs.n > 0 ||
+		    graph->v[i].impprereqs.n > 0 || graph->v[i].order_only.n > 0)
 			return &graph->v[i];
 	}
 	return 0;
@@ -531,6 +532,18 @@ addwords(struct StrList *dest, const struct StrList *src)
 	}
 	for (i = 0; i < src->n; i++)
 		dest->v[dest->n++] = xstrdup(src->v[i]);
+}
+
+void
+adduniqwords(struct StrList *dest, const struct StrList *src)
+{
+	size_t i;
+
+	for (i = 0; i < src->n; i++) {
+		if (hasword(dest, src->v[i]))
+			continue;
+		addstr(dest, src->v[i]);
+	}
 }
 
 void
@@ -611,6 +624,36 @@ const struct Target *
 findctarget(const struct Graph *graph, const char *name)
 {
 	return findtarget0(graph, name);
+}
+
+const char *
+firstprereq(const struct Target *t)
+{
+	if (t->impprereqs.n > 0)
+		return t->impprereqs.v[0];
+	if (t->prereqs.n > 0)
+		return t->prereqs.v[0];
+	return 0;
+}
+
+char *
+joinallprereqs(const struct Target *t, const char *sep)
+{
+	struct StrList list;
+	char *s;
+
+	memset(&list, 0, sizeof(list));
+	addwords(&list, &t->impprereqs);
+	addwords(&list, &t->prereqs);
+	s = joinstrs(&list, sep);
+	freestrs(&list);
+	return s;
+}
+
+size_t
+totalprereqs(const struct Target *t)
+{
+	return t->prereqs.n + t->impprereqs.n;
 }
 
 void

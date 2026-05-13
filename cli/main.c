@@ -170,6 +170,7 @@ dumpgraph(const struct Graph *graph)
 			printf(" [owner=%s]", t->owner);
 		putchar('\n');
 		dumpstrlist("prereqs", &t->prereqs, 2);
+		dumpstrlist("implicit-prereqs", &t->impprereqs, 2);
 		dumpstrlist("order-only", &t->order_only, 2);
 		dumprecipes(&t->recipes, 2);
 	}

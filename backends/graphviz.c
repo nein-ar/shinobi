@@ -35,7 +35,7 @@ emitnode(FILE *fp, size_t i, const struct Target *t)
 	fprintf(fp, "\"");
 	if (t->recipes.n > 0) {
 		fprintf(fp, ", shape=box");
-	} else if (t->prereqs.n > 0 || t->order_only.n > 0) {
+	} else if (t->prereqs.n > 0 || t->impprereqs.n > 0 || t->order_only.n > 0) {
 		fprintf(fp, ", shape=box, style=dashed");
 	} else {
 		fprintf(fp, ", shape=box");
@@ -84,6 +84,12 @@ emitedges(FILE *fp, const struct Graph *graph, size_t i, const struct Target *t)
 
 	for (j = 0; j < t->prereqs.n; j++) {
 		dep = findctarget(graph, t->prereqs.v[j]);
+		if (!dep)
+			continue;
+		fprintf(fp, "  n%zu -> n%zu;\n", (size_t)(dep - graph->v), i);
+	}
+	for (j = 0; j < t->impprereqs.n; j++) {
+		dep = findctarget(graph, t->impprereqs.v[j]);
 		if (!dep)
 			continue;
 		fprintf(fp, "  n%zu -> n%zu;\n", (size_t)(dep - graph->v), i);

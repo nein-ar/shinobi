@@ -59,6 +59,7 @@ void addnode(struct NodeList *list, struct Node node);
 void splitwords(struct StrList *out, const char *s, size_t n);
 char *cat3(const char *a, const char *b, const char *c);
 void addwords(struct StrList *dest, const struct StrList *src);
+void adduniqwords(struct StrList *dest, const struct StrList *src);
 void addrecipe(struct RecipeList *dest, const char *raw);
 void addrecipes(struct RecipeList *dest, const struct RecipeList *src);
 void freestrs(struct StrList *list);
@@ -70,6 +71,9 @@ void envsetvar(struct Env *env, const char *name, char *val, int simple, enum Or
                int exported);
 struct Target *findtarget(struct Graph *graph, const char *name);
 const struct Target *findctarget(const struct Graph *graph, const char *name);
+const char *firstprereq(const struct Target *t);
+char *joinallprereqs(const struct Target *t, const char *sep);
+size_t totalprereqs(const struct Target *t);
 void initspecialtargets(struct SpecialTargets *targets);
 void updatespecialassign(struct SpecialTargets *targets, const char *lhs, const char *rhs);
 int handlespecialrule(struct SpecialTargets *targets, const struct RuleNode *rule);

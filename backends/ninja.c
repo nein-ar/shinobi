@@ -147,6 +147,13 @@ joinlocalprereqs(const struct Target *t)
 	char *s;
 
 	memset(&list, 0, sizeof(list));
+	for (i = 0; i < t->impprereqs.n; i++) {
+		char *name;
+
+		name = localpath(t, t->impprereqs.v[i]);
+		addstr(&list, name);
+		free(name);
+	}
 	for (i = 0; i < t->prereqs.n; i++) {
 		char *name;
 
@@ -191,7 +198,10 @@ translateauto(const char *s, const struct Target *t)
 			val = localpath(t, t->name);
 			mustfree = 1;
 		} else if (s[i + 1] == '<') {
-			val = t->prereqs.n ? localpath(t, t->prereqs.v[0]) : xstrdup("");
+			const char *prereq;
+
+			prereq = firstprereq(t);
+			val = prereq ? localpath(t, prereq) : xstrdup("");
 			mustfree = 1;
 		} else if (s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') {
 			val = joinlocalprereqs(t);
@@ -305,6 +315,8 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			fprintf(fp, "build %s: r%d", graph->v[i].name, id);
 			if (graph->v[i].phony)
 				fprintf(fp, " __shin_always_build__");
+			for (j = 0; j < graph->v[i].impprereqs.n; j++)
+				fprintf(fp, " %s", graph->v[i].impprereqs.v[j]);
 			for (j = 0; j < graph->v[i].prereqs.n; j++)
 				fprintf(fp, " %s", graph->v[i].prereqs.v[j]);
 			if (graph->v[i].order_only.n) {
@@ -317,10 +329,13 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 				fprintf(fp, "  description = [%s] build %s\n\n", prefix, graph->v[i].name);
 			else
 				fprintf(fp, "  description = build %s\n\n", graph->v[i].name);
-		} else if (graph->v[i].defined || graph->v[i].prereqs.n > 0 || graph->v[i].order_only.n > 0) {
+		} else if (graph->v[i].defined || graph->v[i].prereqs.n > 0 ||
+		           graph->v[i].impprereqs.n > 0 || graph->v[i].order_only.n > 0) {
 			fprintf(fp, "build %s: phony", graph->v[i].name);
 			if (graph->v[i].phony)
 				fprintf(fp, " __shin_always_build__");
+			for (j = 0; j < graph->v[i].impprereqs.n; j++)
+				fprintf(fp, " %s", graph->v[i].impprereqs.v[j]);
 			for (j = 0; j < graph->v[i].prereqs.n; j++)
 				fprintf(fp, " %s", graph->v[i].prereqs.v[j]);
 			if (graph->v[i].order_only.n) {

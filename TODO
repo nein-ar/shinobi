@@ -13,14 +13,12 @@ targets:
 a lot of things like .PRECIOUS etc dont map to ninja, those are non-goals
 
 functions:
- abspath
  flavor
  file
  error
  warning
  intcmp
  let
- realpath
   
 directives
  undefine
@@ -31,3 +29,7 @@ directives
 special vars
  .VARIABLES
 
+other
+ feature gate flags like -M posix2024, -M posix2008, -M gnu
+ eventually handle bsd make and kati-specific features once we have feature gating. never evaluate two feature sets at once
+ 

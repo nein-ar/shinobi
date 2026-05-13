@@ -63,9 +63,12 @@ issource(const char *path)
 static int
 iscompile(const struct Target *t)
 {
-	if (t->recipes.n != 1 || t->prereqs.n != 1)
+	const char *src;
+
+	if (t->recipes.n != 1 || totalprereqs(t) != 1)
 		return 0;
-	if (!issource(t->prereqs.v[0]))
+	src = firstprereq(t);
+	if (!src || !issource(src))
 		return 0;
 	if (strstr(t->recipes.v[0].body, " -c ") || strstr(t->recipes.v[0].body, "\t-c ") ||
 	    strstr(t->recipes.v[0].body, " -c\t") || hassuffix(t->recipes.v[0].body, " -c"))
@@ -102,9 +105,13 @@ translateauto(const char *s, const struct Target *t)
 		} else if (s[i + 1] == '@') {
 			val = t->name;
 		} else if (s[i + 1] == '<') {
-			val = t->prereqs.n ? t->prereqs.v[0] : "";
+			val = firstprereq(t);
+			if (!val)
+				val = "";
 		} else if (s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') {
-			val = t->prereqs.n ? t->prereqs.v[0] : "";
+			val = firstprereq(t);
+			if (!val)
+				val = "";
 		}
 
 		if (!val) {
@@ -164,7 +171,7 @@ gencompcmd(const struct Graph *graph, const char *path)
 		emitjson(fp, cmd);
 		fprintf(fp, "\",\n");
 		fprintf(fp, "    \"file\": \"");
-		emitjson(fp, graph->v[i].prereqs.v[0]);
+		emitjson(fp, firstprereq(&graph->v[i]));
 		fprintf(fp, "\",\n");
 		fprintf(fp, "    \"output\": \"");
 		emitjson(fp, graph->v[i].name);

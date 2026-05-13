@@ -151,6 +151,8 @@ markreachable(const struct Graph *graph, const char *name, unsigned char *seen)
 	seen[idx] = 1;
 	for (i = 0; i < t->prereqs.n; i++)
 		markreachable(graph, t->prereqs.v[i], seen);
+	for (i = 0; i < t->impprereqs.n; i++)
+		markreachable(graph, t->impprereqs.v[i], seen);
 	for (i = 0; i < t->order_only.n; i++)
 		markreachable(graph, t->order_only.v[i], seen);
 }
@@ -292,6 +294,7 @@ scopegraph(struct Graph *graph, const char *prefix)
 		else
 			graph->v[i].owner = 0;
 		scopelist(&graph->v[i].prereqs, prefix);
+		scopelist(&graph->v[i].impprereqs, prefix);
 		scopelist(&graph->v[i].order_only, prefix);
 		scoperecipes(&graph->v[i].recipes, prefix);
 	}
@@ -330,6 +333,7 @@ mergetarget(struct Graph *graph, const struct Target *src)
 	if (src->defined)
 		dst->dcolon = src->dcolon;
 	addwords(&dst->prereqs, &src->prereqs);
+	addwords(&dst->impprereqs, &src->impprereqs);
 	addwords(&dst->order_only, &src->order_only);
 	addrecipes(&dst->recipes, &src->recipes);
 	return 0;

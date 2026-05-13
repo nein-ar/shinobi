@@ -171,17 +171,16 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 			free(stem);
 			continue;
 		}
-		/* prepend so $< is the pattern source, not an extra dep
-		 * added by an explicit rule for the same target */
+		/* prepend so $< is the inferred pattern source, before explicit prereqs */
 		if (rules->v[i].prereqs.n > 0) {
 			size_t np = rules->v[i].prereqs.n;
-			t->prereqs.v = xrealloc(t->prereqs.v,
-			                        (t->prereqs.n + np) * sizeof(t->prereqs.v[0]));
-			memmove(t->prereqs.v + np, t->prereqs.v,
-			        t->prereqs.n * sizeof(t->prereqs.v[0]));
+			t->impprereqs.v = xrealloc(t->impprereqs.v,
+			                           (t->impprereqs.n + np) * sizeof(t->impprereqs.v[0]));
+			memmove(t->impprereqs.v + np, t->impprereqs.v,
+			        t->impprereqs.n * sizeof(t->impprereqs.v[0]));
 			for (j = 0; j < np; j++)
-				t->prereqs.v[j] = applystem(rules->v[i].prereqs.v[j], stem);
-			t->prereqs.n += np;
+				t->impprereqs.v[j] = applystem(rules->v[i].prereqs.v[j], stem);
+			t->impprereqs.n += np;
 		}
 		for (j = 0; j < rules->v[i].order_only.n; j++) {
 			char *s;

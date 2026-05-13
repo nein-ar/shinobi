@@ -205,6 +205,7 @@ struct Target {
 	const char *name; /* interned */
 	char *owner;
 	struct StrList prereqs;
+	struct StrList impprereqs;
 	struct StrList order_only;
 	struct RecipeList recipes;
 	struct Env env;
