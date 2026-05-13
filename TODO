@@ -31,5 +31,7 @@ special vars
 
 other
  feature gate flags like -M posix2024, -M posix2008, -M gnu
- eventually handle bsd make and kati-specific features once we have feature gating. never evaluate two feature sets at once
- 
+ eventually handle bsd make and kati-specific features once we have feature gating. never evaluate two feature sets at once.
+ test suite: update the test suite to use individual  makefile fragments and a new parallel test runner (in go or lua maybe?) and import make fragments from the pdpmake test suite (and later netbsd make test suite)
+ its important that the new test runner has identical results to the original test runner from each of the suites so we can garuantee accuracy.
+ once we have that, we should also start writing some of our own tests for specific observed behaviour that other suites don't cover.
