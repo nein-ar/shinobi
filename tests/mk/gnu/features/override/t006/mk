@@ -1,0 +1,3 @@
+
+	override	export FOO = bar
+all:;@echo hi

@@ -1,0 +1,36 @@
+{
+  "case": "t006",
+  "category": "testsuite",
+  "command": "make -f stdin.mk",
+  "compare_output": true,
+  "cwd": "make.tempdir",
+  "description": "Inference rule with explicit rule for prerequisite",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778694179,
+      "path": "make.tempdir"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "make.tempdir/input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "make.tempdir/stdin.mk",
+      "content": "\n.SUFFIXES: .p .q\nx.q:\nx.p:\n\ttouch $@\n.p.q:\n\tcat $\u003c \u003e$@\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

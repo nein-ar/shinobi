@@ -1,0 +1,30 @@
+{
+  "case": "t018",
+  "category": "testsuite",
+  "command": "make -f stdin.mk",
+  "compare_output": true,
+  "cwd": "",
+  "description": "Suffix substitution in immediate-expansion macro",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\na ::= file.c\nall:\n\t@echo $(a:.c=.o)\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

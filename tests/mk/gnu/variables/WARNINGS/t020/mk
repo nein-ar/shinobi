@@ -1,0 +1,3 @@
+
+.WARNINGS = no-such-warn
+all:;

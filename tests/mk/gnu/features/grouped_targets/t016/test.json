@@ -1,0 +1,25 @@
+{
+  "case": "t016",
+  "category": "features/grouped_targets",
+  "compare_output": true,
+  "description": "This test is about grouped multiple targets indicated by \u0026:",
+  "details": "Here we test for requirements like\n- if multiple such targets are updated, the recipe is run once\n- parsing issues related to the \u0026: syntax itself\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "gta",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707192,
+      "path": "gta"
+    }
+  ],
+  "source_script": "features/grouped_targets",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

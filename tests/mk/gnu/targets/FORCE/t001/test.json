@@ -1,0 +1,25 @@
+{
+  "case": "t001",
+  "category": "targets/FORCE",
+  "compare_output": true,
+  "description": "The following tests rules without Commands or Dependencies.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707222,
+      "path": "clean"
+    }
+  ],
+  "source_script": "targets/FORCE",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

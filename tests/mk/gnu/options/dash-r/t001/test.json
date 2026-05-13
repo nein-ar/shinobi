@@ -1,0 +1,25 @@
+{
+  "case": "t001",
+  "category": "options/dash-r",
+  "compare_output": true,
+  "description": "Test removing default rules and variables",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "-r COMPILE.c=echo xxx.o",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707219,
+      "path": "xxx.c"
+    }
+  ],
+  "source_script": "options/dash-r",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

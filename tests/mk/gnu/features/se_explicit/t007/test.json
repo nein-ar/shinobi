@@ -1,0 +1,17 @@
+{
+  "case": "t007",
+  "category": "features/se_explicit",
+  "compare_output": true,
+  "description": "Test second expansion in ordinary rules.",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/se_explicit",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

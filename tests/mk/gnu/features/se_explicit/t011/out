@@ -1,0 +1,3 @@
+t010.mk:16: recipe was specified for file '-lcat' at t010.mk:16,
+t010.mk:16: but '-lcat' is now considered the same file as 'libcat.a'
+t010.mk:16: recipe for '-lcat' will be ignored in favor of the one for 'libcat.a'

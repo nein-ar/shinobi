@@ -1,0 +1,66 @@
+{
+  "case": "t001",
+  "category": "features/vpathgpath",
+  "compare_output": true,
+  "description": "Tests VPATH+/GPATH functionality.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "general",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706761,
+      "path": "bar.d"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706751,
+      "path": "foo.b"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707211,
+      "path": "work"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706741,
+      "path": "work/bar.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706721,
+      "path": "work/bar.d"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706731,
+      "path": "work/foo.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706711,
+      "path": "work/foo.d"
+    }
+  ],
+  "source_script": "features/vpathgpath",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

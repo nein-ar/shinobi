@@ -1,0 +1,6 @@
+#!/bin/sh
+
+set -eu
+
+selfdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec "$selfdir/runner/testhelper" "$@"

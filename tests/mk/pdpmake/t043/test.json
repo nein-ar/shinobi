@@ -1,0 +1,30 @@
+{
+  "case": "t043",
+  "category": "testsuite",
+  "command": "make -e -f stdin.mk",
+  "compare_output": true,
+  "cwd": "",
+  "description": "With -e CURDIR macro is affected by the environment",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\ntarget:\n\t@echo $(CURDIR)\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

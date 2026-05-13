@@ -1,0 +1,25 @@
+{
+  "case": "t002",
+  "category": "features/exec",
+  "compare_output": true,
+  "description": "",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "SHELL=/bin/sh CMD=./exec.cmd.1",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "#!/bin/sh\nprintf \"hello, world\\n\";\n",
+      "kind": "file",
+      "mode": "0700",
+      "mtime": 1778707191,
+      "path": "exec.cmd.1"
+    }
+  ],
+  "source_script": "features/exec",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

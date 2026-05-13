@@ -1,0 +1,31 @@
+
+ifneq ($(realpath /.),shin-make: 'all' is up to date.)
+  $(warning $(realpath /.) != shin-make: 'all' is up to date.)
+endif
+
+ifneq ($(realpath /./),shin-make: 'all' is up to date.)
+  $(warning $(realpath /./) != shin-make: 'all' is up to date.)
+endif
+
+ifneq ($(realpath /.///),shin-make: 'all' is up to date.)
+  $(warning $(realpath /.///) != shin-make: 'all' is up to date.)
+endif
+
+ifneq ($(realpath /..),shin-make: 'all' is up to date.)
+  $(warning $(realpath /..) != shin-make: 'all' is up to date.)
+endif
+
+ifneq ($(realpath /../),shin-make: 'all' is up to date.)
+  $(warning $(realpath /../) != shin-make: 'all' is up to date.)
+endif
+
+ifneq ($(realpath /..///),shin-make: 'all' is up to date.)
+  $(warning $(realpath /..///) != shin-make: 'all' is up to date.)
+endif
+
+ifneq ($(realpath . /..),$(CURDIR) shin-make: 'all' is up to date.)
+  $(warning $(realpath . /..) != $(CURDIR) shin-make: 'all' is up to date.)
+endif
+
+.PHONY: all
+all: ; @:

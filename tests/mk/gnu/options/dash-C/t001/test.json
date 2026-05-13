@@ -1,0 +1,37 @@
+{
+  "case": "t001",
+  "category": "options/dash-C",
+  "compare_output": true,
+  "description": "Test the -C option to GNU Make.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-C src --no-print-directory",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707218,
+      "path": "inc"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707218,
+      "path": "src"
+    },
+    {
+      "content": "include $(file)\nall: ;\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707218,
+      "path": "src/Makefile"
+    }
+  ],
+  "source_script": "options/dash-C",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

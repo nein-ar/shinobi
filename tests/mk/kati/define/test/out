@@ -1,0 +1,2 @@
+BEGIN echo foo
+xxx END

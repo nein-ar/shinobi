@@ -1,0 +1,17 @@
+{
+  "case": "t002",
+  "category": "features/override",
+  "compare_output": true,
+  "description": "Test the override directive on variable assignments.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/override",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

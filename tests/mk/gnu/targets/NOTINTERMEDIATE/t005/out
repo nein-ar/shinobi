@@ -1,0 +1,1 @@
+shin-make: *** hello.x cannot be both .NOTINTERMEDIATE and .INTERMEDIATE.  Stop.

@@ -1,0 +1,19 @@
+{
+  "case": "t006",
+  "category": "features/export",
+  "compare_output": true,
+  "description": "Check GNU Make export/unexport commands.",
+  "details": "",
+  "env": {
+    "FOO": "1"
+  },
+  "expected_exit": 0,
+  "options": "EXPORT_ALL_PSEUDO=1",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/export",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

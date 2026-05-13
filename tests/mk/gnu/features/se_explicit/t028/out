@@ -1,0 +1,8 @@
+t027.mk:5: recipe was specified for file 'hello.c' at t027.mk:5,
+t027.mk:5: but 'hello.c' is now considered the same file as 'src/hello.c'
+t027.mk:5: recipe for 'hello.c' will be ignored in favor of the one for 'src/hello.c'
+second expansion of src/hello.c prereqs
+second expansion of hello.c prereqs
+2 src/hello.c
+all from src/hello.c
+shin-make: 'all' is up to date.

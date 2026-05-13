@@ -1,0 +1,3 @@
+
+all: hello.o
+.c.o:; $(info $@ user defined .c.o rule)

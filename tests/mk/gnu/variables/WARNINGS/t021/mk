@@ -1,0 +1,3 @@
+
+.WARNINGS = invalid-var:no-such-action
+all:;

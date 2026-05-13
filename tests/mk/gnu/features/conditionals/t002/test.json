@@ -1,0 +1,17 @@
+{
+  "case": "t002",
+  "category": "features/conditionals",
+  "compare_output": true,
+  "description": "Check GNU Make conditionals.",
+  "details": "Attempt various different flavors of GNU Make conditionals.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/conditionals",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

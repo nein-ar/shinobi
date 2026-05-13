@@ -1,0 +1,7 @@
+second expansion of hello.tsk prereqs
+second expansion of hello.o prereqs
+hello.o
+hello.tsk from hello.o
+second expansion of hello.q prereqs
+hello.q from hello.tsk
+shin-make: Nothing to be done for 'all'.

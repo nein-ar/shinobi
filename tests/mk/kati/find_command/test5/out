@@ -1,0 +1,6 @@
+find: "testdir5": No such file or directory
+build/tools/findleaves.py: No such file or directory
+$ find -L testdir5
+
+$ build/tools/findleaves.py testdir5 x
+

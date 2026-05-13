@@ -1,0 +1,6 @@
+
+	define foo
+  @echo foo
+endef
+
+all:;$(foo)

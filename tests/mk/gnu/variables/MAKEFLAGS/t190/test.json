@@ -1,0 +1,37 @@
+{
+  "case": "t190",
+  "category": "variables/MAKEFLAGS",
+  "compare_output": true,
+  "description": "Test proper behavior of MAKEFLAGS",
+  "details": "DETAILS",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-s",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707234,
+      "path": "lib2"
+    },
+    {
+      "content": "# this file was generated from a makefile by shinobi\nrule r1\n  command = cd lib2 \u0026\u0026 echo -w # __shin_info__\n\nbuild lib2/all: r1\n\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707234,
+      "path": "lib2/build.ninja"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707232,
+      "path": "localtmp"
+    }
+  ],
+  "source_script": "variables/MAKEFLAGS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

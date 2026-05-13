@@ -1,0 +1,30 @@
+{
+  "case": "t032",
+  "category": "testsuite",
+  "command": "make -t -f stdin.mk \u003e/dev/null \u0026\u0026 test -f target \u0026\u0026 echo target",
+  "compare_output": true,
+  "cwd": "",
+  "description": "Phony target not touched",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\n.PHONY: target\ntarget:\n\t@:\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

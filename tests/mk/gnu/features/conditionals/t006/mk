@@ -1,0 +1,5 @@
+
+blah=1
+	ifdef blah
+endif
+all:;

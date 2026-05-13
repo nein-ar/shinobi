@@ -1,0 +1,4 @@
+
+ifneq(foo,bar)
+$(error ouch)
+endif

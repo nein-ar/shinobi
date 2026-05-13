@@ -1,0 +1,39 @@
+{
+  "case": "t002",
+  "category": "options/dash-n",
+  "compare_output": true,
+  "description": "Test the -n option.\n",
+  "details": "Try various uses of -n and ensure they all give the correct results.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-Worig -n",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707219,
+      "path": "final"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707219,
+      "path": "intermediate"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707219,
+      "path": "orig"
+    }
+  ],
+  "source_script": "options/dash-n",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

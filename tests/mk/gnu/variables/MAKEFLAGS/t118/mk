@@ -1,0 +1,3 @@
+
+v != $(MAKE) -C bye --no-print-directory
+all: ; $(info $(v))

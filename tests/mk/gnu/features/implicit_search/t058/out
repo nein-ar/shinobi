@@ -1,0 +1,2 @@
+fail 1
+shin-make: *** [t058.mk:6: hello.c] Error 1

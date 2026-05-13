@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "features/utf8",
+  "compare_output": true,
+  "description": "Test support for UTF-8.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/utf8",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

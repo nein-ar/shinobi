@@ -1,0 +1,42 @@
+{
+  "case": "t050",
+  "category": "testsuite",
+  "command": "make -f stdin.mk",
+  "compare_output": true,
+  "cwd": "make.tempdir",
+  "description": "Support multi-period suffixes",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778694179,
+      "path": "make.tempdir"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778694179,
+      "path": "make.tempdir/x.c.c"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "make.tempdir/input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "make.tempdir/stdin.mk",
+      "content": "\n.SUFFIXES: .c.c .o.o\nx.o.o:\n.c.c.o.o:\n\tcat $\u003c \u003e$@\n\t@echo $*\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

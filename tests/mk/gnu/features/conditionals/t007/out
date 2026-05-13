@@ -1,0 +1,2 @@
+t007.mk:3: warning: conditional directive lines cannot start with TAB
+shin-make: 'all' is up to date.

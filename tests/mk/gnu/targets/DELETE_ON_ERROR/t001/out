@@ -1,0 +1,3 @@
+exit 1 > all
+shin-make: *** [t001.mk:3: all] Error 1
+shin-make: *** deleting file 'all'

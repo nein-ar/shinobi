@@ -1,0 +1,25 @@
+{
+  "case": "t002",
+  "category": "variables/LIBPATTERNS",
+  "compare_output": true,
+  "description": "Test .LIBPATTERNS special variable.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707231,
+      "path": "mtest_foo.a"
+    }
+  ],
+  "source_script": "variables/LIBPATTERNS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

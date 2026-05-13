@@ -1,0 +1,32 @@
+{
+  "case": "t016",
+  "category": "options/dash-f",
+  "compare_output": true,
+  "description": "The following test tests that if you specify greater \nthan one '-f makefilename' on the command line, \nthat make concatenates them.  This test creates three \nmakefiles and specifies all of them with the -f option \non the command line.  To make sure they were concatenated, \nwe then call make with the rules from the concatenated \nmakefiles one at a time.  Finally, it calls all three \nrules in one call to make and checks that the output\nis in the correct order.",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "-fbye.mk -f - --makefile=-",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "def:; $(info bye, world)\nbye.mk: bye.mk.src; touch $@\nbye.mk.src:; touch $@\n\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706619,
+      "path": "bye.mk"
+    },
+    {
+      "content": "all:; $(info hello, world)\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707219,
+      "path": "hello.mk"
+    }
+  ],
+  "source_script": "options/dash-f",
+  "stdin": "all:; $(info hello, world)\n",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

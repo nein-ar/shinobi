@@ -1,0 +1,3 @@
+
+	-include inc.mk
+all:;@echo hi

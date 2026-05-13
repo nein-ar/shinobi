@@ -1,0 +1,17 @@
+{
+  "case": "t004",
+  "category": "options/warn",
+  "compare_output": true,
+  "description": "Test the --warn option.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "--warn=ignore --warn=error --warn=ignore --warn=invalid-ref,invalid-var,undefined-var",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/warn",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

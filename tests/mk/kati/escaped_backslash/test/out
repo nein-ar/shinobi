@@ -1,0 +1,8 @@
+echo \\
+echo \\ foo
+echo \\
+echo \\ foo
+\
+\ foo
+\
+\ foo

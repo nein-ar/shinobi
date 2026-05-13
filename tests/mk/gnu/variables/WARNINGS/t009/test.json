@@ -1,0 +1,17 @@
+{
+  "case": "t009",
+  "category": "variables/WARNINGS",
+  "compare_output": true,
+  "description": "Test the .WARNINGS variable.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "warnval=undefined-var:ignore",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/WARNINGS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

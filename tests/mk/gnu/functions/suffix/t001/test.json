@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "functions/suffix",
+  "compare_output": true,
+  "description": "The following test creates a makefile to test the suffix\nfunction. \n",
+  "details": "The suffix function will return the string following the last _._\nthe list provided. It will provide all of the unique suffixes found\nin the list. The long strings are sorted to remove duplicates.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/suffix",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

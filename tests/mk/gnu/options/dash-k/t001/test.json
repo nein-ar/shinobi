@@ -1,0 +1,73 @@
+{
+  "case": "t001",
+  "category": "options/dash-k",
+  "compare_output": true,
+  "description": "Test the make -k (don't stop on error) option.\n",
+  "details": "\nThe makefile created in this test is a simulation of building\na small product.  However, the trick to this one is that one\nof the dependencies of the main target does not exist.\nWithout the -k option, make would fail immediately and not\nbuild any part of the target.  What we are looking for here,\nis that make builds the rest of the dependencies even though\nit knows that at the end it will fail to rebuild the main target.",
+  "env": {},
+  "expected_exit": 512,
+  "options": "-k",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707219,
+      "path": "work"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707219,
+      "path": "work/buffer.h"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707219,
+      "path": "work/command.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707219,
+      "path": "work/command.h"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707219,
+      "path": "work/commands.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707219,
+      "path": "work/defs.h"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707219,
+      "path": "work/display.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707219,
+      "path": "work/main.c"
+    }
+  ],
+  "source_script": "options/dash-k",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

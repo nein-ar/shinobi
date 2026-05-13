@@ -1,0 +1,20 @@
+{
+  "case": "t010",
+  "category": "functions/shell",
+  "compare_output": true,
+  "description": "Test the $(shell ...) function.",
+  "details": "",
+  "env": {
+    "FOO": "baz",
+    "HI": "foo"
+  },
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/shell",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,3 @@
+Makefile:4: target "foo" doesn"t match the target pattern
+foo
+PASS

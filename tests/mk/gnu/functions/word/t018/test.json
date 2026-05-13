@@ -1,0 +1,17 @@
+{
+  "case": "t018",
+  "category": "functions/word",
+  "compare_output": true,
+  "description": "\nTest the word, words, wordlist, firstword, and lastword functions.\n",
+  "details": "\nProduce a variable with a large number of words in it,\ndetermine the number of words, and then read each one back.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/word",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

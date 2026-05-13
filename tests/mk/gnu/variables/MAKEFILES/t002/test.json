@@ -1,0 +1,32 @@
+{
+  "case": "t002",
+  "category": "variables/MAKEFILES",
+  "compare_output": true,
+  "description": "Test the MAKEFILES variable.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "MAKEFILES=xx-inc.mk",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\ninclude_goal: ; @echo $@\ninclude xx-ind.mk\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707231,
+      "path": "xx-inc.mk"
+    },
+    {
+      "content": "\nindirect_goal: ; @echo $@\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707231,
+      "path": "xx-ind.mk"
+    }
+  ],
+  "source_script": "variables/MAKEFILES",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,17 @@
+{
+  "case": "t007",
+  "category": "features/errors",
+  "compare_output": true,
+  "description": "Test ignored failures in recipe command lines",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "three",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/errors",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

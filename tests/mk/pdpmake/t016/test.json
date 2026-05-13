@@ -1,0 +1,30 @@
+{
+  "case": "t016",
+  "category": "testsuite",
+  "command": "make -f stdin.mk",
+  "compare_output": true,
+  "cwd": "",
+  "description": "Appending to immediate-expansion macro",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\nworld = 1\nhello ::= hello $(world)\nworld = 2\nhello += $(world)\nworld = 3\nhello += $(world)\nworld = 4\n\nworld = 1\nreset ::= hello $(world)\nworld = 2\n# No longer immediate-expansion\nreset = hello $(world)\nworld = 3\nreset += $(world)\nworld = 4\n\ntarget:\n\t@echo $(hello)\n\t@echo $(reset)\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,3 @@
+all: SHELL := /.//usr/bin/bash
+
+all:;@echo "$(SHELL) $$SHELL"

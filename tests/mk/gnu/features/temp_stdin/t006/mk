@@ -1,0 +1,5 @@
+
+include bye.mk
+all:; $(info hello)
+$(MAKE_RESTARTS)bye.mk: force; touch $@ && chmod u-x /tmp/shin-extract/tmakedir/make
+force:

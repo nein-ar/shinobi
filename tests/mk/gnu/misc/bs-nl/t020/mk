@@ -1,0 +1,5 @@
+include t020.mk
+define BAR
+all: ; @echo $(FOO) bar
+endef
+$(eval $(BAR))

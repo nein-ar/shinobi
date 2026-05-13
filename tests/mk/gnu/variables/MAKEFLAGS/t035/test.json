@@ -1,0 +1,17 @@
+{
+  "case": "t035",
+  "category": "variables/MAKEFLAGS",
+  "compare_output": true,
+  "description": "Test proper behavior of MAKEFLAGS",
+  "details": "DETAILS",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-w",
+  "options_mode": "shell",
+  "output_mode": "regex",
+  "setup": [],
+  "source_script": "variables/MAKEFLAGS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

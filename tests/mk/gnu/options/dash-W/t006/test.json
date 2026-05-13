@@ -1,0 +1,17 @@
+{
+  "case": "t006",
+  "category": "options/dash-W",
+  "compare_output": true,
+  "description": "Test make -W (what if) option.\n",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/dash-W",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "variables/CURDIR",
+  "compare_output": true,
+  "description": "This tests the CURDIR variable.",
+  "details": "Echo CURDIR both with and without -C.  Also ensure overrides work.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/CURDIR",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

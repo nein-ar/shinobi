@@ -1,0 +1,2 @@
+touch x.p
+cat x.p >x.q

@@ -1,0 +1,34 @@
+{
+  "case": "t003",
+  "category": "options/dash-e",
+  "compare_output": true,
+  "description": "Test the -e (environment overrides) option",
+  "details": "",
+  "env": {
+    "GOOGLE": "boggle",
+    "hello": "world"
+  },
+  "expected_exit": 0,
+  "options": "-s",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707218,
+      "path": "lib"
+    },
+    {
+      "content": "$(info in submake value=$(hello), origin=$(origin hello))\nall:; @echo \"value=$(hello), origin=$(origin hello)\"\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707218,
+      "path": "lib/makefile"
+    }
+  ],
+  "source_script": "options/dash-e",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

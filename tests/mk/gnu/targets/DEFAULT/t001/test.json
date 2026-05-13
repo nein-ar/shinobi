@@ -1,0 +1,25 @@
+{
+  "case": "t001",
+  "category": "targets/DEFAULT",
+  "compare_output": true,
+  "description": "The following test creates a makefile to override part\nof one Makefile with Another Makefile with the .DEFAULT\nrule.",
+  "details": "This tests the use of the .DEFAULT special target to say that \nto remake any target that cannot be made fram the information\nin the containing makefile, make should look in another makefile\nThis test gives this makefile the target bar which is not \ndefined here but passes the target bar on to another makefile\nwhich does have the target bar defined.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "bar",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\nbar: ; @echo Executing rule BAR\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707222,
+      "path": "defsub.mk"
+    }
+  ],
+  "source_script": "targets/DEFAULT",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

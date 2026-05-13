@@ -1,0 +1,2 @@
+at parse time 'Biknqrs -Ilocaltmp -l2.5 -Onone --no-print-directory --warn=undefined-var'
+at build time makeflags='Biknqrs -Ilocaltmp -l2.5 -Onone --no-print-directory --warn=undefined-var'

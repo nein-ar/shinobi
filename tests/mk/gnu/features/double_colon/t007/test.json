@@ -1,0 +1,32 @@
+{
+  "case": "t007",
+  "category": "features/double_colon",
+  "compare_output": true,
+  "description": "Test handling of double-colon rules.",
+  "details": "\nWe test these features:\n\n  - Multiple commands for the same (double-colon) target\n  - Different prerequisites for targets: only out-of-date\n    ones are rebuilt.\n  - Double-colon targets that aren't the goal target.\n\nThen we do the same thing for parallel builds: double-colon\ntargets should always be built serially.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "foo",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707184,
+      "path": "f1.h"
+    },
+    {
+      "content": "\n\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707189,
+      "path": "foo"
+    }
+  ],
+  "source_script": "features/double_colon",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

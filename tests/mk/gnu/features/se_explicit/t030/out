@@ -1,0 +1,2 @@
+exit 1
+shin-make: *** [t029.mk:3: hello.tsk] Error 1

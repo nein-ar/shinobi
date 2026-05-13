@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "options/print-targets",
+  "compare_output": true,
+  "description": "Test the --print-targets option to GNU Make.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "--print-targets",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/print-targets",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

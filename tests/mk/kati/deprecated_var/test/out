@@ -1,0 +1,31 @@
+Writing to an undefined deprecated variable
+Makefile:5: B has been deprecated.
+Reading from deprecated variables - set before/after/never the deprecation func
+Writing to an undefined deprecated variable
+Makefile:12: A has been deprecated.
+Makefile:12: B has been deprecated.
+Makefile:12: C has been deprecated.
+Makefile:12: D has been deprecated.
+Writing to a reset deprecated variable
+Makefile:21: D has been deprecated.
+Using a custom message
+Makefile:28: E has been deprecated. Use X instead.
+Expanding a recursive variable with an embedded deprecated variable
+Makefile:34: E has been deprecated. Use X instead.
+Makefile:34: C has been deprecated.
+All of the previous variable references have been basic SymRefs, now check VarRefs
+Makefile:42: E has been deprecated. Use X instead.
+Makefile:42: C has been deprecated.
+And check VarSubst
+Makefile:49: C has been deprecated.
+Deprecated variable used in a rule-specific variable
+Makefile:55: E has been deprecated. Use X instead.
+Makefile:55: C has been deprecated.
+Deprecated variable used as a macro
+Makefile:63: B has been deprecated.
+Makefile:63: A has been deprecated.
+Deprecated variable used in an ifdef
+Makefile:70: C has been deprecated.
+Deprecated variable used in a rule
+Makefile:78: C has been deprecated.
+Done

@@ -1,0 +1,17 @@
+{
+  "case": "t016",
+  "category": "options/dash-r",
+  "compare_output": true,
+  "description": "Test removing default rules and variables",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-R",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/dash-r",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

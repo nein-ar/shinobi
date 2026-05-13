@@ -1,0 +1,3 @@
+touch gta
+t034.mk:4: warning: pattern recipe did not update peer target 'gtb'
+shin-make: 'all' is up to date.

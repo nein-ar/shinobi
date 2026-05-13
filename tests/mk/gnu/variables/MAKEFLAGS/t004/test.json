@@ -1,0 +1,30 @@
+{
+  "case": "t004",
+  "category": "variables/MAKEFLAGS",
+  "compare_output": true,
+  "description": "Test proper behavior of MAKEFLAGS",
+  "details": "DETAILS",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-I- -Ifoo",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707231,
+      "path": "bar"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707231,
+      "path": "foo"
+    }
+  ],
+  "source_script": "variables/MAKEFLAGS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

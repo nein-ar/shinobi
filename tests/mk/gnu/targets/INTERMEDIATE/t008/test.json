@@ -1,0 +1,17 @@
+{
+  "case": "t008",
+  "category": "targets/INTERMEDIATE",
+  "compare_output": true,
+  "description": "Test the behaviour of the .INTERMEDIATE target.",
+  "details": "\nTest the behavior of the .INTERMEDIATE special target.\nCreate a makefile where a file would not normally be considered\nintermediate, then specify it as .INTERMEDIATE.  Build and ensure it's\ndeleted properly.  Rebuild to ensure that it's not created if it doesn't\nexist but doesn't need to be built.  Change the original and ensure\nthat the intermediate file and the ultimate target are both rebuilt, and\nthat the intermediate file is again deleted.\n\nTry this with implicit rules and explicit rules: both should work.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-R",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "targets/INTERMEDIATE",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "options/general",
+  "compare_output": true,
+  "description": "Test generic option processing.\n",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-j 1foo",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/general",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

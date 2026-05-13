@@ -1,0 +1,26 @@
+{
+  "case": "t084",
+  "category": "variables/MAKEFLAGS",
+  "compare_output": true,
+  "description": "Test proper behavior of MAKEFLAGS",
+  "details": "DETAILS",
+  "env": {
+    "MAKEFLAGS": "-I1 -Onone --debug=b -l2.5 -I2 -I3 -I4 -I5 -I6 -I2 -I2"
+  },
+  "expected_exit": 0,
+  "options": "-I1 -Onone --debug=b -l2.5 -I2 -I3 -I4 -I5 -I6",
+  "options_mode": "shell",
+  "output_mode": "regex",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707232,
+      "path": "localtmp"
+    }
+  ],
+  "source_script": "variables/MAKEFLAGS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

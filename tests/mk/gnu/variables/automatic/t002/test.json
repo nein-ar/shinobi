@@ -1,0 +1,17 @@
+{
+  "case": "t002",
+  "category": "variables/automatic",
+  "compare_output": true,
+  "description": "Test automatic variable setting.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "dir=../USSuYqRjB9 ../USSuYqRjB9/foo ../USSuYqRjB9/bar",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/automatic",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,2 @@
+t023.mk:2: inc1: Permission denied
+shin-make: *** No rule to make target 'inc1'.  Stop.

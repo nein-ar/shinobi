@@ -1,0 +1,17 @@
+{
+  "case": "t004",
+  "category": "functions/filter-out",
+  "compare_output": true,
+  "description": "Test the filter and filter-out functions.",
+  "details": "The makefile created in this test has two variables.  The\nfilter-out function is first used to discard names ending in\n.o with a single simple pattern.  The second filter-out function\naugments the simple pattern with three literal names, which are\nalso added to the text argument.  This tests an internal hash table\nwhich is only used if there are multiple literals present in both\nthe pattern and text arguments.  The result of both filter-out\nfunctions is the same single .elc name.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/filter-out",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

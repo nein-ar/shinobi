@@ -1,0 +1,19 @@
+{
+  "case": "t001",
+  "category": "features/expand",
+  "compare_output": true,
+  "description": "Test variable expansion.",
+  "details": "",
+  "env": {
+    "MAKEFLAGS": " -- hello=hello_world\n"
+  },
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/expand",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

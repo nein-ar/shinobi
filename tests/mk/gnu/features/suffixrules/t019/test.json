@@ -1,0 +1,17 @@
+{
+  "case": "t019",
+  "category": "features/suffixrules",
+  "compare_output": true,
+  "description": "Test suffix rules.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-r MAKEFLAGS=",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/suffixrules",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

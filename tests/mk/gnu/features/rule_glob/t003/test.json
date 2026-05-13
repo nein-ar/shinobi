@@ -1,0 +1,39 @@
+{
+  "case": "t003",
+  "category": "features/rule_glob",
+  "compare_output": true,
+  "description": "Test globbing in targets and prerequisites.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707205,
+      "path": "a.one"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707205,
+      "path": "a.three"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707205,
+      "path": "a.two"
+    }
+  ],
+  "source_script": "features/rule_glob",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

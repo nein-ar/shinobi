@@ -1,0 +1,2 @@
+t005.mk:7: warning: ignoring prerequisites on suffix rule definition
+shin-make: 'foo.biz' is up to date.

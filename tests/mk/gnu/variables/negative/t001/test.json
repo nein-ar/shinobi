@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "variables/negative",
+  "compare_output": true,
+  "description": "Run some negative tests (things that should fail).",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/negative",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

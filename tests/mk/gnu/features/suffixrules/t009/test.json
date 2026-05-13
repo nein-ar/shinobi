@@ -1,0 +1,25 @@
+{
+  "case": "t009",
+  "category": "features/suffixrules",
+  "compare_output": true,
+  "description": "Test suffix rules.",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "X= foo.biz",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707189,
+      "path": "foo.baz"
+    }
+  ],
+  "source_script": "features/suffixrules",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

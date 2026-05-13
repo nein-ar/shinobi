@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "misc/general4",
+  "compare_output": true,
+  "description": "\nThis tests random features of make's algorithms, often somewhat obscure,\nwhich have either broken at some point in the past or seem likely to\nbreak.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "misc/general4",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

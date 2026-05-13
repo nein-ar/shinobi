@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "variables/DEFAULT_GOAL",
+  "compare_output": true,
+  "description": "Test the .DEFAULT_GOAL special variable.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/DEFAULT_GOAL",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

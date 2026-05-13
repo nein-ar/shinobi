@@ -1,0 +1,17 @@
+{
+  "case": "t002",
+  "category": "features/shell_assignment",
+  "compare_output": true,
+  "description": "Test BSD-style shell assignments (VAR != VAL) for variables.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/shell_assignment",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

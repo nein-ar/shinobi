@@ -1,0 +1,1 @@
+t002.mk:2: *** non-numeric first argument to 'intcmp' function: '12a'.  Stop.

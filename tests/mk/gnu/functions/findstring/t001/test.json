@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "functions/findstring",
+  "compare_output": true,
+  "description": "The following test creates a makefile to test the findstring function.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/findstring",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,17 @@
+{
+  "case": "t003",
+  "category": "targets/SILENT",
+  "compare_output": true,
+  "description": "Test the special target .SILENT.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "--no-print-directory",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "targets/SILENT",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

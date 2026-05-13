@@ -1,0 +1,17 @@
+{
+  "case": "t007",
+  "category": "options/print-directory",
+  "compare_output": true,
+  "description": "Test the -w option to GNU Make.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-w --no-print-directory",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/print-directory",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

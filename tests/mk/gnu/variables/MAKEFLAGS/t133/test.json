@@ -1,0 +1,37 @@
+{
+  "case": "t133",
+  "category": "variables/MAKEFLAGS",
+  "compare_output": true,
+  "description": "Test proper behavior of MAKEFLAGS",
+  "details": "DETAILS",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707234,
+      "path": "lib2"
+    },
+    {
+      "content": "all:; $(info $(MAKEFLAGS))",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707234,
+      "path": "lib2/makefile"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707232,
+      "path": "localtmp"
+    }
+  ],
+  "source_script": "variables/MAKEFLAGS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,30 @@
+{
+  "case": "t019",
+  "category": "testsuite",
+  "command": "make -f stdin.mk",
+  "compare_output": true,
+  "cwd": "",
+  "description": "Different styles of := macro assignment",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\nA = a\nGNU ::= $A\nBSD1 :::= $A\nBSD2 :::= $$A\nA = 65\n\ntarget:\n\t@echo '$(A) $(GNU) $(BSD1) $(BSD2)'\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

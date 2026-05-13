@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "functions/value",
+  "compare_output": true,
+  "description": "Test the value function.",
+  "details": "This is a test of the value function in GNU Make.\nThis function will evaluate to the value of the named variable with no\nfurther expansion performed on it.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/value",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

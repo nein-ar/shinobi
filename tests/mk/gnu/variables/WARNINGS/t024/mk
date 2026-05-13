@@ -1,0 +1,3 @@
+
+.WARNINGS = circular-dep:warn
+hello: hello; @:

@@ -1,0 +1,30 @@
+{
+  "case": "t013",
+  "category": "testsuite",
+  "command": "make -q -f stdin.mk 2\u003e/dev/null",
+  "compare_output": true,
+  "cwd": "",
+  "description": "Execute build command with + prefix and -q",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\nall: bar\nbar:\n\t@+echo OK\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

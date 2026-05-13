@@ -1,0 +1,17 @@
+{
+  "case": "t008",
+  "category": "variables/SHELL",
+  "compare_output": true,
+  "description": "Test proper handling of SHELL.",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/SHELL",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

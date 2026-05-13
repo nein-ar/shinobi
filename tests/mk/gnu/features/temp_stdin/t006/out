@@ -1,0 +1,2 @@
+touch bye.mk && chmod u-x /tmp/shin-extract/tmakedir/make
+make: /tmp/shin-extract/tmakedir/make: Permission denied

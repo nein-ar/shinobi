@@ -1,0 +1,48 @@
+{
+  "case": "t007",
+  "category": "testsuite",
+  "command": "make -f stdin.mk",
+  "compare_output": true,
+  "cwd": "make.tempdir",
+  "description": "Proper handling of inference rules 1",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778694179,
+      "path": "make.tempdir"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778694179,
+      "path": "make.tempdir/test.j"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778694179,
+      "path": "make.tempdir/test.k"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "make.tempdir/input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "make.tempdir/stdin.mk",
+      "content": "\n.SUFFIXES: .j .k .l\n.j.l:\n\t@echo .j.l\n.k.l:\n\t@echo .k.l\ntest.l: test.k\ntest.j:\ntest.k:\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

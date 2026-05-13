@@ -1,0 +1,17 @@
+{
+  "case": "t003",
+  "category": "functions/intcmp",
+  "compare_output": true,
+  "description": "Test the intcmp function.\n",
+  "details": "Try various uses of intcmp and ensure they all give the correct\nresults.\n",
+  "env": {},
+  "expected_exit": 512,
+  "options": "intcmp-e2",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/intcmp",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

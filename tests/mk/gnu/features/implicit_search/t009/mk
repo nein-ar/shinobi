@@ -1,0 +1,5 @@
+
+all: hello
+%: %.c; $(info $<)
+%: %.f; $(info $<)
+.DEFAULT:; @$(info $@) /usr/bin/perl /tmp/shin-extract/tests/thelp.pl fail 1

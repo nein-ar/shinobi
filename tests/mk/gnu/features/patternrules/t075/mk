@@ -1,0 +1,4 @@
+
+all: hello.x
+%.x: %.q; $(info $@ from $<)
+hello.q::; touch $@

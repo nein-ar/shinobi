@@ -1,0 +1,6 @@
+Makefile:1: foo
+Makefile:10: bar""""
+Makefile:11: b
+a
+z
+PASS

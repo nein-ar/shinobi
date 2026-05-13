@@ -1,0 +1,3 @@
+generate foo.c
+compile from foo.c to foo.o
+link foo

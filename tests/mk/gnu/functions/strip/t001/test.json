@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "functions/strip",
+  "compare_output": true,
+  "description": "The following test creates a makefile to verify\nthe ability of make to strip white space from lists of object.\n",
+  "details": "The make file is built with a list of objects that contain white space\nThese are then run through the strip command to remove it. This is then\nverified by echoing the result.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/strip",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

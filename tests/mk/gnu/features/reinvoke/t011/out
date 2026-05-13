@@ -1,0 +1,3 @@
+hello.d
+hello.o
+shin-make: 'hello.o' is up to date.

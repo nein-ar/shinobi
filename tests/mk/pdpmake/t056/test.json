@@ -1,0 +1,48 @@
+{
+  "case": "t056",
+  "category": "testsuite",
+  "command": "make -f stdin.mk",
+  "compare_output": true,
+  "cwd": "make.tempdir",
+  "description": "Proper handling of inference rules 2",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778694179,
+      "path": "make.tempdir"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778694179,
+      "path": "make.tempdir/test.a"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778694179,
+      "path": "make.tempdir/test.b"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "make.tempdir/input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "make.tempdir/stdin.mk",
+      "content": "\n.SUFFIXES: .a .b .c\n.a.c:\n\t@echo .a.c\n.b.c:\n\t@echo .b.c\ntest.c: test.b\ntest.a:\ntest.b:\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,4 @@
+
+MAKEFLAGS += --warn
+$(info MF=$(MAKEFLAGS))
+all:; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl env MAKEFLAGS

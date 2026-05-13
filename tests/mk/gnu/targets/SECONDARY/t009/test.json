@@ -1,0 +1,32 @@
+{
+  "case": "t009",
+  "category": "targets/SECONDARY",
+  "compare_output": true,
+  "description": "Test the behaviour of the .SECONDARY target.",
+  "details": "\nTest the behavior of the .SECONDARY special target.\nCreate a makefile where a file would not normally be considered\nintermediate, then specify it as .SECONDARY.  Build and note that it's\nnot automatically deleted.  Delete the file.  Rebuild to ensure that\nit's not created if it doesn't exist but doesn't need to be built.\nChange the original and ensure that the secondary file and the ultimate\ntarget are both rebuilt, and that the secondary file is not deleted.\n\nTry this with implicit rules and explicit rules: both should work.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-rR -j",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707224,
+      "path": "1.a"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707224,
+      "path": "2.a"
+    }
+  ],
+  "source_script": "targets/SECONDARY",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

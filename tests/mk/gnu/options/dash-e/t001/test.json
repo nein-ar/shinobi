@@ -1,0 +1,19 @@
+{
+  "case": "t001",
+  "category": "options/dash-e",
+  "compare_output": true,
+  "description": "Test the -e (environment overrides) option",
+  "details": "",
+  "env": {
+    "GOOGLE": "boggle"
+  },
+  "expected_exit": 0,
+  "options": "-e",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/dash-e",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

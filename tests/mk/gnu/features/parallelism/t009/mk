@@ -1,0 +1,7 @@
+target: intermed ; /usr/bin/perl /tmp/shin-extract/tests/thelp.pl file $@
+
+.INTERMEDIATE: intermed
+intermed: | phony ; /usr/bin/perl /tmp/shin-extract/tests/thelp.pl file $@
+
+.PHONY: phony
+phony: ; : phony

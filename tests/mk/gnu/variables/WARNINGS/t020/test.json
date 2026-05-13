@@ -1,0 +1,17 @@
+{
+  "case": "t020",
+  "category": "variables/WARNINGS",
+  "compare_output": true,
+  "description": "Test the .WARNINGS variable.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/WARNINGS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

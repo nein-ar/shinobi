@@ -1,0 +1,30 @@
+{
+  "case": "t024",
+  "category": "testsuite",
+  "command": "make -f stdin.mk | sed 's/mainmainmain/main%%/'",
+  "compare_output": true,
+  "cwd": "",
+  "description": "Pattern macro expansion with multiple \u003cpercent\u003e in rvalue",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\nSRC = main.c\nOBJ = $(SRC:%.c=%%%)\n\ntarget:\n\t@echo $(OBJ)\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

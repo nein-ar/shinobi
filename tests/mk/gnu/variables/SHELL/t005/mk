@@ -1,0 +1,6 @@
+
+SHELL := /././/usr/bin/bash
+one: two
+two: export SHELL := /.//usr/bin/bash
+
+one two:;@echo "$@: $(SHELL) $$SHELL"

@@ -1,0 +1,9 @@
+Makefile:7: C: export has been deprecated. Message.
+Makefile:8: B: unexport has been deprecated. Message.
+A: command not found
+
+usage: B [+line] file...
+
+C: command not found
+
+Done

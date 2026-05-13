@@ -1,0 +1,5 @@
+rR -- hello:=world FOO=bar
+rR -- hello:=world FOO=bar
+rR -- 
+rR
+shin-make: 'all' is up to date.

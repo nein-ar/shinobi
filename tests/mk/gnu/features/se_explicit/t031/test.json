@@ -1,0 +1,25 @@
+{
+  "case": "t031",
+  "category": "features/se_explicit",
+  "compare_output": true,
+  "description": "Test second expansion in ordinary rules.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707206,
+      "path": "hello.1"
+    }
+  ],
+  "source_script": "features/se_explicit",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

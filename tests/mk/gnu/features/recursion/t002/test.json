@@ -1,0 +1,17 @@
+{
+  "case": "t002",
+  "category": "features/recursion",
+  "compare_output": true,
+  "description": "Test recursion.",
+  "details": "DETAILS",
+  "env": {},
+  "expected_exit": 0,
+  "options": "a=ZZ",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/recursion",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

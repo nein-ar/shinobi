@@ -1,0 +1,3 @@
+exit 1
+shin-make: [t001.mk:6: two] Error 1 (ignored)
+exit 0

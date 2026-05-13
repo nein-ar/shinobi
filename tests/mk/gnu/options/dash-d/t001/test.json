@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "options/dash-d",
+  "compare_output": true,
+  "description": "Test make -d option.\n",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-d --trace",
+  "options_mode": "shell",
+  "output_mode": "regex",
+  "setup": [],
+  "source_script": "options/dash-d",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

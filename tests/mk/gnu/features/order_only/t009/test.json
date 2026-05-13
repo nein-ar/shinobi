@@ -1,0 +1,39 @@
+{
+  "case": "t009",
+  "category": "features/order_only",
+  "compare_output": true,
+  "description": "Test order-only prerequisites.",
+  "details": "\nCreate makefiles with various combinations of normal and order-only\nprerequisites and ensure they behave properly.  Test the $| variable.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707195,
+      "path": "baz"
+    },
+    {
+      "content": "",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707195,
+      "path": "foo.w"
+    },
+    {
+      "content": "",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707195,
+      "path": "foo.x"
+    }
+  ],
+  "source_script": "features/order_only",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

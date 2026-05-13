@@ -1,0 +1,17 @@
+{
+  "case": "t026",
+  "category": "features/se_explicit",
+  "compare_output": true,
+  "description": "Test second expansion in ordinary rules.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "hello.tsk",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/se_explicit",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

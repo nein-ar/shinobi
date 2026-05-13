@@ -1,0 +1,21 @@
+{
+  "case": "t002",
+  "category": "options/eval",
+  "compare_output": true,
+  "description": "Test the --eval option.",
+  "details": "Verify that --eval options take effect,\nand are passed to sub-makes.",
+  "env": {},
+  "expected_exit": 0,
+  "options": [
+    "--no-print-directory",
+    "--eval=$(info eval)",
+    "recurse"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/eval",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

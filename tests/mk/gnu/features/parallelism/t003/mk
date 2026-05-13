@@ -1,0 +1,6 @@
+
+MAKEFLAGS += -j2
+all : def_1 def_2 def_3
+def_1 : ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl file ONE wait THREE out TWO
+def_2 : ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl wait FOUR file THREE
+def_3 : ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl wait ONE file FOUR

@@ -1,0 +1,17 @@
+{
+  "case": "t005",
+  "category": "options/dash-s",
+  "compare_output": true,
+  "description": "Test the -s (silent) and --no-silent options.\n",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "--no-silent",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/dash-s",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

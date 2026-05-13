@@ -1,0 +1,74 @@
+{
+  "case": "t001",
+  "category": "options/dash-t",
+  "compare_output": true,
+  "description": "Test the -t option.\n",
+  "details": "Look out for regressions of prior bugs related to -t.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-t final-a final-b",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "final-a"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "final-b"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707200,
+      "path": "interm-a"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707200,
+      "path": "interm-b"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707190,
+      "path": "orig1-a"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707220,
+      "path": "orig1-b"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707220,
+      "path": "orig2-a"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707190,
+      "path": "orig2-b"
+    }
+  ],
+  "source_script": "options/dash-t",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

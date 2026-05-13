@@ -1,0 +1,4 @@
+string := $(addsuffix .c,src/a.b.z.foo hacks)
+one: ; @echo $(string)
+
+two: ; @echo $(addsuffix foo,)

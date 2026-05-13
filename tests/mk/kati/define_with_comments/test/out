@@ -1,0 +1,9 @@
+Makefile:12: extraneous text after "endef" directive
+Makefile:15: extraneous text after "endef" directive
+PASS1
+PASS2
+PASS3
+PASS4
+PASS5
+endefPASS
+PASS6

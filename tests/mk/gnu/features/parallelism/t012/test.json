@@ -1,0 +1,19 @@
+{
+  "case": "t012",
+  "category": "features/parallelism",
+  "compare_output": true,
+  "description": "Test parallelism (-j) option.",
+  "details": "",
+  "env": {
+    "MAKEFLAGS": "-j4"
+  },
+  "expected_exit": 0,
+  "options": "-j2",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/parallelism",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

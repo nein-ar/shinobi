@@ -1,0 +1,2 @@
+
+all: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl env GNUMAKEFLAGS

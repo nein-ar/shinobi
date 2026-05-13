@@ -1,0 +1,30 @@
+{
+  "case": "t009",
+  "category": "testsuite",
+  "command": "make -f stdin.mk \u003e/dev/null 2\u003e\u00261; test $? -gt 0 \u0026\u0026 echo OK",
+  "compare_output": true,
+  "cwd": "",
+  "description": "Return error if command fails",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\ntarget:\n\t@exit 42\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

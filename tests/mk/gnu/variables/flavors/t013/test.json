@@ -1,0 +1,17 @@
+{
+  "case": "t013",
+  "category": "variables/flavors",
+  "compare_output": true,
+  "description": "Test various flavors of make variable setting.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/flavors",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

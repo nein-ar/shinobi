@@ -1,0 +1,6 @@
+
+all : pre1 pre2
+pre1: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out start-$@ sleep 1 out end-$@
+pre2: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@
+
+.NOTPARALLEL:

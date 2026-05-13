@@ -1,0 +1,24 @@
+{
+  "case": "t006",
+  "category": "variables/INCLUDE_DIRS",
+  "compare_output": true,
+  "description": "Test the .INCLUDE_DIRS special variable.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-I - -I somedir",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707230,
+      "path": "somedir"
+    }
+  ],
+  "source_script": "variables/INCLUDE_DIRS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

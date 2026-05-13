@@ -1,0 +1,25 @@
+{
+  "case": "t005",
+  "category": "targets/NOTINTERMEDIATE",
+  "compare_output": true,
+  "description": "Test the behaviour of the .NOTINTERMEDIATE target.",
+  "details": "\nTest the behavior of the .NOTINTERMEDIATE special target.\n",
+  "env": {},
+  "expected_exit": 512,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707222,
+      "path": "hello.z"
+    }
+  ],
+  "source_script": "targets/NOTINTERMEDIATE",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

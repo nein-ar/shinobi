@@ -1,0 +1,12 @@
+
+.RECIPEPREFIX := |
+all:
+|       $(MAKE) -f t001.mk foo
+foo:
+|       @echo $(MAKE)
+|       @echo MAKELEVEL = $(MAKELEVEL)
+|       $(MAKE) -f t001.mk last
+last:
+|       @echo $(MAKE)
+|       @echo MAKELEVEL = $(MAKELEVEL)
+|       @echo THE END

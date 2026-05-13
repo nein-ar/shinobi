@@ -1,0 +1,5 @@
+
+$(info infile)
+BAR = bar
+all: ; @echo all
+recurse: ; @$(MAKE) -f t001.mk && echo recurse

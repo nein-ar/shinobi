@@ -1,0 +1,5 @@
+
+  all: hello.x
+  %.x: b/%.q; $(info $@ from $<)
+  b/%.q:; @mkdir b; touch $@; chmod -w b
+  

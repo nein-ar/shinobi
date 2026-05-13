@@ -4,6 +4,8 @@ DESTDIR =
 BINDIR = $(DESTDIR)$(PREFIX)/bin
 
 BIN = shin
+RUNNERBIN = tests/runner/runner
+HELPERBIN = tests/runner/testhelper
 SRCS =  cli/main.c \
 	src/parse.c \
 	src/eval/eval.c \
@@ -30,11 +32,21 @@ FMTSRCS = $(SRCS) \
 	  backends/compcmd.h
 
 OBJS = $(SRCS:.c=.o)
+RUNNERSRCS = tests/runner/case.go \
+	tests/runner/discover.go \
+	tests/runner/main.go \
+	tests/runner/preserve.go \
+	tests/runner/suite.go \
+	tests/runner/types.go \
+	tests/runner/go.mod
+HELPERSRCS = tests/runner/testhelp/main.go
 
 CC = cc
 CFLAGS = -O2 -Wall -Wextra -pedantic
 CPPFLAGS = -Isrc -Ibackends
 LDFLAGS = -static
+
+.PHONY: all fmt test runner helper install clean
 
 all: $(BIN)
 
@@ -49,7 +61,17 @@ $(BIN): $(OBJS)
 fmt:
 	clang-format -i $(FMTSRCS)
 
-test: $(BIN)
+runner: $(RUNNERBIN)
+
+helper: $(HELPERBIN)
+
+$(RUNNERBIN): $(RUNNERSRCS)
+	cd tests/runner && go build -o runner
+
+$(HELPERBIN): $(HELPERSRCS) tests/runner/go.mod
+	cd tests/runner && go build -o testhelper ./testhelp
+
+test: $(BIN) runner helper
 	tests/shintest.sh
 
 install: $(BIN)
@@ -57,4 +79,4 @@ install: $(BIN)
 	install -m 755 $(BIN) $(BINDIR)/$(BIN)
 
 clean:
-	rm -f $(BIN) $(OBJS)
+	rm -f $(BIN) $(OBJS) $(RUNNERBIN) $(HELPERBIN)

@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "functions/notdir",
+  "compare_output": true,
+  "description": "The following test creates a makefile to test the notdir function.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/notdir",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,17 @@
+{
+  "case": "t003",
+  "category": "variables/MAKE_RESTARTS",
+  "compare_output": true,
+  "description": "Test the MAKE_RESTARTS variable.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/MAKE_RESTARTS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

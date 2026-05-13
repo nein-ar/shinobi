@@ -1,0 +1,4 @@
+one
+./foobarbazbozblat qq rr
+shin-make: ./foobarbazbozblat: No such file or directory
+shin-make: *** [t005.mk:4: three] Error 127

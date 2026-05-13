@@ -1,0 +1,3 @@
+Makefile is not a valid file to reference variable BAZ. Line #10.
+Valid file prefixes:
+baz

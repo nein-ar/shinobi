@@ -1,0 +1,4 @@
+
+all: hello.o
+.SUFFIXES:
+.c.o:; $(info $@ user defined .c.o rule)

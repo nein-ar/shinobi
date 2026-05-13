@@ -1,0 +1,19 @@
+{
+  "case": "t002",
+  "category": "variables/GNUMAKEFLAGS",
+  "compare_output": true,
+  "description": "Test proper behavior of GNUMAKEFLAGS",
+  "details": "",
+  "env": {
+    "GNUMAKEFLAGS": "--no-print-directory -e -r -R --trace"
+  },
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/GNUMAKEFLAGS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

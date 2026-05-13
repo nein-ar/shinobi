@@ -1,0 +1,32 @@
+{
+  "case": "t001",
+  "category": "variables/automatic",
+  "compare_output": true,
+  "description": "Test automatic variable setting.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "dir=../USSuYqRjB9",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707513,
+      "path": "baz.z"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707513,
+      "path": "foo.x"
+    }
+  ],
+  "source_script": "variables/automatic",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

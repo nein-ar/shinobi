@@ -1,0 +1,17 @@
+{
+  "case": "t013",
+  "category": "variables/define",
+  "compare_output": true,
+  "description": "Test define/endef variable assignments.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "V1=@",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/define",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

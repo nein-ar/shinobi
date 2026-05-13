@@ -1,0 +1,2 @@
+t004.mk:5: warning: ignoring prerequisites on suffix rule definition
+make .baz from foo.bar

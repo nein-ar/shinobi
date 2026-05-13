@@ -1,0 +1,25 @@
+{
+  "case": "t007",
+  "category": "options/dash-B",
+  "compare_output": true,
+  "description": "Test make -B (always remake) option.\n",
+  "details": "\nConstruct a simple makefile that builds a target.\nInvoke make once, so it builds everything.  Invoke it again and verify\nthat nothing is built.  Then invoke it with -B and verify that everything\nis built again.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-B",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707218,
+      "path": "blah.x"
+    }
+  ],
+  "source_script": "options/dash-B",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,30 @@
+{
+  "case": "t020",
+  "category": "testsuite",
+  "command": "make -f stdin.mk A=a 'GNU::=$A' 'BSD1:::=$A' 'BSD2:::=$$A' A=65",
+  "compare_output": true,
+  "cwd": "",
+  "description": ":= macro assignment on command line",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\ntarget:\n\t@echo '$(A) $(GNU) $(BSD1) $(BSD2)'\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

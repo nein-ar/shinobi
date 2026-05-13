@@ -1,0 +1,9 @@
+
+TMP  := $(MAKE)
+MAKE := $(subst X=$(X),,$(MAKE))
+all:
+	@echo $(TMP)
+	$(MAKE) -f t001.mk foo
+
+foo:
+	@echo $(MAKE)

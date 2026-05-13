@@ -1,0 +1,39 @@
+{
+  "case": "t001",
+  "category": "features/default_names",
+  "compare_output": true,
+  "description": "This script tests to make sure that Make looks for\ndefault makefiles in the correct order (GNUmakefile,makefile,Makefile)",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "FIRST: ; @echo It chose GNUmakefile\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707187,
+      "path": "GNUmakefile"
+    },
+    {
+      "content": "THIRD: ; @echo It chose Makefile\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707187,
+      "path": "Makefile"
+    },
+    {
+      "content": "SECOND: ; @echo It chose makefile\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707187,
+      "path": "makefile"
+    }
+  ],
+  "source_script": "features/default_names",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

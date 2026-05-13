@@ -1,0 +1,17 @@
+{
+  "case": "t1490",
+  "category": "variables/append",
+  "compare_output": true,
+  "description": "",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": " hello=cmd mars",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/append",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

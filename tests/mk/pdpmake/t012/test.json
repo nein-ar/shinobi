@@ -1,0 +1,30 @@
+{
+  "case": "t012",
+  "category": "testsuite",
+  "command": "make -k -f stdin.mk 2\u003e/dev/null",
+  "compare_output": true,
+  "cwd": "",
+  "description": "Failure of build command with -k",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\nall: bar baz\nbar:\n\t@echo OK\n\t@false\n\t@echo Not reached\nbaz:\n\t@:\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

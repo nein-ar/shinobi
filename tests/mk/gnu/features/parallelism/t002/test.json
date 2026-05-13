@@ -1,0 +1,17 @@
+{
+  "case": "t002",
+  "category": "features/parallelism",
+  "compare_output": true,
+  "description": "Test parallelism (-j) option.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/parallelism",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

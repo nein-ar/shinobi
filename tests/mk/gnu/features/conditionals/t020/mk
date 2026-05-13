@@ -1,0 +1,4 @@
+
+ifeq ((and a,b),)
+endif
+all:;

@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "misc/close_stdout",
+  "compare_output": true,
+  "description": "Make sure make exits with an error if stdout is full.",
+  "details": "",
+  "env": {},
+  "expected_exit": 256,
+  "options": "-v \u003e /dev/full",
+  "options_mode": "shell",
+  "output_mode": "regex",
+  "setup": [],
+  "source_script": "misc/close_stdout",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

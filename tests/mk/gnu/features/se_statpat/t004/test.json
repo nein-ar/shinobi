@@ -1,0 +1,17 @@
+{
+  "case": "t004",
+  "category": "features/se_statpat",
+  "compare_output": true,
+  "description": "Test second expansion in static pattern rules.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/se_statpat",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

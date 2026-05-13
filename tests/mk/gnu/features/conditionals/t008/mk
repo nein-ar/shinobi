@@ -1,0 +1,5 @@
+
+blah=1
+	ifeq (a,b)
+endif
+all:;

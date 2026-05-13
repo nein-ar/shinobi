@@ -1,0 +1,17 @@
+{
+  "case": "t002",
+  "category": "functions/sort",
+  "compare_output": true,
+  "description": "The following test creates a makefile to verify\nthe ability of make to sort lists of object. Sort\nwill also remove any duplicate entries. This will also\nbe tested.",
+  "details": "The make file is built with a list of object in a random order\nand includes some duplicates. Make should sort all of the elements\nremove all duplicates\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/sort",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

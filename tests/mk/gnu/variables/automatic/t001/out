@@ -1,0 +1,8 @@
+touch ../USSuYqRjB9/bar.y
+$@ = ../USSuYqRjB9/foo.x, $(@D) = ../USSuYqRjB9, $(@F) = foo.x
+$* = ../USSuYqRjB9/foo, $(*D) = ../USSuYqRjB9, $(*F) = foo
+$< = baz.z, $(<D) = ., $(<F) = baz.z
+$^ = baz.z ../USSuYqRjB9/bar.y, $(^D) = . ../USSuYqRjB9, $(^F) = baz.z bar.y
+$+ = baz.z ../USSuYqRjB9/bar.y baz.z, $(+D) = . ../USSuYqRjB9 ., $(+F) = baz.z bar.y baz.z
+$? = ../USSuYqRjB9/bar.y, $(?D) = ../USSuYqRjB9, $(?F) = bar.y
+touch ../USSuYqRjB9/foo.x

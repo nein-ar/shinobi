@@ -1,0 +1,31 @@
+{
+  "case": "t012",
+  "category": "targets/POSIX",
+  "compare_output": true,
+  "description": "Test the behaviour of the .POSIX target.",
+  "details": "",
+  "env": {
+    "AR": "xx-AR",
+    "ARFLAGS": "xx-ARFLAGS",
+    "CC": "xx-CC",
+    "CFLAGS": "xx-CFLAGS",
+    "FC": "xx-FC",
+    "FFLAGS": "xx-FFLAGS",
+    "LDFLAGS": "xx-LDFLAGS",
+    "LEX": "xx-LEX",
+    "LFLAGS": "xx-LFLAGS",
+    "SCCSFLAGS": "xx-SCCSFLAGS",
+    "SCCSGETFLAGS": "xx-SCCSGETFLAGS",
+    "YACC": "xx-YACC",
+    "YFLAGS": "xx-YFLAGS"
+  },
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "targets/POSIX",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

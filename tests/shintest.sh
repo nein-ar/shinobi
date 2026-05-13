@@ -1,7 +1,8 @@
 #!/bin/sh
 
-set -e
+set -eu
 
-cd -- "$(dirname -- "$0")"
-make_path=$(pwd)/shin-make
-exec perl ./run_make_tests.pl -make "$make_path" "$@"
+selfdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+runnerbin=$selfdir/runner/runner
+
+exec "$runnerbin" "$@"

@@ -1,0 +1,5 @@
+second expansion of hello.tsk prereqs
+second expansion of hello.o prereqs
+hello.o
+hello.tsk from hello.o
+shin-make: 'hello.tsk' is up to date.

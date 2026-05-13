@@ -1,0 +1,17 @@
+{
+  "case": "t003",
+  "category": "targets/POSIX",
+  "compare_output": true,
+  "description": "Test the behaviour of the .POSIX target.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "targets/POSIX",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,6 @@
+
+export FOO := g
+a: private export FOO := a
+a: b
+b:
+b: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl env FOO

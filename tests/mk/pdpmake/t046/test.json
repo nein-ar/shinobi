@@ -1,0 +1,30 @@
+{
+  "case": "t046",
+  "category": "testsuite",
+  "command": "make -f stdin.mk default",
+  "compare_output": true,
+  "cwd": "",
+  "description": ".DEFAULT rule",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\n.DEFAULT: ignored\n.DEFAULT:\n\t@echo default1\n.DEFAULT:\n\t@echo default2\ntarget:\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,25 @@
+{
+  "case": "t001",
+  "category": "features/echoing",
+  "compare_output": true,
+  "description": "The following test creates a makefile to test command\nechoing.  It tests that when a command line starts with\na '@', the echoing of that line is suppressed.  It also\ntests the -n option which tells make to ONLY echo the\ncommands and no execution happens.  In this case, even\nthe commands with '@' are printed. Lastly, it tests the\n-s flag which tells make to prevent all echoing, as if\nall commands started with a '@'.",
+  "details": "This test is similar to the 'clean' test except that a '@' has\nbeen placed in front of the delete command line.  Four tests\nare run here.  First, make is run normally and the first echo\ncommand should be executed.  In this case there is no '@' so\nwe should expect make to display the command AND display the\nechoed message.  Secondly, make is run with the clean target,\nbut since there is a '@' at the beginning of the command, we\nexpect no output; just the deletion of a file which we check\nfor.  Third, we give the clean target again except this time\nwe give make the -n option.  We now expect the command to be\ndisplayed but not to be executed.  In this case we need only\nto check the output since an error message would be displayed\nif it actually tried to run the delete command again and the\nfile didn't exist. Lastly, we run the first test again with\nthe -s option and check that make did not echo the echo\ncommand before printing the message.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707191,
+      "path": "EXAMPLE_FILE"
+    }
+  ],
+  "source_script": "features/echoing",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,11 @@
+
+ifeq (a, b)
+	# noop
+else
+	ifeq (a, b)
+		# noop
+	endif
+endif
+
+all:
+	@echo foo

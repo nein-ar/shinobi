@@ -1,0 +1,4 @@
+rR --no-print-directory -- hello:=world FOO=bar
+krR --no-print-directory -- hello:=world FOO=bar
+krR --no-print-directory -- hello:=world FOO=bar
+shin-make: 'all' is up to date.

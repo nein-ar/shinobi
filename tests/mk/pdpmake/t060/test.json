@@ -1,0 +1,30 @@
+{
+  "case": "t060",
+  "category": "testsuite",
+  "command": "make -f stdin.mk",
+  "compare_output": true,
+  "cwd": "",
+  "description": "Support ifeq and ifneq conditionals",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\nA = a\nB = b\ntarget:\nifeq ($(A),a)\n\t@echo A OK\nelse\n\t@echo A not OK\nendif\nifneq \"a\" \"$B\"\n\t@echo B OK\nendif\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

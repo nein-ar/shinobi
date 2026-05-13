@@ -1,0 +1,4 @@
+
+ifeq blah
+$(error ouch)
+endif

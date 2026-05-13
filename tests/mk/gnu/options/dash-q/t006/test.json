@@ -1,0 +1,17 @@
+{
+  "case": "t006",
+  "category": "options/dash-q",
+  "compare_output": true,
+  "description": "Test the -q option.\n",
+  "details": "Try various uses of -q and ensure they all give the correct results.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-q six",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/dash-q",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

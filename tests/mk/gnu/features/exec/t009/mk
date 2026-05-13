@@ -1,0 +1,3 @@
+# shbang=
+# shell=SHELL=/usr/bin/bash
+all:; @$(CMD)

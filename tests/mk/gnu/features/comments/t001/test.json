@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "features/comments",
+  "compare_output": true,
+  "description": "The following test creates a makefile to test comments\nand comment continuation to the next line using a \nbackslash within makefiles.",
+  "details": "To test comments within a makefile, a semi-colon was placed \nafter a comment was started.  This should not be reported as\nan error since it is within a comment.  We then continue the \ncomment to the next line using a backslash.  To test whether\nthe comment really continued, we place an echo command with some\ntext on the line which should never execute since it should be \nwithin a comment\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/comments",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

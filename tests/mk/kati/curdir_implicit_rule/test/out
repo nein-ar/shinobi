@@ -1,0 +1,5 @@
+source foo.c
+compiling foo.o from foo.c
+source xbar.c
+compiling xbar.o from xbar.c
+linking test from foo.o

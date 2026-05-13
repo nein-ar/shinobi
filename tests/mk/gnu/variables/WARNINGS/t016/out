@@ -1,0 +1,7 @@
+t010.mk:5: warning: invalid variable name 'BAD VAR'
+t010.mk:12: warning: invalid variable name 'NL
+VAR'
+t010.mk:14: warning: invalid variable name 'BAD DEF'
+t010.mk:18: warning: invalid variable name 'NL
+DEF'
+ref

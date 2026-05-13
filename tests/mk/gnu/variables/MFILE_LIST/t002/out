@@ -1,0 +1,4 @@
+t002.mk
+t002.mk foo$bar
+t002.mk foo$bar
+t002.mk foo$bar

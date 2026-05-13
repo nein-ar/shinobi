@@ -1,0 +1,5 @@
+
+MAKEFLAGS=iknqrsw -Ilocaltmp -Ilocaltmp -Onone -Onone -l2.5 -l2.5 --no-print-directory
+$(info at parse time '$(MAKEFLAGS)')
+XX := $(shell echo "$$MAKEFLAGS")
+all:; $(info at build time makeflags='$(XX)')

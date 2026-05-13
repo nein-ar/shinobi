@@ -1,0 +1,8 @@
+fail.1
+shin-make: *** [t007.mk:5: fail.1] Error 1
+shin-make: *** Waiting for unfinished jobs....
+fail.2
+shin-make: *** [t007.mk:6: fail.2] Error 1
+fail.3
+shin-make: *** [t007.mk:7: fail.3] Error 1
+OK

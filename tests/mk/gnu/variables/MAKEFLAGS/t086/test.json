@@ -1,0 +1,26 @@
+{
+  "case": "t086",
+  "category": "variables/MAKEFLAGS",
+  "compare_output": true,
+  "description": "Test proper behavior of MAKEFLAGS",
+  "details": "DETAILS",
+  "env": {
+    "MAKEFLAGS": "ikB --no-print-directory --warn=undefined-var --trace"
+  },
+  "expected_exit": 0,
+  "options": "-Onone -l2.5 -l2.5 -Onone -Ilocaltmp -iknqrswd -i -n -s -k -Ilocaltmp",
+  "options_mode": "shell",
+  "output_mode": "regex",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707232,
+      "path": "localtmp"
+    }
+  ],
+  "source_script": "variables/MAKEFLAGS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

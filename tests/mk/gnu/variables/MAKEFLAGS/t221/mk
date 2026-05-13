@@ -1,0 +1,3 @@
+
+$(info hello=$(hello))
+all:;

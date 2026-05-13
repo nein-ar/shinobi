@@ -1,0 +1,3 @@
+t011.mk:7: warning: reference to undefined variable 'UNDEFINED'
+t011.mk:9: warning: reference to undefined variable 'UNDEFINED'
+ref

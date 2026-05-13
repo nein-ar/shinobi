@@ -1,0 +1,3 @@
+
+PATH := sd
+all: ; foobar >/dev/null

@@ -1,0 +1,1 @@
+Makefile:2: *** Cannot call KATI_deprecated_var on already deprecated variable: A.

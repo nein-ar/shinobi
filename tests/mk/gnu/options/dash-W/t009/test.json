@@ -1,0 +1,38 @@
+{
+  "case": "t009",
+  "category": "options/dash-W",
+  "compare_output": true,
+  "description": "Test make -W (what if) option.\n",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-W ./x-dir/x VPATH=x-dir",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707218,
+      "path": "x-dir"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707198,
+      "path": "x-dir/x"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707218,
+      "path": "y"
+    }
+  ],
+  "source_script": "options/dash-W",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

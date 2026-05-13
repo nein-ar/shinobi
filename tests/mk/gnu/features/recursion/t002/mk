@@ -1,0 +1,3 @@
+
+recur: all ; @$(MAKE) --no-print-directory -f t002.mk a=AA all
+all: ; @echo "MAKEOVERRIDES = $(MAKEOVERRIDES)"

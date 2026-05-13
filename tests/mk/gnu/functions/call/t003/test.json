@@ -1,0 +1,17 @@
+{
+  "case": "t003",
+  "category": "functions/call",
+  "compare_output": true,
+  "description": "Test the call function.\n",
+  "details": "Try various uses of call and ensure they all give the correct\nresults.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/call",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

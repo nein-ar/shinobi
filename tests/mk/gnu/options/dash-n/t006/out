@@ -1,0 +1,3 @@
+/tmp/shin-extract/tests/shin-make -f "t004.mk" bar
+touch inc
+echo n --no-print-directory

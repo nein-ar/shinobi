@@ -1,0 +1,3 @@
+exit 1
+shin-make: *** [t002.mk:9: foo.o] Error 1
+shin-make: Target 'all' not remade because of errors.

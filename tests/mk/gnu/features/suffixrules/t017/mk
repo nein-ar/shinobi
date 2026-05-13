@@ -1,0 +1,4 @@
+
+MAKEFLAGS += -r
+.SUFFIXES: .c .o
+all: hello.o

@@ -1,0 +1,17 @@
+{
+  "case": "t008",
+  "category": "variables/conditional",
+  "compare_output": true,
+  "description": "Test various flavors of conditional variable setting.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/conditional",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

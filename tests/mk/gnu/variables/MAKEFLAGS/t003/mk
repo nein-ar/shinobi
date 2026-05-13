@@ -1,0 +1,12 @@
+
+MSG = Fails
+.RECIPEPREFIX = >
+all:
+> @echo '$@: MAKEFLAGS=$(MAKEFLAGS)'
+> @MSG=Works $(MAKE) -e -f t003.mk jump
+jump:
+> @echo '$@ $(MSG): MAKEFLAGS=$(MAKEFLAGS)'
+> @$(MAKE) -f t003.mk print
+print:
+> @echo '$@ $(MSG): MAKEFLAGS=$(MAKEFLAGS)'
+.PHONY: all jump print

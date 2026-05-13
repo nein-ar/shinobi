@@ -1,0 +1,17 @@
+{
+  "case": "t035",
+  "category": "targets/WAIT",
+  "compare_output": true,
+  "description": "Test the behaviour of the .WAIT target.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-j10 A B",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "targets/WAIT",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

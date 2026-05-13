@@ -1,0 +1,4 @@
+S
+S
+/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q fail 1
+shin-make: *** [t158.mk:7: one] Error 1

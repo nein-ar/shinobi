@@ -1,0 +1,5 @@
+
+all:
+	echo This makefile did not clean the dir... good
+clean:
+	@ EXAMPLE_FILE

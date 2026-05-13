@@ -1,0 +1,17 @@
+{
+  "case": "t006",
+  "category": "features/reinvoke",
+  "compare_output": true,
+  "description": "Test GNU Make's auto-reinvocation feature.",
+  "details": "\nIf the makefile or one it includes can be rebuilt then it is, and make\nis reinvoked.  We create a rule to rebuild the makefile from a temp\nfile, then touch the temp file to make it newer than the makefile.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/reinvoke",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

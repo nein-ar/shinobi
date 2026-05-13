@@ -1,0 +1,3 @@
+MAKEFLAGS= --no-silent
+echo two
+two

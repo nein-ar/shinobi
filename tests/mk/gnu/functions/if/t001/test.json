@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "functions/if",
+  "compare_output": true,
+  "description": "Test the if function.\n",
+  "details": "Try various uses of if and ensure they all give the correct\nresults.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/if",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

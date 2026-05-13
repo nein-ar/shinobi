@@ -1,0 +1,17 @@
+{
+  "case": "t026",
+  "category": "features/statipattrules",
+  "compare_output": true,
+  "description": "Test handling of static pattern rules.",
+  "details": "\nThe makefile created in this test has three targets.  The\nfilter command is used to get those target names ending in\n.o and statically creates a compile command with the target\nname and the target name with .c.  It also does the same thing\nfor another target filtered with .elc and creates a command\nto emacs a .el file",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/statipattrules",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

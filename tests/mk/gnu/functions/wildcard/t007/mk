@@ -1,0 +1,15 @@
+
+print3:
+	@echo $(wildcard hello*)
+	@echo $(wildcard hello*/)
+	@echo $(wildcard hellod/world*)
+	@echo $(wildcard hellod/world*/)
+	@echo $(wildcard hello* hellod/world*)
+	@echo $(wildcard hello*/ hellod/world*/)
+	@echo $(wildcard hellod/*)
+	@echo $(wildcard hellod/*/)
+	@echo $(wildcard */world*)
+	@echo $(wildcard */worldd/)
+	@echo $(wildcard hellod/*/ken*/)
+	@echo $(wildcard hellod/*/ken?[12])
+	@echo $(wildcard hellod/*/ken?[12]/)

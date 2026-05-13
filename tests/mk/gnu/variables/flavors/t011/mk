@@ -1,0 +1,19 @@
+
+.POSIX:
+recur = $\
+  zero  $\
+  one$$\
+  two$$$\
+  three
+simple := $\
+  four  $\
+  five$$\
+  six$$$\
+  seven
+
+all: d$\
+     e$\
+     p; @:
+
+.PHONY: dep
+dep: ; @: $(info recur=/$(recur)/ simple=/$(simple)/)

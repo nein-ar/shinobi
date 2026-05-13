@@ -1,0 +1,8 @@
+
+all: pre
+p% : p%1 .WAIT p%2;
+pre1: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out start-$@ sleep 1 out end-$@
+pre2: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@
+
+# This is just here so we don't fail with older versions of make
+.WAIT:

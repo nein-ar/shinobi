@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "variables/MAKELEVEL",
+  "compare_output": true,
+  "description": "The following test creates a makefile to test\nmakelevels in Make. It prints $(MAKELEVEL) and then\nprints the environment variable MAKELEVEL",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/MAKELEVEL",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,13 @@
+
+all: ; @$(MAKE) -f t013.mk recurse
+
+recurse: one two ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl out $@
+one: ;@ /usr/bin/perl /tmp/shin-extract/tests/thelp.pl wait TWO file ONE
+two: ;@ /usr/bin/perl /tmp/shin-extract/tests/thelp.pl file TWO
+
+mkinclude: ; touch fff1.mk
+
+ifeq ($(MAKECMDGOALS),recurse)
+include fff1.mk
+fff1.mk: ; @$(MAKE) -f t013.mk mkinclude
+endif

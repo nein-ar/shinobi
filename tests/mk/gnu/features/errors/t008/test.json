@@ -1,0 +1,25 @@
+{
+  "case": "t008",
+  "category": "features/errors",
+  "compare_output": true,
+  "description": "Test ignored failures in recipe command lines",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "one",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707191,
+      "path": "barfooblatboz"
+    }
+  ],
+  "source_script": "features/errors",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

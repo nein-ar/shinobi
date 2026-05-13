@@ -1,0 +1,6 @@
+
+MAKEFLAGS=--no-print-directory
+$(info $(MAKEFLAGS))
+all:
+	 $(info $(MAKEFLAGS))
+	 $(MAKE) -C lib2

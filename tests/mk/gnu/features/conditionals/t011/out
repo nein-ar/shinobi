@@ -1,0 +1,3 @@
+hello
+t011.mk:7: warning: conditional directive lines cannot start with TAB
+t011.mk:8: *** only one 'else' per conditional.  Stop.

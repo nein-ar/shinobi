@@ -1,0 +1,8 @@
+
+.PHONY: M r a b
+r: a b ; @$(MAKE) -f t003.mk M V=x
+a b: ; echo $@
+
+V =
+$V.SILENT:
+M: a b

@@ -1,0 +1,1 @@
+shin-make: circular hello <- hello dependency dropped

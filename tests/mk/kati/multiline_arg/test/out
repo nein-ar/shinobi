@@ -1,0 +1,7 @@
+INFO:  foo
+INFO2: 
+echo  foo
+INFO:  foo
+INFO:  \
+foo
+\

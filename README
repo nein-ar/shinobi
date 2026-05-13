@@ -16,7 +16,9 @@ of make grammar is supported, enough to parse quite a lot of makefiles
 if you want to help out, there's lots to do. feel free to make a 
 contibution. some high-priority tasks are listed in the TODO file.
 
-it is implemented in C99. the perl in this repo is just the gnu make 
-test suite (of which ~2625/3865 tests pass, at the time of writing)
+it is implemented in C99. it is also extensively tested against an extremely
+large test suite, which includes tests from multiple projects, including the 
+entire gnu make test suite, some from kati, and all of pdpmake's test. overall,
+this is 4200+ tests. 
 
 this is public domain software

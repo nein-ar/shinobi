@@ -1,0 +1,4 @@
+
+MAKEFLAGS=-s
+$(info $(MAKEFLAGS))
+all:; $(info $(MAKEFLAGS))

@@ -1,0 +1,19 @@
+{
+  "case": "t001",
+  "category": "functions/origin",
+  "compare_output": true,
+  "description": "Test the origin function.",
+  "details": "This is a test of the origin function in gnu make.\nThis function will report on where a variable was\ndefined per the following list:\n\n'undefined'            never defined\n'default'              default definition\n'environment'          environment var without -e\n'environment override' environment var with    -e\n'file'                 defined in makefile\n'command line'         defined on the command line\n'override'             defined by override in makefile\n'automatic'            Automatic variable\n",
+  "env": {
+    "MAKETEST": "1"
+  },
+  "expected_exit": 0,
+  "options": "-e WHITE=WHITE CFLAGS=",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/origin",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,2 @@
+t023.mk:2: .WAIT should not have prerequisites
+t023.mk:3: .WAIT should not have commands

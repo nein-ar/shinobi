@@ -1,0 +1,2 @@
+{test1|automatic,global|file} {test2|automatic,global|file} {test3|automatic,|automatic} {test4|automatic,macro|automatic} {|automatic,global|file}
+{|automatic,global|file} {test2|automatic,global|file} {test3|automatic,|automatic} {test4|automatic,macro|automatic} {|undefined,global|file}

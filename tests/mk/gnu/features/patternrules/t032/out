@@ -1,0 +1,2 @@
+touch gta
+t032.mk:2: warning: pattern recipe did not update peer target 'gtb'

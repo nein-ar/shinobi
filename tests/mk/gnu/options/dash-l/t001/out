@@ -1,0 +1,12 @@
+noexist test-file
+file test-file
+sleep 2
+rm test-file
+noexist test-file
+file test-file
+sleep 2
+rm test-file
+noexist test-file
+file test-file
+sleep 2
+rm test-file

@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "features/se_implicit",
+  "compare_output": true,
+  "description": "Test second expansion in implicit rules.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/se_implicit",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,7 @@
+Circular self <- self dependency dropped.
+self
+Circular loop2 <- loop dependency dropped.
+loop2
+loop1
+loop
+PASS

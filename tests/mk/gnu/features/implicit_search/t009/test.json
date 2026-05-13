@@ -1,0 +1,17 @@
+{
+  "case": "t009",
+  "category": "features/implicit_search",
+  "compare_output": true,
+  "description": "Test implicit rule search.",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "-r",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/implicit_search",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

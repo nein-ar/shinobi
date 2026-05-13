@@ -1,0 +1,19 @@
+{
+  "case": "t001",
+  "category": "variables/MAKEFILES",
+  "compare_output": true,
+  "description": "Test the MAKEFILES variable.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": [
+    "MAKEFILES=t002.mk t003.mk"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/MAKEFILES",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,10 @@
+
+all : pre1 pre2 .WAIT post1 post2
+pre1: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out start-$@ file PRE1 wait PRE2 sleep 1 out end-$@
+pre2: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q wait PRE1 out $@ file PRE2
+
+post1: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q wait POST2 out $@ file POST1
+post2: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q file POST2 wait POST1 out $@
+
+# This is just here so we don't fail with older versions of make
+.WAIT:

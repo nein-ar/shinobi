@@ -1,0 +1,10 @@
+
+foo = echo foo
+
+define bar
+	define foo
+	  echo bar
+	endef
+endef
+
+all:;@$(foo)

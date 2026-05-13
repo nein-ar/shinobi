@@ -1,0 +1,4 @@
+
+MAKEFLAGS += --warn=ignore --warn=error --warn=ignore --warn=invalid-ref,invalid-var,undefined-var
+$(info MF=$(MAKEFLAGS))
+all:; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl env MAKEFLAGS

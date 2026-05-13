@@ -1,0 +1,30 @@
+{
+  "case": "t038",
+  "category": "testsuite",
+  "command": "make -f stdin.mk",
+  "compare_output": true,
+  "cwd": "",
+  "description": "Nested macro expansion",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "stdin.mk",
+      "content": "\na = b\nb = c\nc = d\n$(a:.q=.v)$(b:.z=.v) = bc\nbcd = bcd\ntarget:\n\t@echo 0 $(bc)\n\t@echo 1 $($($(a)))\n\t@echo 2 $($(a) $(b) $(c))\n\t@echo 3 $($a $b $c)\n\t@echo 4 $($(a)$(b)$(c))\n\t@echo 5 $($a$b$c)\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "options/dash-f",
+  "compare_output": true,
+  "description": "The following test tests that if you specify greater \nthan one '-f makefilename' on the command line, \nthat make concatenates them.  This test creates three \nmakefiles and specifies all of them with the -f option \non the command line.  To make sure they were concatenated, \nwe then call make with the rules from the concatenated \nmakefiles one at a time.  Finally, it calls all three \nrules in one call to make and checks that the output\nis in the correct order.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-f t002.mk -f t003.mk",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/dash-f",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

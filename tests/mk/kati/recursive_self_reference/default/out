@@ -1,0 +1,1 @@
+Makefile:3: *** Recursive variable "A" references itself (eventually).

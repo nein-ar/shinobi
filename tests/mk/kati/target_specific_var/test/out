@@ -1,0 +1,2 @@
+cc -g -o prog.o -c prog.c
+prog -g

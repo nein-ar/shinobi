@@ -1,0 +1,38 @@
+{
+  "case": "t025",
+  "category": "features/include",
+  "compare_output": true,
+  "description": "Test various forms of the GNU Make 'include' command.",
+  "details": "\nTest include, -include, sinclude and various regressions involving them.\nTest extra whitespace at the end of the include, multiple -includes and\nsincludes (should not give an error) and make sure that errors are reported\nfor targets that were also -included.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707194,
+      "path": "hellod"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707194,
+      "path": "hellod/inc1"
+    },
+    {
+      "content": "",
+      "kind": "file",
+      "mode": "0000",
+      "mtime": 1778707194,
+      "path": "inc1"
+    }
+  ],
+  "source_script": "features/include",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

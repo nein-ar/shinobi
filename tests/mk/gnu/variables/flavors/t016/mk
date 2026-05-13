@@ -1,0 +1,4 @@
+
+bar = Good$$bye
+all: foo :::= $(bar)
+all: ; @echo '$(foo)'

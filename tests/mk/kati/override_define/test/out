@@ -1,0 +1,11 @@
+CC=gcc simple
+AS=as recursive
+two BEGIN echo foo
+xxx END recursive
+three BEGIN echo 1
+2
+3 END recursive
+four BEGIN echo I
+II
+III
+IV END recursive

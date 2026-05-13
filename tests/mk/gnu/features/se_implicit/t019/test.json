@@ -1,0 +1,32 @@
+{
+  "case": "t019",
+  "category": "features/se_implicit",
+  "compare_output": true,
+  "description": "Test second expansion in implicit rules.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707206,
+      "path": "hello.tsk"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707206,
+      "path": "hello.x"
+    }
+  ],
+  "source_script": "features/se_implicit",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

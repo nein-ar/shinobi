@@ -1,0 +1,182 @@
+find: "testdir": No such file or directory
+find: "testdir/../testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+cd: testdir: No such file or directory
+cd: testdir///: No such file or directory
+cd: testdir///dir1//: No such file or directory
+cd: testdir: No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+cd: testdir: No such file or directory
+cd: testdir: No such file or directory
+cd: testdir: No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: "testdir": No such file or directory
+find: Expected a positive decimal integer argument to -maxdepth, but got "hoge"
+find: Expected a positive decimal integer argument to -maxdepth, but got "1hoge"
+find: Expected a positive decimal integer argument to -maxdepth, but got "-1"
+build/tools/findleaves.py: No such file or directory
+build/tools/findleaves.py: No such file or directory
+build/tools/findleaves.py: No such file or directory
+build/tools/findleaves.py: No such file or directory
+build/tools/findleaves.py: No such file or directory
+build/tools/findleaves.py: No such file or directory
+build/tools/findleaves.py: No such file or directory
+build/tools/findleaves.py: No such file or directory
+build/tools/findleaves.py: No such file or directory
+build/tools/findleaves.py: No such file or directory
+cd: xxx: No such file or directory
+no options
+$ find testdir
+
+$ find .
+. ./Makefile ./submake
+$ find ./
+./ ./Makefile ./submake
+$ find .///
+./// .///Makefile .///submake
+$ find
+. ./Makefile ./submake
+$ find ./.
+./. ././Makefile ././submake
+$ find ././
+././ ././Makefile ././submake
+$ find testdir/../testdir
+
+print
+$ find testdir -print
+
+conditiions
+$ find testdir -name foo
+
+$ find testdir -name file1
+
+$ find testdir -name "file1"
+
+$ find testdir -name "file1"
+
+$ find testdir -name "*1"
+
+$ find testdir -name "*1" -name "file*"
+
+$ find testdir -name "*1" -and -name "file*"
+
+$ find testdir -name "*1" -or -name "file*"
+
+$ find testdir -name "*1" -or -type f
+
+$ find testdir -name "*1" -or -not -type f
+
+$ find testdir -name "*1" -or \! -type f
+
+$ find testdir -name "*1" -or -type d
+
+$ find testdir -name "*1" -or -type l
+
+$ find testdir -name "*1" -a -type l -o -name "dir*"
+
+$ find testdir -name "dir*" -o -name "*1" -a -type l
+
+$ find testdir \( -name "dir*" -o -name "*1" \) -a -type f
+
+cd
+$ cd testdir && find
+
+$ cd testdir/// && find .
+
+$ cd testdir///dir1// && find .///
+
+$ cd testdir && find ../testdir
+
+test
+$ test -d testdir && find testdir
+
+$ if [ -d testdir ] ; then find testdir ; fi
+
+$ if [ -d testdir ]; then find testdir; fi
+
+$ if [ -d testdir ]; then cd testdir && find .; fi
+
+$ test -d testdir//dir1/// && find testdir///dir1///
+
+$ test -d testdir//.///dir1/// && find testdir//.///dir1///
+
+prune
+$ find testdir -name dir2 -prune -o -name file1
+
+multi
+$ find testdir testdir
+
+symlink
+$ find -L testdir -type f
+
+$ find -L testdir -type d
+
+$ find -L testdir -type l
+
+$ cd testdir; find -L . -type f
+./Makefile ./submake/basic.mk
+$ cd testdir; find -L . -type d
+. ./submake
+$ cd testdir; find -L . -type l
+
+maxdepth
+$ find testdir -maxdepth 1
+
+$ find testdir -maxdepth 2
+
+$ find testdir -maxdepth 0
+
+$ find testdir -maxdepth hoge
+
+$ find testdir -maxdepth 1hoge
+
+$ find testdir -maxdepth -1
+
+findleaves
+$ build/tools/findleaves.py testdir file1
+
+$ build/tools/findleaves.py testdir file3
+
+$ build/tools/findleaves.py --prune=dir1 testdir file3
+
+$ build/tools/findleaves.py --prune=dir1 --prune=dir2 testdir file3
+
+$ build/tools/findleaves.py --mindepth=1 testdir file1
+
+$ build/tools/findleaves.py --mindepth=2 testdir file1
+
+$ build/tools/findleaves.py --mindepth=3 testdir file1
+
+$ build/tools/findleaves.py --mindepth=2 testdir file1
+
+$ build/tools/findleaves.py --prune=dir1 --dir=testdir file1
+
+$ build/tools/findleaves.py --prune=dir1 --dir=testdir file3 link3
+
+missing chdir / testdir
+$ cd xxx && find .
+
+$ if [ -d xxx ]; then find .; fi
+

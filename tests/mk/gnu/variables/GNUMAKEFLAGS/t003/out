@@ -1,0 +1,11 @@
+x.mk
+MAKEFLAGS = -Itst/bad
+GNUMAKEFLAGS =
+recurse
+MAKEFLAGS = -Itst/bad
+GNUMAKEFLAGS =
+shin-make[1]: Entering directory '/tmp/788AKhJx2t'
+all
+MAKEFLAGS = -Itst/bad
+GNUMAKEFLAGS =
+shin-make[1]: Leaving directory '/tmp/788AKhJx2t'

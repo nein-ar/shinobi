@@ -1,0 +1,4 @@
+
+TEX ?= hello
+$(info at parse time TEX=$(TEX))
+all:; $(info at build time TEX=$(TEX))

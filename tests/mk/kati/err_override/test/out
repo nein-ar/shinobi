@@ -1,0 +1,3 @@
+Makefile:7: warning: overriding commands for target "foo"
+Makefile:4: warning: ignoring old commands for target "foo"
+PASS

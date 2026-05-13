@@ -1,0 +1,3 @@
+./barfooblatboz xx yy
+shin-make: ./barfooblatboz: Permission denied
+shin-make: [t006.mk:2: one] Error 127 (ignored)

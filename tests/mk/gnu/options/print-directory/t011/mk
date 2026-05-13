@@ -1,0 +1,3 @@
+
+all: ;@$(MAKE) -f t003.mk recurse
+recurse: ; @echo hi

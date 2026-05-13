@@ -1,0 +1,3 @@
+
+$(info x$(hello)y)
+all:

@@ -1,0 +1,4 @@
+shin-make: R: No such file or directory
+touch bye.mk.src
+touch bye.mk
+shin-make: *** No rule to make target 'R'.  Stop.

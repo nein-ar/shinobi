@@ -1,0 +1,4 @@
+hello.h
+hello.o
+hello.tsk from hello.h hello.o
+shin-make: 'hello.tsk' is up to date.

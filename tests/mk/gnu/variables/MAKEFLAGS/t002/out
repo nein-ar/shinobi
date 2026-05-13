@@ -1,0 +1,3 @@
+t002.mk:2: update target 'all' due to: target does not exist
+echo /erR --trace --no-print-directory/
+/erR --trace --no-print-directory/

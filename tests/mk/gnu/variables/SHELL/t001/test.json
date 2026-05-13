@@ -1,0 +1,19 @@
+{
+  "case": "t001",
+  "category": "variables/SHELL",
+  "compare_output": true,
+  "description": "Test proper handling of SHELL.",
+  "details": "",
+  "env": {
+    "SHELL": "/dev/null"
+  },
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/SHELL",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

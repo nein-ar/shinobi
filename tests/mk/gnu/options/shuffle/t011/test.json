@@ -1,0 +1,17 @@
+{
+  "case": "t011",
+  "category": "options/shuffle",
+  "compare_output": true,
+  "description": "Test the --shuffle option.",
+  "details": "Verify that --shuffle has expected effect on target order and argument order.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "--shuffle=reverse",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/shuffle",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,4 @@
+/bin/bash
+-c foo
+-c bar
+-c baz

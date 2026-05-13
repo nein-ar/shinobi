@@ -1,0 +1,17 @@
+{
+  "case": "t002",
+  "category": "variables/undefine",
+  "compare_output": true,
+  "description": "Test variable undefine.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "a=a b=b",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/undefine",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

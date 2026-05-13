@@ -1,0 +1,17 @@
+{
+  "case": "t004",
+  "category": "features/escape",
+  "compare_output": true,
+  "description": "Test various types of escaping in makefiles.",
+  "details": "\nMake sure that escaping of ':' works in target names.\nMake sure escaping of whitespace works in target names.\nMake sure that escaping of '#' works.\nMake sure that backslash before non-special characters are kept.",
+  "env": {},
+  "expected_exit": 512,
+  "options": "TWOESC=1",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/escape",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

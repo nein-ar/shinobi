@@ -1,0 +1,7 @@
+compile proto.o from proto.c
+link protoc from proto.o
+protoc foo.c from foo.proto
+compile foo.o from foo.c
+protoc xbar.c from xbar.proto
+compile xbar.o from xbar.c
+link foo from foo.o

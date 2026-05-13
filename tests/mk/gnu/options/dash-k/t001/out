@@ -1,0 +1,5 @@
+cc -c main.c
+shin-make: *** No rule to make target 'kbd.c', needed by 'kbd.o'.
+cc -c commands.c
+cc -c display.c
+shin-make: Target 'edit' not remade because of errors.

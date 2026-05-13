@@ -1,0 +1,9 @@
+
+VPATH = work:/tmp/q81xvev2_0
+vpath %.c foo
+vpath %.c work
+vpath %.c /tmp/q81xvev2_0
+vpath %.h work
+vpath %.c
+vpath
+all: ; @echo ALL IS WELL

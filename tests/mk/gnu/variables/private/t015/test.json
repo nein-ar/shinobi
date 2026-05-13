@@ -1,0 +1,17 @@
+{
+  "case": "t015",
+  "category": "variables/private",
+  "compare_output": true,
+  "description": "Test 'private' variables.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/private",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

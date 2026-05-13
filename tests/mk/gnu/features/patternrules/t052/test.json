@@ -1,0 +1,38 @@
+{
+  "case": "t052",
+  "category": "features/patternrules",
+  "compare_output": true,
+  "description": "Test pattern rules.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707203,
+      "path": "%.bar"
+    },
+    {
+      "content": "",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707203,
+      "path": "a.2"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707204,
+      "path": "lib"
+    }
+  ],
+  "source_script": "features/patternrules",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

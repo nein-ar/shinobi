@@ -1,0 +1,17 @@
+{
+  "case": "t006",
+  "category": "targets/ONESHELL",
+  "compare_output": true,
+  "description": "Test the behaviour of the .ONESHELL target.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "targets/ONESHELL",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

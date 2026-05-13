@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "options/dash-l",
+  "compare_output": true,
+  "description": "Test load balancing (-l) option.",
+  "details": "\nThis test creates a makefile where all depends on three rules\nwhich contain the same body.  Each rule checks for the existence\nof a temporary file; if it exists an error is generated.  If it\ndoesn't exist then it is created, the rule sleeps, then deletes\nthe temp file again.  Thus if any of the rules are run in\nparallel the test will fail.  When make is called in this test,\nit is given the -l option with a value of 0.0001.  This ensures\nthat the load will be above this number and make will therefore\ndecide that it cannot run more than one job even though -j 4 was\nalso specified on the command line.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-l 0.0001 -j 4",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "options/dash-l",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 10
+}

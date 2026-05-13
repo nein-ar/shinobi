@@ -1,0 +1,3 @@
+archive bar.a
+compile foo.o from foo.c
+archive foo.a

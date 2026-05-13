@@ -1,0 +1,25 @@
+{
+  "case": "t001",
+  "category": "features/mult_targets",
+  "compare_output": true,
+  "description": "The following test creates a makefile to test that a \n rule with multiple targets is equivalent to writing \nmany rules, each with one target, and all identical aside\nfrom that.",
+  "details": "A makefile is created with one rule and two targets.  Make \nis called twice, once for each target, and the output which \ncontains the target name with $@ is looked at for the changes.\nThis test also tests the substitute function by replacing \nthe word output with nothing in the target name giving either\nan output of \"I am little\" or \"I am big\"",
+  "env": {},
+  "expected_exit": 0,
+  "options": "bigoutput",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707195,
+      "path": "test.h"
+    }
+  ],
+  "source_script": "features/mult_targets",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,17 @@
+{
+  "case": "t002",
+  "category": "variables/INCLUDE_DIRS",
+  "compare_output": true,
+  "description": "Test the .INCLUDE_DIRS special variable.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-I../Oneif1gohN dir=../Oneif1gohN",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/INCLUDE_DIRS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

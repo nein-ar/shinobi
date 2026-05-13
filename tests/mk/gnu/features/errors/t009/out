@@ -1,0 +1,3 @@
+sd
+shin-make: sd: Permission denied
+shin-make: *** [t007.mk:3: all] Error 127

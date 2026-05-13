@@ -1,0 +1,19 @@
+{
+  "case": "t005",
+  "category": "functions/let",
+  "compare_output": true,
+  "description": "Test the let function.",
+  "details": "This is a test of the let function in gnu make.\nThis function destructures a list of values and binds each\nvalue to a variable name in a list of variable names.\nSuperfluous variable names are assigned the empty string and\nthe remaining values are assigned to the last variable name.\nThe binding holds for the duration of the evaluation of the\ngiven text and no longer.  The general form of the command\nis 1000 960 998 1000let $vars,$list,$text).  Several types of let\nassignments are tested\n",
+  "env": {
+    "FOOFOO": "foo foo"
+  },
+  "expected_exit": 0,
+  "options": "-e WHITE=WHITE CFLAGS=",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/let",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

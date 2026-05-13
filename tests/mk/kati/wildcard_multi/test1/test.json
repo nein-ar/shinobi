@@ -1,0 +1,32 @@
+{
+  "case": "test1",
+  "category": "wildcard_multi",
+  "compare_output": true,
+  "description": "",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "makefile_name": "Makefile",
+  "options": [
+    "SHELL=/bin/bash",
+    "test1"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "path": "submake"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "submake/basic.mk",
+      "content": "all:\n\techo PASS\n"
+    }
+  ],
+  "source_script": "testcase/wildcard_multi.mk",
+  "stdin": "",
+  "suite": "kati",
+  "timeout_seconds": 60
+}

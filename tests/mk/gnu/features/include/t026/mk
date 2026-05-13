@@ -1,0 +1,4 @@
+
+all:;@echo $(FOO)
+include inc1
+inc1:; @ $@ && echo FOO := bar > $@

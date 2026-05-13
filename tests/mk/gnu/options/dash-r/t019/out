@@ -1,0 +1,4 @@
+at start time TEX=tex
+at parse time TEX=hello
+at build time TEX=hello
+shin-make: 'all' is up to date.

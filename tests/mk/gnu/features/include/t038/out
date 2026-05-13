@@ -1,0 +1,2 @@
+force test.foo
+shin-make: 'test' is up to date.

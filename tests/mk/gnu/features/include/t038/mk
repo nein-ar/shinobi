@@ -1,0 +1,6 @@
+
+.PHONY: force
+include test.foo
+%.foo: force; @echo force $@
+%.x: %.foo; touch $@
+test: test.x; touch $@

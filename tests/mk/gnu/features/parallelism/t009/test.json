@@ -1,0 +1,25 @@
+{
+  "case": "t009",
+  "category": "features/parallelism",
+  "compare_output": true,
+  "description": "Test parallelism (-j) option.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-rR -j",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707192,
+      "path": "target"
+    }
+  ],
+  "source_script": "features/parallelism",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

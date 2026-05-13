@@ -1,0 +1,4 @@
+foo
+-c echo bar
+-ec echo baz
+-ec foobar

@@ -1,0 +1,3 @@
+hello
+fail 1
+shin-make: *** [t018.mk:5: hello] Error 1

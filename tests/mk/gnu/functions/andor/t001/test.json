@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "functions/andor",
+  "compare_output": true,
+  "description": "Test the and \u0026 or functions.\n",
+  "details": "Try various uses of and \u0026 or to ensure they all give the correct\nresults.\n",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/andor",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

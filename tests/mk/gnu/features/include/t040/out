@@ -1,0 +1,2 @@
+t036.mk:2: warning: -include lines cannot start with TAB
+hi

@@ -1,0 +1,103 @@
+{
+  "case": "t004",
+  "category": "features/vpath",
+  "compare_output": true,
+  "description": "Test vpath for particular classes of filenames.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707211,
+      "path": "a1"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707211,
+      "path": "a1/lib1.a"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707211,
+      "path": "a1/libc.a"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707211,
+      "path": "a2"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707211,
+      "path": "a2/lib2.a"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707211,
+      "path": "b1"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707211,
+      "path": "b1/lib1.so"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707211,
+      "path": "b2"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707211,
+      "path": "b2/lib2.so"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707211,
+      "path": "b3"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707211,
+      "path": "b3/lib3.so"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707211,
+      "path": "lib3.a"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707210,
+      "path": "work"
+    }
+  ],
+  "source_script": "features/vpath",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,2 @@
+t007.mk:4: warning: reference to undefined variable 'averyveryveryloooooooooooooooooooooooooooongvariablename'
+shin-make: 'all' is up to date.

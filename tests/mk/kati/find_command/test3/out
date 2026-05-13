@@ -1,0 +1,11 @@
+find: "testdir3/a/c": No such file or directory
+cd: testdir3/a/c: No such file or directory
+build/tools/findleaves.py: No such file or directory
+$ find testdir3/a/c
+
+$ if [ -d testdir3/a/c ]; then find testdir3/a/c; fi
+
+$ cd testdir3/a/c && find .
+
+$ build/tools/findleaves.py testdir3 e
+

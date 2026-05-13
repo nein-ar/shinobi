@@ -1,0 +1,4 @@
+Makefile:3: foo
+Makefile:4: foo
+Makefile:5: bar
+done

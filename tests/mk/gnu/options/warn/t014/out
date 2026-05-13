@@ -1,0 +1,2 @@
+MF= --warn=error,invalid-ref:ignore,invalid-var,undefined-var:error
+MAKEFLAGS= --warn=error,invalid-ref:ignore,invalid-var,undefined-var:error

@@ -1,0 +1,17 @@
+{
+  "case": "t005",
+  "category": "misc/bs-nl",
+  "compare_output": true,
+  "description": "Test backslash-newline handling.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "misc/bs-nl",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

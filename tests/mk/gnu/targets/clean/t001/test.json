@@ -1,0 +1,25 @@
+{
+  "case": "t001",
+  "category": "targets/clean",
+  "compare_output": true,
+  "description": "The following test creates a makefile to delete a \nfile in the directory.  It tests to see if make will \nNOT execute the command unless the rule is given in \nthe make command line.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707230,
+      "path": "EXAMPLE_FILE"
+    }
+  ],
+  "source_script": "targets/clean",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

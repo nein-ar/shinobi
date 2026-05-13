@@ -1,0 +1,4 @@
+
+foo: bar ; echo foo
+bar: ; @$(MAKE) -f t005.mk baz
+baz: ; echo baz

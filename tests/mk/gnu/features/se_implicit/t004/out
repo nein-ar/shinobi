@@ -1,0 +1,4 @@
+../um_1l_63cy/tmp/foo/bar.c
+../um_1l_63cy/tmp/bar/bar.c
+foo.h
+../um_1l_63cy/tmp/bar.o: {../um_1l_63cy/tmp/foo/bar.c} ../um_1l_63cy/tmp/foo/bar.c ../um_1l_63cy/tmp/bar/bar.c foo.h

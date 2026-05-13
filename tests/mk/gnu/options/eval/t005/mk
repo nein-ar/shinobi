@@ -1,0 +1,4 @@
+
+BAR = bar
+all: ; @echo all
+recurse: ; @$(MAKE) -f t004.mk && echo recurse

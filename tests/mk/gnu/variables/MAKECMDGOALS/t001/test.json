@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "variables/MAKECMDGOALS",
+  "compare_output": true,
+  "description": "Test the MAKECMDGOALS variable.",
+  "details": "\nWe construct a makefile with various targets, all of which print out\n$(MAKECMDGOALS), then call it different ways.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/MAKECMDGOALS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

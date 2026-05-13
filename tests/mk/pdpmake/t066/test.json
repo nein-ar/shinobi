@@ -1,0 +1,42 @@
+{
+  "case": "t066",
+  "category": "testsuite",
+  "command": "make -f stdin.mk",
+  "compare_output": true,
+  "cwd": "make.tempdir",
+  "description": "Don't use inference rule for phony target",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778694179,
+      "path": "make.tempdir"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778694179,
+      "path": "make.tempdir/phony.xyz"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "make.tempdir/input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "make.tempdir/stdin.mk",
+      "content": "\n.PHONY: phony\n.SUFFIXES: .xyz\n.xyz:\n\t@echo $\u003c\nphony:\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

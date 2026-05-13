@@ -1,0 +1,42 @@
+{
+  "case": "t049",
+  "category": "testsuite",
+  "command": "make -s -f stdin.mk target.s",
+  "compare_output": true,
+  "cwd": "make.tempdir",
+  "description": "Chained inference rules",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778694179,
+      "path": "make.tempdir"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778694179,
+      "path": "make.tempdir/target.p"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "make.tempdir/input"
+    },
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "make.tempdir/stdin.mk",
+      "content": "\n.SUFFIXES: .p .q .r .s\n.p.q:\n\t@cp $\u003c $*.q\n\t@echo $*.q\n.q.r:\n\t@cp $\u003c $*.r\n\t@echo $*.r\n.r.s:\n\t@cp $\u003c $*.s\n\t@echo $*.s\n"
+    }
+  ],
+  "source_script": "testsuite/make.tests",
+  "stdin": "",
+  "suite": "pdpmake",
+  "timeout_seconds": 60
+}

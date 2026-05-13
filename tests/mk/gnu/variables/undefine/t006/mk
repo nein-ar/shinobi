@@ -1,0 +1,3 @@
+
+	undefine FOO
+all:;@echo hi

@@ -1,0 +1,28 @@
+{
+  "case": "t037",
+  "category": "features/include",
+  "compare_output": true,
+  "description": "Test various forms of the GNU Make 'include' command.",
+  "details": "\nTest include, -include, sinclude and various regressions involving them.\nTest extra whitespace at the end of the include, multiple -includes and\nsincludes (should not give an error) and make sure that errors are reported\nfor targets that were also -included.",
+  "env": {
+    "MAKEFILES": "foobar barfoo"
+  },
+  "expected_exit": 0,
+  "options": [
+    "-E",
+    "%:;@echo $@",
+    "-E",
+    "all:;",
+    "-E",
+    "-include bizbaz",
+    "-E",
+    "-include bazbiz"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/include",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

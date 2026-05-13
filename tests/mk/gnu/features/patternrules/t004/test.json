@@ -1,0 +1,17 @@
+{
+  "case": "t004",
+  "category": "features/patternrules",
+  "compare_output": true,
+  "description": "Test pattern rules.",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "dir=../SJE8efdZia",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/patternrules",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,7 @@
+Makefile:5: warning: overriding commands for target "test"
+Makefile:2: warning: ignoring old commands for target "test"
+Makefile:11: warning: overriding commands for target "foo"
+Makefile:8: warning: ignoring old commands for target "foo"
+PASS_bar
+PASS_foo
+PASS_test

@@ -1,0 +1,87 @@
+{
+  "case": "t001",
+  "category": "misc/general1",
+  "compare_output": true,
+  "description": "The following test creates a makefile to test the\nsimple functionality of make.  It mimics the\nrebuilding of a product with dependencies.\nIt also tests the simple definition of VPATH.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707217,
+      "path": "work"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707217,
+      "path": "work/buffer.h"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707217,
+      "path": "work/command.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707217,
+      "path": "work/command.h"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707217,
+      "path": "work/commands.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707217,
+      "path": "work/defs.h"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707217,
+      "path": "work/display.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707217,
+      "path": "work/insert.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707217,
+      "path": "work/kbd.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707217,
+      "path": "work/main.c"
+    }
+  ],
+  "source_script": "misc/general1",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

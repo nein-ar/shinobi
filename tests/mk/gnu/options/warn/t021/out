@@ -1,0 +1,5 @@
+t012.mk:2: warning: invalid variable reference 'bad variable'
+t012.mk:10: warning: invalid variable reference 'also
+bad'
+t012.mk:2: warning: invalid variable reference 'bad variable'
+ref

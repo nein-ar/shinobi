@@ -1,0 +1,17 @@
+{
+  "case": "t017",
+  "category": "variables/EXTRA_PREREQS",
+  "compare_output": true,
+  "description": "Test the .EXTRA_PREREQS special variable.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "variables/EXTRA_PREREQS",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

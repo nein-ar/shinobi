@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "misc/failure",
+  "compare_output": true,
+  "description": "Test miscellaneous failures.",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "misc/failure",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,3 @@
+
+	vpath %.h b3
+all:;@echo hi

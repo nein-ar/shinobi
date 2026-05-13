@@ -1,0 +1,4 @@
+
+MAKEFLAGS+=--debug=b
+hello:; touch $@
+.PHONY: hello

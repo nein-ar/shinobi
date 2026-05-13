@@ -1,0 +1,17 @@
+{
+  "case": "t015",
+  "category": "features/targetvars",
+  "compare_output": true,
+  "description": "Test target-specific variable settings.",
+  "details": "\nCreate a makefile containing various flavors of target-specific variable\nvalues, override and non-override, and using various variable expansion\nrules, semicolon interference, etc.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "foo",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "features/targetvars",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,32 @@
+{
+  "case": "t001",
+  "category": "features/temp_stdin",
+  "compare_output": true,
+  "description": "Test handling of temporary file created from stdin.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-v -f-",
+  "options_mode": "shell",
+  "output_mode": "regex",
+  "setup": [
+    {
+      "content": "moon:=2\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "bye.mk"
+    },
+    {
+      "content": "world:=1\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "input.mk"
+    }
+  ],
+  "source_script": "features/temp_stdin",
+  "stdin": "world:=1\n",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

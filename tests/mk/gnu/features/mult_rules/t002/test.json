@@ -1,0 +1,46 @@
+{
+  "case": "t002",
+  "category": "features/mult_rules",
+  "compare_output": true,
+  "description": "\nThe following test creates a makefile to test the presence\nof multiple rules for one target.  One file can be the\ntarget of several rules if at most one rule has commands;\nthe other rules can only have dependencies.",
+  "details": "\nThe makefile created in this test contains two hardcoded rules\nfor foo.o and bar.o.  It then gives another multiple target rule\nwith the same names as above but adding more dependencies.\nAdditionally, another variable extradeps is listed as a\ndependency but is defined to be null.  It can however be defined\non the make command line as extradeps=extra.h which adds yet\nanother dependency to the targets.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "extradeps=extra.h",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707195,
+      "path": "config.h"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707195,
+      "path": "defs.h"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707195,
+      "path": "extra.h"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707195,
+      "path": "test.h"
+    }
+  ],
+  "source_script": "features/mult_rules",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

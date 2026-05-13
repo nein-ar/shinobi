@@ -1,0 +1,19 @@
+{
+  "case": "t002",
+  "category": "functions/foreach",
+  "compare_output": true,
+  "description": "Test the foreach function.",
+  "details": "This is a test of the foreach function in gnu make.\nThis function starts with a space separated list of\nnames and a variable. Each name in the list is substituted\ninto the variable and the given text evaluated. The general\nform of the command is 1000 960 998 1000foreach var,$list,$text). Several\ntypes of foreach loops are tested\n",
+  "env": {
+    "FOOFOO": "foo foo"
+  },
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/foreach",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,7 @@
+
+hello+=file
+all: hello+=one
+all: hello+=two
+all: hello+=three
+$(info $(hello))
+all:; $(info $(hello))

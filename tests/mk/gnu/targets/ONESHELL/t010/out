@@ -1,0 +1,2 @@
+Can't open perl script "print "it works"": No such file or directory
+shin-make: *** [t010.mk:4: all] Error 2

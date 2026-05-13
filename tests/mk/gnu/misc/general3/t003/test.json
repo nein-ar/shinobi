@@ -1,0 +1,17 @@
+{
+  "case": "t003",
+  "category": "misc/general3",
+  "compare_output": true,
+  "description": "\nThis tests random features of the parser that need to be supported, and\nwhich have either broken at some point in the past or seem likely to\nbreak.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "misc/general3",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

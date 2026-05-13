@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "misc/fopen-fail",
+  "compare_output": false,
+  "description": "Make sure make exits with an error if fopen fails.",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "ignore",
+  "setup": [],
+  "source_script": "misc/fopen-fail",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 300
+}

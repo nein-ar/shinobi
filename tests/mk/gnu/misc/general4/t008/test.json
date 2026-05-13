@@ -1,0 +1,45 @@
+{
+  "case": "t008",
+  "category": "misc/general4",
+  "compare_output": true,
+  "description": "\nThis tests random features of make's algorithms, often somewhat obscure,\nwhich have either broken at some point in the past or seem likely to\nbreak.",
+  "details": "",
+  "env": {
+    "PATH": "#PATH#:sd"
+  },
+  "expected_exit": 512,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707217,
+      "path": "dir"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707217,
+      "path": "dir/subdir"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707217,
+      "path": "sd"
+    },
+    {
+      "content": "exit 0\n",
+      "kind": "file",
+      "mode": "0755",
+      "mtime": 1778707217,
+      "path": "sd/foobar"
+    }
+  ],
+  "source_script": "misc/general4",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

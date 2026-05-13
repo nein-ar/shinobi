@@ -1,0 +1,7 @@
+
+override hello=file
+al%: hello+=one
+al%: hello+=two
+al%: hello+=three
+$(info $(hello))
+all:; $(info $(hello))

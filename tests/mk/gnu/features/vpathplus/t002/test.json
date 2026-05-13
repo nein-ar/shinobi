@@ -1,0 +1,87 @@
+{
+  "case": "t002",
+  "category": "features/vpathplus",
+  "compare_output": true,
+  "description": "Tests the new VPATH+ functionality added in 3.76.",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "notarget",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706761,
+      "path": "bar.d"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706751,
+      "path": "foo.b"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706781,
+      "path": "notarget.b"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706791,
+      "path": "notarget.d"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707211,
+      "path": "work"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706741,
+      "path": "work/bar.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706721,
+      "path": "work/bar.d"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706731,
+      "path": "work/foo.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706711,
+      "path": "work/foo.d"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778706771,
+      "path": "work/notarget.c"
+    }
+  ],
+  "source_script": "features/vpathplus",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

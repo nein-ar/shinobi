@@ -1,0 +1,19 @@
+{
+  "case": "t006",
+  "category": "functions/eval",
+  "compare_output": true,
+  "description": "Test the eval function.",
+  "details": "This is a test of the eval function in GNU Make.\nThis function will evaluate inline makefile syntax and incorporate the\nresults into its internal database.\n",
+  "env": {
+    "EVAR": "1"
+  },
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/eval",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

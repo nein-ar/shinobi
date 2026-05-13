@@ -1,0 +1,26 @@
+
+# goal = mars
+# init = override hello=file
+# target = mars: 
+# ga = 
+# bovr = 
+# yovr = 
+# cmd = hello:=cmd hello+=cmd2
+# env = env
+# dashe = 
+
+moon: hello=1
+moon: override hello+=2
+
+mars: override hello=file
+
+mars: hello+=blue
+mars: hello+=yellow
+
+satur%: override hello:=3
+satur%: hello+=4
+
+$(info $(hello))
+phobos:; $(info $(hello))
+mars: phobos; $(info $(hello))
+saturn:; $(info $(hello))

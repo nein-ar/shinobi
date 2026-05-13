@@ -1,9 +1,8 @@
-life.mak
 build.dot
-config.mak
-test-musl.mk
 *.o
 shin
+tests/runner/runner
+tests/runner/testhelper
 tests/work
 build.ninja
 .ninja_log

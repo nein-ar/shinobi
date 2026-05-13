@@ -1,0 +1,4 @@
+
+$(info FOO [$(origin FOO)]: $(value FOO))
+all: ;
+recurse: ; @$(MAKE) -f t002.mk

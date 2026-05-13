@@ -1,0 +1,87 @@
+{
+  "case": "t001",
+  "category": "features/vpath",
+  "compare_output": true,
+  "description": "Test vpath for particular classes of filenames.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707210,
+      "path": "work"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "work/buffer.h"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "work/command.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "work/command.h"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "work/commands.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "work/defs.h"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "work/display.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "work/insert.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "work/kbd.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "work/main.c"
+    }
+  ],
+  "source_script": "features/vpath",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

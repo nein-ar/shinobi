@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "functions/basename",
+  "compare_output": true,
+  "description": "The following test creates a makefile to test the suffix function.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/basename",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,9 @@
+
+all:
+
+$(info hello)
+ifdef blah
+junk:
+	else
+else
+endif

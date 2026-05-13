@@ -1,0 +1,44 @@
+{
+  "case": "t008",
+  "category": "options/dash-I",
+  "compare_output": true,
+  "description": "The following test creates a makefile to test the -I option.",
+  "details": "\nThis test tests the -I option by including a filename in\nanother directory and giving make that directory name\nunder -I in the command line.  Without this option, the make\nwould fail to find the included file.  It also checks to make\nsure that the -I option gets passed to recursive makes.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-I idir2 -I - -I idir recurse",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707218,
+      "path": "idir"
+    },
+    {
+      "content": "\nANOTHER:\n\t@echo This is another included makefile\nrecurse:\n\t@$(MAKE) ANOTHER -f $(main_makefile)\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707218,
+      "path": "idir/ifile.mk"
+    },
+    {
+      "kind": "dir",
+      "mode": "0755",
+      "mtime": 1778707218,
+      "path": "idir2"
+    },
+    {
+      "content": "This is a bad makefile!!\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707218,
+      "path": "idir2/ifile.mk"
+    }
+  ],
+  "source_script": "options/dash-I",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,4 @@
+exit 1
+t033.mk:3: inc_a.mk: No such file or directory
+shin-make: *** [t033.mk:5: inc_a.mk] Error 1
+t033.mk:3: failed to remake makefile 'inc_a.mk'

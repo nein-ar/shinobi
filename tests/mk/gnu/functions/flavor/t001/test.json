@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "functions/flavor",
+  "compare_output": true,
+  "description": "Test the flavor function.",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "source_script": "functions/flavor",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

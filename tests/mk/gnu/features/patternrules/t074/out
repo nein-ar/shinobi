@@ -1,0 +1,2 @@
+hello.x from b/hello.q
+shin-make: unlink: b/hello.q: Permission denied

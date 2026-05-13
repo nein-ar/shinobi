@@ -1,0 +1,32 @@
+{
+  "case": "t080",
+  "category": "features/implicit_search",
+  "compare_output": true,
+  "description": "Test implicit rule search.",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": "FC=\"@echo f77\" OUTPUT_OPTION=",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707194,
+      "path": "hello.f"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707194,
+      "path": "hello.z"
+    }
+  ],
+  "source_script": "features/implicit_search",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

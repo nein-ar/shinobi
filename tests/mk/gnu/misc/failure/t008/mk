@@ -1,0 +1,4 @@
+
+ifneq
+$(error ouch)
+endif
