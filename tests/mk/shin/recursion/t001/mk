@@ -1,0 +1,2 @@
+all:
+	@cd sub && $(MAKE) -f alt.mk show NAME=moon

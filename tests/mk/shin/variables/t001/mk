@@ -1,0 +1,8 @@
+X = hi
+A := $(X)
+B ::= $(X)
+C :::= $(X)
+X = bye
+
+all:
+	@echo A=$(A) B=$(B) C=$(C)
