@@ -1,7 +1,8 @@
-.POSIX: 
+.POSIX:
 PREFIX = /usr
 DESTDIR =
 BINDIR = $(DESTDIR)$(PREFIX)/bin
+MANDIR = $(DESTDIR)$(PREFIX)/share/man/man1
 
 BIN = shin
 RUNNERBIN = tests/runner/runner
@@ -17,7 +18,7 @@ SRCS =  cli/main.c \
 	src/gnu/pattern.c \
 	backends/ninja.c \
 	backends/graphviz.c \
-	backends/compcmd.c \
+	backends/compdb.c \
 	src/util.c \
 	src/submake.c \
 	src/gnu/functions.c 
@@ -29,7 +30,7 @@ FMTSRCS = $(SRCS) \
 	  src/gnu/pattern.h \
 	  backends/ninja.h \
 	  backends/graphviz.h \
-	  backends/compcmd.h
+	  backends/compdb.h
 
 OBJS = $(SRCS:.c=.o)
 RUNNERSRCS = tests/runner/case.go \
@@ -77,6 +78,8 @@ test: $(BIN) runner helper
 install: $(BIN)
 	install -d $(BINDIR)
 	install -m 755 $(BIN) $(BINDIR)/$(BIN)
+	install -d $(MANDIR)
+	install -m 644 doc/shin.1 $(MANDIR)/shin.1
 
 clean:
 	rm -f $(BIN) $(OBJS) $(RUNNERBIN) $(HELPERBIN)

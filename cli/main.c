@@ -1,6 +1,6 @@
 #include "shinobi.h"
 #include "internal.h"
-#include "compcmd.h"
+#include "compdb.h"
 #include "graphviz.h"
 #include "ninja.h"
 
@@ -13,7 +13,7 @@
 static void
 usage(FILE *fp, const char *argv0)
 {
-	fprintf(fp, "usage: %s [-ag] [-G ninja|dot|compcmd] [-C dir] [-f file]\n", argv0);
+	fprintf(fp, "usage: %s [-age] [-G ninja|dot|compdb] [-C dir] [-f file] [target ...]\n", argv0);
 }
 
 static int
@@ -211,7 +211,7 @@ main(int argc, char **argv)
 	enum Generator {
 		GEN_NINJA,
 		GEN_DOT,
-		GEN_COMPCMD,
+		GEN_COMPDB,
 	};
 	const char *path;
 	char *pathbuf;
@@ -260,8 +260,8 @@ main(int argc, char **argv)
 				gen = GEN_NINJA;
 			} else if (strcmp(argv[i], "dot") == 0) {
 				gen = GEN_DOT;
-			} else if (strcmp(argv[i], "compcmd") == 0) {
-				gen = GEN_COMPCMD;
+			} else if (strcmp(argv[i], "compdb") == 0) {
+				gen = GEN_COMPDB;
 			} else {
 				fprintf(stderr, "unknown generator: %s\n\n", argv[i]);
 				usage(stderr, argv[0]);
@@ -421,8 +421,8 @@ main(int argc, char **argv)
 			return 2;
 		}
 	}
-	if (gen == GEN_COMPCMD) {
-		if (gencompcmd(&sg.graph, "compile_commands.json") < 0) {
+	if (gen == GEN_COMPDB) {
+		if (gencompdb(&sg.graph, "compile_commands.json") < 0) {
 			fprintf(stderr, "compile_commands generation error\n");
 			free(pathbuf);
 			freesubgraph(&sg);

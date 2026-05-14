@@ -1,0 +1,66 @@
+.Dd $Mdocdate: May 14 2026 $
+.Dt SHINOBI 1
+.Os
+.Sh NAME
+.Nm shin
+.Nd public domain makefile compiler
+.Sh SYNOPSIS
+.Nm shin
+.Op Fl age
+.Op Fl G Ar ninja | dot | compcmd
+.Op Fl C Ar dir
+.Op Fl f Ar file
+.Op Ar VAR=value ...
+.Op Ar target ...
+.Sh DESCRIPTION
+The
+.Nm
+utility takes a makefile as input, and outputs an alternative representation
+of said makefile's build graph to a file.
+The default backend is for the ninja build system.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl a
+Print the abstract syntax tree to stdout and exit.
+.It Fl g
+Print the build graph to stdout and exit.
+.It Fl G Ar generator
+Specify the output generator.
+Valid generators are
+.Ar ninja
+(default, outputs to build.ninja),
+.Ar dot
+(outputs to build.dot for graphviz), and
+.Ar compdb
+(outputs to compile_commands.json).
+.It Fl C Ar dir
+Change to
+.Ar dir
+before reading the makefile.
+.It Fl f Ar file
+Read the makefile from
+.Ar file
+instead of the default
+.Ar Makefile, GNUmakefile
+or
+.Ar makefile .
+.It Fl e
+Override environment variables when expanding makefile variables.
+.El
+.Pp
+Variable assignments of the form
+.Ar VAR=value
+can be specified on the command line and will override makefile definitions.
+One or more
+.Ar target
+arguments specifies the goals to build; if none are specified, the default
+goal from the makefile is used.
+.Sh SEE ALSO
+.Xr make 1 ,
+.Xr samu 1
+.Sh STANDARDS
+The makefile format parsed by
+.Nm
+aims to follow the POSIX make specification (IEEE Std 1003.1-2024) with
+extensions from GNU make. other extensions may be implemented in the future.

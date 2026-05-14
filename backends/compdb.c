@@ -1,4 +1,4 @@
-#include "compcmd.h"
+#include "compdb.h"
 #include "internal.h"
 
 #include <stdio.h>
@@ -77,7 +77,7 @@ iscompile(const struct Target *t)
 }
 
 int
-gencompcmd(const struct Graph *graph, const char *path)
+gencompdb(const struct Graph *graph, const char *path)
 {
 	FILE *fp;
 	size_t i;
