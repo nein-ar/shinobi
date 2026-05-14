@@ -167,7 +167,7 @@ issubstref(const char *s, size_t n, size_t *colon, size_t *eq)
 			*colon = i;
 			break;
 		}
-		if (!(isalnum((unsigned char)s[i]) || s[i] == '_'))
+		if (isspace((unsigned char)s[i]))
 			return 0;
 	}
 	if (i == 0 || i >= n)
@@ -364,6 +364,8 @@ expandsubstref(struct EvalCtx *ctx, const char *s, size_t colon, size_t eq, size
 {
 	char *name, *from, *to, *val;
 	struct Var *v;
+	char *base;
+	int auto_name;
 
 	{
 		char *nameraw, *toraw, *fromraw;
@@ -378,14 +380,49 @@ expandsubstref(struct EvalCtx *ctx, const char *s, size_t colon, size_t eq, size
 		free(fromraw);
 		free(toraw);
 		v = findvar(ctx->env, name);
-		free(name);
 	}
+	base = 0;
+	auto_name = 0;
 	if (v) {
-		char *base;
-
 		base = expandstr(ctx, v->val);
+	} else if (name[0] && name[1] == 0) {
+		/* we handle some substitution refs on automatic vars like $(@:.o=.c). */
+		switch (name[0]) {
+		case '@':
+			auto_name = 1;
+			if (ctx->auto_target)
+				base = xstrdup(ctx->auto_target);
+			break;
+		case '<':
+			auto_name = 1;
+			if (ctx->auto_prereqs && ctx->auto_prereqs->n > 0)
+				base = xstrdup(ctx->auto_prereqs->v[0]);
+			break;
+		case '^':
+		case '+':
+		case '?':
+			auto_name = 1;
+			if (ctx->auto_prereqs)
+				base = autoprereqsval(ctx->auto_prereqs, name[0]);
+			break;
+		case '*':
+			auto_name = 1;
+			if (ctx->auto_stem)
+				base = xstrdup(ctx->auto_stem);
+			break;
+		}
+	}
+	free(name);
+
+	if (base) {
 		val = substval(base, from, to);
 		free(base);
+	} else if (auto_name) {
+		char *inner;
+
+		inner = xstrndup(s, n);
+		val = cat3("$(", inner, ")");
+		free(inner);
 	} else {
 		val = xstrdup("");
 	}

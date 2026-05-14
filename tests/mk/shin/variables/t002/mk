@@ -1,0 +1,8 @@
+OBJ = foo.o bar.o
+
+all: $(OBJ)
+
+bar.o: foo.o
+
+$(OBJ):
+	@echo src=$(@:.o=.c)
