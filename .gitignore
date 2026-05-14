@@ -1,6 +1,5 @@
 build.dot
 *.o
-shin
 tests/runner/runner
 tests/runner/testhelper
 tests/work

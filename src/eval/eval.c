@@ -137,28 +137,29 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 {
 	struct Env *env;
 	struct Var *v;
-	char *rhs, *joined;
+	char *lhs, *rhs, *joined;
 	enum Origin o;
 	int exported;
 
 	env = ctx->env;
 	o = in->origin ? in->origin : ORIGIN_FILE;
 	exported = assignexported(ctx, in);
+	lhs = expandstr(ctx, in->lhs);
 	switch (in->op) {
 	case ASSIGN_EQ:
-		envsetvar(env, in->lhs, xstrdup(in->rhs), 0, o, exported);
+		envsetvar(env, lhs, xstrdup(in->rhs), 0, o, exported);
 		break;
 	case ASSIGN_COLON_EQ:
-		envsetvar(env, in->lhs, expandstr(ctx, in->rhs), 1, o, exported);
+		envsetvar(env, lhs, expandstr(ctx, in->rhs), 1, o, exported);
 		break;
 	case ASSIGN_QMARK_EQ:
-		if (!findvar(env, in->lhs))
-			envsetvar(env, in->lhs, xstrdup(in->rhs), 0, o, exported);
+		if (!findvar(env, lhs))
+			envsetvar(env, lhs, xstrdup(in->rhs), 0, o, exported);
 		break;
 	case ASSIGN_PLUS_EQ:
-		v = findvar(env, in->lhs);
+		v = findvar(env, lhs);
 		if (!v) {
-			envsetvar(env, in->lhs, xstrdup(in->rhs), 0, o, in->exported);
+			envsetvar(env, lhs, xstrdup(in->rhs), 0, o, in->exported);
 			break;
 		}
 		if ((int)o < (int)v->origin)
@@ -176,9 +177,10 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 		rhs = expandstr(ctx, in->rhs);
 		joined = runshellassign(rhs);
 		free(rhs);
-		envsetvar(env, in->lhs, joined, 1, o, exported);
+		envsetvar(env, lhs, joined, 1, o, exported);
 		break;
 	}
+	free(lhs);
 }
 
 static void

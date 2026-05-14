@@ -400,27 +400,48 @@ expandgraph(struct Graph *graph)
 				struct Recipe *r = &t->recipes.v[k];
 				char *exp;
 
-				freestrs(&side_effects);
-				exp = expandstr(&ctx, r->body);
-				for (j = 0; j < side_effects.n; j++) {
-					struct Recipe *nr;
-
-					new_recipes.v = xrealloc(new_recipes.v,
-					                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
-					nr = &new_recipes.v[new_recipes.n++];
-					memset(nr, 0, sizeof(*nr));
-					nr->body = xstrdup(side_effects.v[j]);
-					nr->silent = r->silent;
-					nr->ignore = r->ignore;
+			freestrs(&side_effects);
+			exp = expandstr(&ctx, r->body);
+			/* strip recipe prefixes that may have been
+			 * introduced by variable expansion, eg something like Q_CC = @echo ... */
+			{
+				const char *s = exp;
+				while (*s == '@' || *s == '-' || *s == '+') {
+					if (*s == '@')
+						r->silent = 1;
+					else if (*s == '-')
+						r->ignore = 1;
+					else if (*s == '+')
+						r->recursive = 1;
+					s++;
+					while (*s == ' ' || *s == '\t')
+						s++;
 				}
-				if (exp[0]) {
-					struct Recipe *nr;
+				if (s != exp) {
+					char *trimmed = xstrdup(s);
+					free(exp);
+					exp = trimmed;
+				}
+			}
+			for (j = 0; j < side_effects.n; j++) {
+				struct Recipe *nr;
 
-					new_recipes.v = xrealloc(new_recipes.v,
-					                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
-					nr = &new_recipes.v[new_recipes.n++];
-					*nr = *r;
-					nr->body = exp;
+				new_recipes.v = xrealloc(new_recipes.v,
+				                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
+				nr = &new_recipes.v[new_recipes.n++];
+				memset(nr, 0, sizeof(*nr));
+				nr->body = xstrdup(side_effects.v[j]);
+				nr->silent = r->silent;
+				nr->ignore = r->ignore;
+			}
+			if (exp[0]) {
+				struct Recipe *nr;
+
+				new_recipes.v = xrealloc(new_recipes.v,
+				                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
+				nr = &new_recipes.v[new_recipes.n++];
+				*nr = *r;
+				nr->body = exp;
 					freesubmake(&nr->sm);
 					nr->submake = parsesubmake(&nr->sm, nr->body);
 					free(r->body);
