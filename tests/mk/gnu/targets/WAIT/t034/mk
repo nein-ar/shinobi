@@ -1,14 +1,14 @@
 
 all: A .WAIT B
-A :: D; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@-1 out $@-1-done
-A ::  ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@-2 out $@-2-done
-A ::  ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@-3 out $@-3-done
-B :: E; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@-1 out $@-1-done
-B ::  ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@-2 out $@-2-done
-B ::  ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@-3 out $@-3-done
+A :: D; @testhelp -q out $@-1 out $@-1-done
+A ::  ; @testhelp -q out $@-2 out $@-2-done
+A ::  ; @testhelp -q out $@-3 out $@-3-done
+B :: E; @testhelp -q out $@-1 out $@-1-done
+B ::  ; @testhelp -q out $@-2 out $@-2-done
+B ::  ; @testhelp -q out $@-3 out $@-3-done
 
-D:; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out D out D-done
-E:; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out E out E-done
+D:; @testhelp -q out D out D-done
+E:; @testhelp -q out E out E-done
 
 .PHONY: D E
 

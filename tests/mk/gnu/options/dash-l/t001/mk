@@ -1,5 +1,5 @@
 
-test = /usr/bin/perl /tmp/shin-extract/tests/thelp.pl noexist test-file file test-file sleep 2 rm test-file
+test = testhelp noexist test-file file test-file sleep 2 rm test-file
 
 all : ONE TWO THREE
 ONE : ; @$(test)

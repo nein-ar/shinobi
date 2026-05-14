@@ -1,6 +1,6 @@
 
 private export F = global
-$(info $(shell /usr/bin/perl /tmp/shin-extract/tests/thelp.pl env F))
+$(info $(shell testhelp env F))
 a: b
 b: export F=b
-a b: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl raw $@ env F
+a b: ; @testhelp raw $@ env F

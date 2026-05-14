@@ -1,10 +1,10 @@
 
-A ::; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@-1 out $@-1-done
-A ::; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@-2 out $@-2-done
-A ::; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@-3 out $@-3-done
-B ::; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@-1 out $@-1-done
-B ::; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@-2 out $@-2-done
-B ::; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q out $@-3 out $@-3-done
+A ::; @testhelp -q out $@-1 out $@-1-done
+A ::; @testhelp -q out $@-2 out $@-2-done
+A ::; @testhelp -q out $@-3 out $@-3-done
+B ::; @testhelp -q out $@-1 out $@-1-done
+B ::; @testhelp -q out $@-2 out $@-2-done
+B ::; @testhelp -q out $@-3 out $@-3-done
 
 # This is just here so we don't fail with older versions of make
 .WAIT:

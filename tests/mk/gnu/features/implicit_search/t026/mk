@@ -2,5 +2,5 @@
 all: hello.o
 %.o: %.c; $(info $<)
 %.o: %.f; $(info $<)
-.DEFAULT:; @$(info $@) /usr/bin/perl /tmp/shin-extract/tests/thelp.pl fail 1
+.DEFAULT:; @$(info $@) testhelp fail 1
 unrelated: hello.c

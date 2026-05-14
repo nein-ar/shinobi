@@ -1,3 +1,3 @@
 
 .IGNORE:
-all: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q fail 1
+all: ; @testhelp -q fail 1

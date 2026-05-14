@@ -1,4 +1,4 @@
 
 .POSIX:
-all: ; @-/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q fail 1; /usr/bin/perl /tmp/shin-extract/tests/thelp.pl out hello
+all: ; @-testhelp -q fail 1; testhelp out hello
 all: .SHELLFLAGS = -ec

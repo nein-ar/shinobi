@@ -1,9 +1,9 @@
 
 export HI = $(shell $($@.CMD))
-first.CMD = /usr/bin/perl /tmp/shin-extract/tests/thelp.pl out hi
-second.CMD = /usr/bin/perl /tmp/shin-extract/tests/thelp.pl sleep 4
+first.CMD = testhelp out hi
+second.CMD = testhelp sleep 4
 
 .PHONY: all first second
 all: first second
 
-first second: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl out $@ sleep 1 out $@
+first second: ; @testhelp out $@ sleep 1 out $@

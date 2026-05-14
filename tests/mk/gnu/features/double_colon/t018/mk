@@ -1,3 +1,3 @@
 
-hello.x::; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q wait bye.x out $@
-bye.x::; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl sleep 1 file $@
+hello.x::; @testhelp -q wait bye.x out $@
+bye.x::; @testhelp sleep 1 file $@

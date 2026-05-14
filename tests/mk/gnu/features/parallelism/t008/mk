@@ -4,8 +4,8 @@ all:; @:
 
 -include foo.d
 
-foo.d: comp ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl out $@
+foo.d: comp ; @testhelp out $@
 
 comp: mod_a.o mod_b.o; @:
 
-mod_a.o mod_b.o: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl fail 1
+mod_a.o mod_b.o: ; @testhelp fail 1

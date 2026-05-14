@@ -2,4 +2,4 @@
 all: hello
 %: %.c; $(info hello.c)
 %: %.f; $(info hello.f)
-hello.c:; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl fail 1
+hello.c:; @testhelp fail 1

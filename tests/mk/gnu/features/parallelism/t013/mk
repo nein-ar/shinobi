@@ -1,9 +1,9 @@
 
 all: ; @$(MAKE) -f t013.mk recurse
 
-recurse: one two ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl out $@
-one: ;@ /usr/bin/perl /tmp/shin-extract/tests/thelp.pl wait TWO file ONE
-two: ;@ /usr/bin/perl /tmp/shin-extract/tests/thelp.pl file TWO
+recurse: one two ; @testhelp out $@
+one: ;@ testhelp wait TWO file ONE
+two: ;@ testhelp file TWO
 
 mkinclude: ; touch fff1.mk
 

@@ -1,6 +1,6 @@
 
 all: one two
-one: ;@ /usr/bin/perl /tmp/shin-extract/tests/thelp.pl wait TWO file ONE
-two: ;@ /usr/bin/perl /tmp/shin-extract/tests/thelp.pl file TWO
+one: ;@ testhelp wait TWO file ONE
+two: ;@ testhelp file TWO
 include fff1.mk
 fff1.mk: ; touch $@

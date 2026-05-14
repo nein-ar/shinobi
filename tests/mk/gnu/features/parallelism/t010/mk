@@ -1,7 +1,7 @@
 
 things = thing1 thing2
 all: $(things)
-thing1:; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl wait thing2start file $@start wait thing2end out $@end
-thing2:; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl file $@start wait thing1start file $@end
+thing1:; @testhelp wait thing2start file $@start wait thing2end out $@end
+thing2:; @testhelp file $@start wait thing1start file $@end
 -include inc.mk
 inc.mk: ; @touch $@

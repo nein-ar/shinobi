@@ -1,11 +1,11 @@
 
 recurse: ; @$(MAKE) --no-print-directory -f t005.mk INC=yes all
-all: 1 2; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl out success
+all: 1 2; @testhelp out success
 
 INC = no
 ifeq ($(INC),yes)
 -include 1.inc 2.inc
 endif
 
-1.inc: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl file ONE.inc wait THREE.inc file TWO.inc; echo '1: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl file ONE wait THREE file TWO' > $@
-2.inc: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl wait ONE.inc file THREE.inc; echo '2: ; @/usr/bin/perl /tmp/shin-extract/tests/thelp.pl wait ONE file THREE' > $@
+1.inc: ; @testhelp file ONE.inc wait THREE.inc file TWO.inc; echo '1: ; @testhelp file ONE wait THREE file TWO' > $@
+2.inc: ; @testhelp wait ONE.inc file THREE.inc; echo '2: ; @testhelp wait ONE file THREE' > $@

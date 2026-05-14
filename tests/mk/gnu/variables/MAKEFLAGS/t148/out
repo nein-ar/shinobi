@@ -1,6 +1,6 @@
 k
 k
-/usr/bin/perl /tmp/shin-extract/tests/thelp.pl -q fail 1
+testhelp -q fail 1
 shin-make: *** [t148.mk:7: one] Error 1
 two
 shin-make: Target 'all' not remade because of errors.
