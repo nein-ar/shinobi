@@ -22,6 +22,7 @@ struct GraphState {
 	struct Graph *graph;
 	struct Env env;
 	const struct StrList *phony;
+	const struct RecipeList *defaultrule;
 	const struct RuleNode *rules;
 	size_t nrules;
 	struct PatRules patterns;
@@ -234,12 +235,22 @@ addtassign(struct GraphState *gs, const struct AssignNode *assign)
 	ta->origin = assign->origin;
 }
 
+static void
+instdefaultrule(const struct GraphState *gs, struct Target *t, struct EvalCtx *ctx)
+{
+	if (!gs->defaultrule || gs->defaultrule->n == 0 || t->defined || t->phony || t->recipes.n > 0)
+		return;
+	addrecipes(&t->recipes, gs->defaultrule);
+	freeenv(&t->env);
+	copyenv(&t->env, ctx->env);
+}
+
 /*generate the graph from the evaluated rule set
  * get the env and target specific assignments,
  * then expand placeholder targets until all prereqs
  * we can find are in the graph. */
 int
-buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
+buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Graph *graph)
 {
 	size_t i, j;
 	struct GraphState gs;
@@ -250,6 +261,7 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 	memset(&ctx, 0, sizeof(ctx));
 	gs.graph = graph;
 	gs.phony = &ruleset->phony;
+	gs.defaultrule = &ruleset->defaultrule;
 	seedenv(&gs.env, ruleset->posix, ruleset->envoverride);
 	gs.rules = ruleset->rules;
 	gs.nrules = ruleset->nrules;
@@ -291,6 +303,39 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 		}
 	}
 
+	if (goals) {
+		/* explicitly requested goals need to exist in the generated graph before ninja runs.
+		 * if a requested goal is missing but a .DEFAULT rule exists, create a
+		 * placeholder target here so the default recipe will be attached later. */
+		for (i = 0; i < goals->n; i++) {
+			struct Target *t;
+
+			t = findtarget(graph, goals->v[i]);
+			if (t)
+				continue;
+			if (ruleset->defaultrule.n == 0) {
+				/* if there is no default rule but a target that doesn't exist
+				 * is requested, die */
+				char *detail;
+
+				detail = cat3("'", goals->v[i], "'");
+				dielikemake(0, 0, "No rule to make target", detail);
+				free(detail);
+				freepatrule(&gs.patterns);
+				freesufrules(&gs.sufs);
+				freeenv(&gs.env);
+				free(gs.tas);
+				return -1;
+			}
+			graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
+			t = &graph->v[graph->n++];
+			memset(t, 0, sizeof(*t));
+			t->name = intern(goals->v[i]);
+			if (hasword(gs.phony, t->name))
+				t->phony = 1;
+		}
+	}
+
 	for (;;) {
 		int changed;
 
@@ -318,6 +363,8 @@ buildgraph(const struct RuleSet *ruleset, struct Graph *graph)
 				matched = t->recipes.n > 0;
 				if (!matched) {
 					instsufrule(&gs.sufs, graph, t, &targetctx);
+					if (t->recipes.n == 0)
+						instdefaultrule(&gs, t, &targetctx);
 				}
 				freeenv(&env);
 				if (targetctx.errors)

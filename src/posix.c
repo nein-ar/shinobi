@@ -150,10 +150,7 @@ matchsuf(const char *suf, const char *name, char **stem)
  *   $*  stem
  *   $$  literal $
  *
- *  this turns them into concrete strings,
- *  later during ninja generation
- *  translateauto() turns any remaining ones
- *  into ninja variables if possible
+ *  this turns them into concrete strings.
  */
 static char *
 expandauto(const char *s, const struct Target *t, const char *stem)

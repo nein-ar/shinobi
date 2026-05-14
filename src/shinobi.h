@@ -182,6 +182,7 @@ struct RuleSet {
 	size_t ntvars;
 	struct RuleNode *rules;
 	size_t nrules;
+	struct RecipeList defaultrule;
 	struct StrList phony;
 	int export_all;
 	int posix;
@@ -242,7 +243,7 @@ int eval(const char *path, const struct Ast *ast, const struct Ast *pre, int env
 int parse(const char *path, const char *src, struct Ast *ast);
 void freeast(struct Ast *ast);
 void freeruleset(struct RuleSet *ruleset);
-int buildgraph(const struct RuleSet *ruleset, struct Graph *graph);
+int buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Graph *graph);
 int expandgraph(struct Graph *graph);
 void freegraph(struct Graph *graph);
 int buildsubgraph(struct SubGraph *sg);

@@ -1,0 +1,3 @@
+all:
+	@echo top=$(CURDIR)
+	@cd sub && $(MAKE) -f alt.mk show

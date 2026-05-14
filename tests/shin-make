@@ -239,6 +239,15 @@ if [ -n "$vars" ]; then
 	done
 	IFS=$oldifs
 fi
+if [ -n "$targets" ]; then
+	oldifs=$IFS
+	IFS='
+'
+	for target in $targets; do
+		set -- "$@" "$target"
+	done
+	IFS=$oldifs
+fi
 
 if "$@"; then
 	:

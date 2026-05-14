@@ -219,9 +219,11 @@ main(int argc, char **argv)
 	int dump_ast;
 	int dump_graph;
 	int env_override;
+	char **goals;
 	int i;
 	char **assigns;
 	size_t nassigns;
+	size_t ngoals;
 	enum Generator gen;
 	struct Ast ast;
 	struct RuleSet rs;
@@ -235,6 +237,8 @@ main(int argc, char **argv)
 	gen = GEN_NINJA;
 	assigns = 0;
 	nassigns = 0;
+	goals = 0;
+	ngoals = 0;
 	memset(&sg, 0, sizeof(sg));
 	memset(&ast, 0, sizeof(ast));
 	memset(&rs, 0, sizeof(rs));
@@ -262,17 +266,20 @@ main(int argc, char **argv)
 				fprintf(stderr, "unknown generator: %s\n\n", argv[i]);
 				usage(stderr, argv[0]);
 				free(assigns);
+				free(goals);
 				return 2;
 			}
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
 			usage(stdout, argv[0]);
 			free(assigns);
+			free(goals);
 			return 0;
 		} else if (strcmp(argv[i], "-C") == 0) {
 			if (i + 1 >= argc) {
 				fprintf(stderr, "specify a directory\n\n");
 				usage(stderr, argv[0]);
 				free(assigns);
+				free(goals);
 				return 2;
 			}
 			++i;
@@ -280,6 +287,7 @@ main(int argc, char **argv)
 			if (chdir(argv[i]) != 0) {
 				fprintf(stderr, "failed to chdir to %s", argv[i]);
 				free(assigns);
+				free(goals);
 				return 2;
 			}
 		} else if (strcmp(argv[i], "-f") == 0) {
@@ -287,6 +295,7 @@ main(int argc, char **argv)
 				fprintf(stderr, "specify a file\n\n");
 				usage(stderr, argv[0]);
 				free(assigns);
+				free(goals);
 				return 2;
 			}
 			++i;
@@ -300,6 +309,7 @@ main(int argc, char **argv)
 			if (!tmp) {
 				fprintf(stderr, "out of memory\n");
 				free(assigns);
+				free(goals);
 				return 2;
 			}
 			assigns = tmp;
@@ -307,15 +317,26 @@ main(int argc, char **argv)
 		} else if (argv[i][0] == '-') {
 			usage(stderr, argv[0]);
 			free(assigns);
+			free(goals);
 			return 2;
 		} else {
-			usage(stderr, argv[0]);
-			free(assigns);
-			return 2;
+			char **tmp;
+
+			tmp = realloc(goals, (ngoals + 1) * sizeof(goals[0]));
+			if (!tmp) {
+				fprintf(stderr, "out of memory\n");
+				free(assigns);
+				free(goals);
+				return 2;
+			}
+			goals = tmp;
+			goals[ngoals++] = argv[i];
 		}
 	}
 	for (i = 0; i < (int)nassigns; i++)
 		addstr(&sg.assigns, assigns[i]);
+	for (i = 0; i < (int)ngoals; i++)
+		addstr(&sg.goals, goals[i]);
 	if (dump_ast) {
 		char *mkpath;
 
@@ -326,6 +347,7 @@ main(int argc, char **argv)
 			else
 				fprintf(stderr, "could not find a makefile\n");
 			free(assigns);
+			free(goals);
 			freesubgraph(&sg);
 			return 2;
 		}
@@ -338,6 +360,7 @@ main(int argc, char **argv)
 			rc = parse(path, src, &ast);
 			if (rc < 0) {
 				free(assigns);
+				free(goals);
 				free(pathbuf);
 				free(src);
 				freesubgraph(&sg);
@@ -358,6 +381,7 @@ main(int argc, char **argv)
 		}
 		if (eval(path, &ast, 0, env_override, &rs) < 0) {
 			free(assigns);
+			free(goals);
 			freeast(&ast);
 			free(pathbuf);
 			free(src);
@@ -374,7 +398,9 @@ main(int argc, char **argv)
 	if (env_override)
 		addstr(&sg.flags, "-e");
 	free(assigns);
+	free(goals);
 	assigns = 0;
+	goals = 0;
 	{
 		int rc;
 

@@ -1,0 +1,24 @@
+{
+  "case": "t002",
+  "category": "recursion",
+  "compare_output": true,
+  "description": "recursive make preserves CURDIR across different directories",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 0,
+      "path": "sub/alt.mk",
+      "content": "show:\n\t@echo sub=$(CURDIR)\n"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

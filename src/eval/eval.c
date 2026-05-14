@@ -448,6 +448,12 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 				ctx->export_all = 1;
 				break;
 			}
+			if (src->data.rule.targets.n == 1 &&
+			    strcmp(src->data.rule.targets.v[0], ".DEFAULT") == 0) {
+				freerecipes(&out->defaultrule);
+				addrecipes(&out->defaultrule, &src->data.rule.recipes);
+				break;
+			}
 			if (handlespecialrule(&targets, &src->data.rule))
 				break;
 			addrulesetrule(out, &src->data.rule, ctx);
@@ -547,6 +553,7 @@ freeruleset(struct RuleSet *ruleset)
 	freeassigns(ruleset->vars, ruleset->nvars);
 	freeassigns(ruleset->tvars, ruleset->ntvars);
 	freerules(ruleset->rules, ruleset->nrules);
+	freerecipes(&ruleset->defaultrule);
 	freestrs(&ruleset->phony);
 	memset(ruleset, 0, sizeof(*ruleset));
 }

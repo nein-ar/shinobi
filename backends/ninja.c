@@ -148,47 +148,6 @@ joinrecipes(const struct Target *t)
 	return s;
 }
 
-/*turn remaining automatic vars into ninja equivalents*/
-static char *
-localpath(const struct Target *t, const char *path)
-{
-	size_t n;
-
-	if (!t->owner || !t->owner[0])
-		return xstrdup(path);
-	n = strlen(t->owner);
-	if (strncmp(path, t->owner, n) != 0 || path[n] != '/')
-		return xstrdup(path);
-	return xstrdup(path + n + 1);
-}
-
-static char *
-joinlocalprereqs(const struct Target *t)
-{
-	size_t i;
-	struct StrList list;
-	char *s;
-
-	memset(&list, 0, sizeof(list));
-	for (i = 0; i < t->impprereqs.n; i++) {
-		char *name;
-
-		name = localpath(t, t->impprereqs.v[i]);
-		addstr(&list, name);
-		free(name);
-	}
-	for (i = 0; i < t->prereqs.n; i++) {
-		char *name;
-
-		name = localpath(t, t->prereqs.v[i]);
-		addstr(&list, name);
-		free(name);
-	}
-	s = joinstrs(&list, " ");
-	freestrs(&list);
-	return s;
-}
-
 static char *
 rulecmd(const struct Target *t)
 {

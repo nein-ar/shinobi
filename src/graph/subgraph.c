@@ -663,7 +663,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	rc = eval(path, &ast, sg->assigns.n ? &pre : 0, envoverride, &rs);
 	if (rc < 0)
 		goto out;
-	rc = buildgraph(&rs, &sg->graph);
+	rc = buildgraph(&rs, &sg->goals, &sg->graph);
 	if (rc < 0)
 		goto out;
 	rc = expandgraph(&sg->graph);
