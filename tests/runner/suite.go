@@ -186,6 +186,10 @@ func printsummaryline(label string, summaries []categorysummary) {
 	}
 	failedcases := totalcases - totalpassed
 	failedcategories := len(summaries) - passedcategories
+	passrate := 0.0
+	if totalcases > 0 {
+		passrate = 100.0 * float64(totalpassed) / float64(totalcases)
+	}
 
 	fmt.Printf("%s: %d/%d tests passed", label, totalpassed, totalcases)
 	if failedcases > 0 {
@@ -196,7 +200,7 @@ func printsummaryline(label string, summaries []categorysummary) {
 		} else {
 			fmt.Print("ies affected")
 		}
-		fmt.Println(") :(")
+		fmt.Printf(", pass rate %.1f%%) :(\n", passrate)
 		return
 	}
 
