@@ -59,6 +59,29 @@ shellquote(const char *s)
 }
 
 static char *
+escapeninja(const char *s)
+{
+	size_t i, n, ndollar, j;
+	char *out;
+
+	n = strlen(s);
+	ndollar = 0;
+	for (i = 0; i < n; i++) {
+		if (s[i] == '$')
+			ndollar++;
+	}
+	out = xmalloc(n + ndollar + 1);
+	j = 0;
+	for (i = 0; i < n; i++) {
+		if (s[i] == '$')
+			out[j++] = '$';
+		out[j++] = s[i];
+	}
+	out[j] = 0;
+	return out;
+}
+
+static char *
 exportenv(const struct Target *t)
 {
 	size_t i, len, cap;
@@ -167,85 +190,18 @@ joinlocalprereqs(const struct Target *t)
 }
 
 static char *
-translateauto(const char *s, const struct Target *t)
-{
-	size_t i, n, cap, len;
-	char *out;
-
-	n = strlen(s);
-	cap = n + 1;
-	len = 0;
-	out = xmalloc(cap);
-	for (i = 0; i < n; i++) {
-		const char *val;
-		int mustfree;
-		size_t vlen;
-
-		if (s[i] != '$' || i + 1 >= n) {
-			if (len + 2 > cap) {
-				cap *= 2;
-				out = xrealloc(out, cap);
-			}
-			out[len++] = s[i];
-			continue;
-		}
-
-		val = 0;
-		mustfree = 0;
-		if (s[i + 1] == '$') {
-			val = "$$";
-		} else if (s[i + 1] == '@') {
-			val = localpath(t, t->name);
-			mustfree = 1;
-		} else if (s[i + 1] == '<') {
-			const char *prereq;
-
-			prereq = firstprereq(t);
-			val = prereq ? localpath(t, prereq) : xstrdup("");
-			mustfree = 1;
-		} else if (s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') {
-			val = joinlocalprereqs(t);
-			mustfree = 1;
-		}
-
-		if (!val) {
-			if (len + 3 > cap) {
-				cap = len + (n - i) + 3;
-				out = xrealloc(out, cap);
-			}
-			out[len++] = '$';
-			out[len++] = '$';
-			continue;
-		}
-
-		vlen = strlen(val);
-		if (len + vlen + 1 > cap) {
-			cap = len + vlen + (n - i) + 1;
-			out = xrealloc(out, cap);
-		}
-		memcpy(out + len, val, vlen);
-		len += vlen;
-		if (mustfree)
-			free((char *)val);
-		i++;
-	}
-	out[len] = 0;
-	return out;
-}
-
-static char *
 rulecmd(const struct Target *t)
 {
-	char *cmd, *env, *full, *xlat;
+	char *cmd, *env, *full, *escaped;
 
 	cmd = joinrecipes(t);
 	env = exportenv(t);
 	full = cat3(env, cmd, "");
-	xlat = translateauto(full, t);
+	escaped = escapeninja(full);
 	free(full);
 	free(env);
 	free(cmd);
-	return xlat;
+	return escaped;
 }
 
 static int

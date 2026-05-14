@@ -351,7 +351,11 @@ expandvarref(struct EvalCtx *ctx, const char *s, size_t n)
 
 	v = findvar(ctx->env, name);
 	free(name);
-	val = v ? expandstr(ctx, v->val) : xstrdup("");
+	if (!v)
+		return xstrdup("");
+	if (v->simple)
+		return xstrdup(v->val);
+	val = expandstr(ctx, v->val);
 	return val;
 }
 

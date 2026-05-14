@@ -76,66 +76,6 @@ iscompile(const struct Target *t)
 	return strstr(t->recipes.v[0].body, "$<") != 0;
 }
 
-static char *
-translateauto(const char *s, const struct Target *t)
-{
-	size_t i, n, cap, len;
-	char *out;
-
-	n = strlen(s);
-	cap = n + 1;
-	len = 0;
-	out = xmalloc(cap);
-	for (i = 0; i < n; i++) {
-		const char *val;
-		size_t vlen;
-
-		if (s[i] != '$' || i + 1 >= n) {
-			if (len + 2 > cap) {
-				cap *= 2;
-				out = xrealloc(out, cap);
-			}
-			out[len++] = s[i];
-			continue;
-		}
-
-		val = 0;
-		if (s[i + 1] == '$') {
-			val = "$";
-		} else if (s[i + 1] == '@') {
-			val = t->name;
-		} else if (s[i + 1] == '<') {
-			val = firstprereq(t);
-			if (!val)
-				val = "";
-		} else if (s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') {
-			val = firstprereq(t);
-			if (!val)
-				val = "";
-		}
-
-		if (!val) {
-			if (len + 2 > cap) {
-				cap *= 2;
-				out = xrealloc(out, cap);
-			}
-			out[len++] = s[i];
-			continue;
-		}
-
-		vlen = strlen(val);
-		if (len + vlen + 1 > cap) {
-			cap = len + vlen + (n - i) + 1;
-			out = xrealloc(out, cap);
-		}
-		memcpy(out + len, val, vlen);
-		len += vlen;
-		i++;
-	}
-	out[len] = 0;
-	return out;
-}
-
 int
 gencompcmd(const struct Graph *graph, const char *path)
 {
@@ -155,11 +95,8 @@ gencompcmd(const struct Graph *graph, const char *path)
 	fprintf(fp, "[\n");
 	first = 1;
 	for (i = 0; i < graph->n; i++) {
-		char *cmd;
-
 		if (!iscompile(&graph->v[i]))
 			continue;
-		cmd = translateauto(graph->v[i].recipes.v[0].body, &graph->v[i]);
 		if (!first)
 			fprintf(fp, ",\n");
 		first = 0;
@@ -168,7 +105,7 @@ gencompcmd(const struct Graph *graph, const char *path)
 		emitjson(fp, cwd);
 		fprintf(fp, "\",\n");
 		fprintf(fp, "    \"command\": \"");
-		emitjson(fp, cmd);
+		emitjson(fp, graph->v[i].recipes.v[0].body);
 		fprintf(fp, "\",\n");
 		fprintf(fp, "    \"file\": \"");
 		emitjson(fp, firstprereq(&graph->v[i]));
@@ -177,7 +114,6 @@ gencompcmd(const struct Graph *graph, const char *path)
 		emitjson(fp, graph->v[i].name);
 		fprintf(fp, "\"\n");
 		fprintf(fp, "  }");
-		free(cmd);
 	}
 	fprintf(fp, "\n]\n");
 	fclose(fp);

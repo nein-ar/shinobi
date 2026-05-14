@@ -1,5 +1,6 @@
 build.dot
 *.o
+tests/.runner
 tests/runner/runner
 tests/runner/testhelper
 tests/work

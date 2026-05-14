@@ -103,6 +103,30 @@ runshellassign(const char *cmd)
 	return out;
 }
 
+static char *
+escapedollars(const char *s)
+{
+	size_t i, n, ndollar;
+	char *out;
+	size_t j;
+
+	n = strlen(s);
+	ndollar = 0;
+	for (i = 0; i < n; i++) {
+		if (s[i] == '$')
+			ndollar++;
+	}
+	out = xmalloc(n + ndollar + 1);
+	j = 0;
+	for (i = 0; i < n; i++) {
+		if (s[i] == '$')
+			out[j++] = '$';
+		out[j++] = s[i];
+	}
+	out[j] = 0;
+	return out;
+}
+
 static void
 removeexportname(struct StrList *list, const char *name)
 {
@@ -151,6 +175,21 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 		break;
 	case ASSIGN_COLON_EQ:
 		envsetvar(env, lhs, expandstr(ctx, in->rhs), 1, o, exported);
+		break;
+	case ASSIGN_COLON3_EQ:
+		/* :::= expands immediately and then it stores a recursive value with dollars escaped
+		 * so when you expand later you get literal text. 
+		 *
+		 * TODO
+		 * in gnu make, := and ::= are equivalent, and :::= is different.
+		 * in posix, := is rejected, and ::= and :::= are different.
+		 * in bsd make, := and :::= are equivalent. i don't know if ::= is handled.
+		 * when we add feature gating, we need to honor these behaviours. right now,
+		 * we handle it like gnu make.*/
+		rhs = expandstr(ctx, in->rhs);
+		joined = escapedollars(rhs);
+		free(rhs);
+		envsetvar(env, lhs, joined, 0, o, exported);
 		break;
 	case ASSIGN_QMARK_EQ:
 		if (!findvar(env, lhs))
@@ -288,10 +327,18 @@ addrulesetassign(struct AssignNode **vec, size_t *n, const struct Node *src, str
 	dst->origin = src->data.assign.origin;
 	dst->exported = assignexported(ctx, &src->data.assign);
 	dst->tspec = src->data.assign.tspec;
-	if (src->data.assign.op == ASSIGN_COLON_EQ || src->data.assign.op == ASSIGN_BANG_EQ)
+	if (src->data.assign.op == ASSIGN_COLON_EQ ||
+	    src->data.assign.op == ASSIGN_COLON3_EQ) {
+		char *rhs;
+
+		rhs = expandstr(ctx, src->data.assign.rhs);
+		dst->rhs = escapedollars(rhs);
+		free(rhs);
+	} else if (src->data.assign.op == ASSIGN_BANG_EQ) {
 		dst->rhs = expandstr(ctx, src->data.assign.rhs);
-	else
+	} else {
 		dst->rhs = xstrdup(src->data.assign.rhs);
+	}
 	copywords(&dst->targets, &src->data.assign.targets, ctx);
 }
 

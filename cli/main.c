@@ -37,6 +37,8 @@ assignopname(enum AssignOp op)
 		return "+=";
 	case ASSIGN_COLON_EQ:
 		return ":=";
+	case ASSIGN_COLON3_EQ:
+		return ":::=";
 	case ASSIGN_QMARK_EQ:
 		return "?=";
 	case ASSIGN_BANG_EQ:
