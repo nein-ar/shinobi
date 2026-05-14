@@ -9,9 +9,9 @@ stuff, graphviz dot for vizualisation, and compile_commands.json which
 is helpful for clang tooling.
 
 the end goal is to be 99% compatible with both posix and gnu style
-makefiles. right now this is somewhat far from being true; only a subset 
-of make grammar is supported, enough to parse quite a lot of makefiles
-(like this project's own makefile, and musl)
+makefiles. right now this is mostly true; only a majority of make features
+and grammar is supported, enough to parse quite a lot of makefiles. complex
+make-based build systems like the linux kernel's Kbuild still have a way to go.
 
 if you want to help out, there's lots to do. feel free to make a 
 contibution. some high-priority tasks are listed in the TODO file.
@@ -19,6 +19,16 @@ contibution. some high-priority tasks are listed in the TODO file.
 it is implemented in C99. it is also extensively tested against an extremely
 large test suite, which includes tests from multiple projects, including the 
 entire gnu make test suite, some from kati, and all of pdpmake's test. overall,
-this is 4200+ tests. 
+this is 4200+ tests. you can read more about that in 'tests/readme'.
 
-this is public domain software
+you can build and install shinobi like so:
+
+```
+make
+make install 
+```
+
+this is public domain software. 
+the primary repository is located at https://codeberg.org/derivelinux/shinobi
+there is a mirror at https://git.sr.ht/~shrub900/shinobi , although it may sometimes be 
+slightly behind.
