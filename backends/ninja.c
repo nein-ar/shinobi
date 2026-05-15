@@ -124,6 +124,34 @@ exportenv(const struct Target *t)
 }
 
 static char *
+normalizebody(const char *s)
+{
+	size_t i, n, j;
+	char *out;
+
+	n = strlen(s);
+	out = xmalloc(n + 1);
+	j = 0;
+	for (i = 0; i < n; i++) {
+		if (s[i] == '\\' && i + 1 < n && s[i + 1] == '\n') {
+			i++;
+		} else if (s[i] == '\n') {
+			while (j > 0 && out[j - 1] == ' ')
+				j--;
+			if (j > 0)
+				out[j++] = ';';
+			out[j++] = ' ';
+		} else {
+			out[j++] = s[i];
+		}
+	}
+	while (j > 0 && (out[j - 1] == ' ' || out[j - 1] == ';'))
+		j--;
+	out[j] = 0;
+	return out;
+}
+
+static char *
 joinrecipes(const struct Target *t)
 {
 	size_t i;
@@ -132,12 +160,17 @@ joinrecipes(const struct Target *t)
 
 	memset(&bodies, 0, sizeof(bodies));
 	for (i = 0; i < t->recipes.n; i++) {
-		char *body;
+		char *normalized, *body;
 
-		if (t->recipes.n > 1)
-			body = cat3("( ", t->recipes.v[i].body, " )");
-		else
-			body = xstrdup(t->recipes.v[i].body);
+		normalized = normalizebody(t->recipes.v[i].body);
+		if (t->recipes.n > 1) {
+			char *quoted = shellquote(normalized);
+			body = cat3("sh -c ", quoted, "");
+			free(quoted);
+			free(normalized);
+		} else {
+			body = normalized;
+		}
 		bodies.v = xrealloc(bodies.v, (bodies.n + 1) * sizeof(bodies.v[0]));
 		bodies.v[bodies.n++] = body;
 	}
