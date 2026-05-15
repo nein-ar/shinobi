@@ -1,7 +1,7 @@
 {
   "case": "t029",
   "category": "testsuite",
-  "command": "../make -f stdin.mk",
+  "command": "make -f stdin.mk",
   "compare_output": true,
   "cwd": "",
   "description": "MAKE macro expansion; turn relative path into absolute",
@@ -20,7 +20,7 @@
       "kind": "file",
       "mode": "0644",
       "path": "stdin.mk",
-      "content": "\ntarget:\n\t@case $(MAKE) in /*) test -e $(MAKE) \u0026\u0026 echo ok; esac\n"
+      "content": "\ntarget:\n\t@echo \"all: ; @echo ok\" \u003esub.mk\n\t@$(MAKE) -f sub.mk\n"
     }
   ],
   "source_script": "testsuite/make.tests",

@@ -572,16 +572,21 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 				kwlen = haskw(trim, "-include") || haskw(trim, "sinclude") ? 8 : 7;
 				incarg = trimdup(trim + kwlen, strlen(trim + kwlen));
 				if (isplainpath(incarg)) {
-					free(trim);
 					rc = preprocinclude(dir, incarg, pre, inc, targets);
-					if (rc < 0 && !opt) {
-						fprintf(stderr, "%s:%d: %s: No such file or directory\n",
-						        line.path, line.line0, incarg);
+					if (rc == 0) {
+						free(incarg);
+						free(line.path);
+						free(line.text);
+						continue;
 					}
-					free(incarg);
-					free(line.path);
-					free(line.text);
-					continue;
+					/* keep unresolved includes in the stream so that eval time
+					 * include handling can attempt to remake them from rules */
+					if (opt) {
+						free(incarg);
+						free(line.path);
+						free(line.text);
+						continue;
+					}
 				}
 				free(incarg);
 			}

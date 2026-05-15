@@ -388,6 +388,10 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 	char *exp;
 	size_t i;
 
+	struct RuleNode *makerule;
+
+	makerule = 0;
+
 	exp = expandstr(ctx, inc->path);
 	memset(&paths, 0, sizeof(paths));
 	splitwords(&paths, exp, strlen(exp));
@@ -396,6 +400,34 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 		char *src;
 
 		src = readfile(paths.v[i]);
+		if (!src) {
+			size_t r, k;
+
+			makerule = 0;
+			for (r = 0; r < ctx->out->nrules && !makerule; r++) {
+				struct RuleNode *rule = &ctx->out->rules[r];
+
+				for (k = 0; k < rule->targets.n; k++) {
+					if (strcmp(rule->targets.v[k], paths.v[i]) == 0) {
+						makerule = rule;
+						break;
+					}
+				}
+			}
+			if (makerule) {
+				for (k = 0; k < makerule->recipes.n; k++) {
+					char *cmd;
+					int rc;
+
+					cmd = expandstr(ctx, makerule->recipes.v[k].body);
+					rc = system(cmd);
+					free(cmd);
+					if (rc != 0)
+						break;
+				}
+				src = readfile(paths.v[i]);
+			}
+		}
 		if (!src) {
 			if (!inc->optional)
 				fprintf(stderr, "%s:%d: %s: No such file or directory\n",
