@@ -8,6 +8,14 @@
 
 /* shared utility functions */
 
+static const char *progname = "shin";
+
+void
+set_progname(const char *name)
+{
+	progname = name;
+}
+
 void *
 xmalloc(size_t n)
 {
@@ -720,6 +728,12 @@ envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin 
 }
 
 void
+warnlikemake(const char *path, int line, const char *msg)
+{
+	fprintf(stderr, "%s:%d: warning: %s\n", path, line, msg);
+}
+
+void
 dielikemake(const char *path, int line, const char *msg, const char *detail)
 {
 	if (path)
@@ -729,8 +743,9 @@ dielikemake(const char *path, int line, const char *msg, const char *detail)
 		        detail ? ": " : "",
 		        detail ? detail : "");
 	else
-		fprintf(stderr, "*** %s%s%s.  Stop.\n",
+		fprintf(stderr, "%s: *** %s%s%s.  Stop.\n",
+		        progname,
 		        msg,
-		        detail ? ": " : "",
+		        detail ? " " : "",
 		        detail ? detail : "");
 }

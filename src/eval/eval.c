@@ -1,5 +1,6 @@
 #include "shinobi.h"
 #include "internal.h"
+#include "posix.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -342,6 +343,29 @@ addrulesetassign(struct AssignNode **vec, size_t *n, const struct Node *src, str
 	copywords(&dst->targets, &src->data.assign.targets, ctx);
 }
 
+static int
+issufruletargets(const struct RuleNode *rule)
+{
+	size_t i;
+	char *a, *b;
+
+	if (rule->targets.n == 0)
+		return 0;
+	for (i = 0; i < rule->targets.n; i++) {
+		if (issinglesuf(rule->targets.v[i], &a)) {
+			free(a);
+			continue;
+		}
+		if (issuf(rule->targets.v[i], &a, &b)) {
+			free(a);
+			free(b);
+			continue;
+		}
+		return 0;
+	}
+	return 1;
+}
+
 static void
 addrulesetrule(struct RuleSet *out, const struct RuleNode *src, struct EvalCtx *ctx)
 {
@@ -373,12 +397,9 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 
 		src = readfile(paths.v[i]);
 		if (!src) {
-			if (!inc->optional) {
-				dielikemake(ctx->cur_path, ctx->cur_line, "include not found", paths.v[i]);
-				ctx->errors++;
-				freestrs(&paths);
-				return -1;
-			}
+			if (!inc->optional)
+				fprintf(stderr, "%s:%d: %s: No such file or directory\n",
+				        ctx->cur_path, ctx->cur_line, paths.v[i]);
 			continue;
 		}
 		if (evalsnippet(ctx, paths.v[i], src) < 0) {
@@ -442,22 +463,45 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 		case NODE_EXPORT:
 			evalexport(ctx, &src->data.export);
 			break;
-		case NODE_RULE:
-			if (src->data.rule.targets.n == 1 &&
-			    strcmp(src->data.rule.targets.v[0], ".EXPORT_ALL_VARIABLES") == 0) {
+		case NODE_RULE: {
+			struct StrList exptargets;
+			struct RuleNode tmprule;
+
+			/* expand targets before special target checks so that some pattern like
+			 * "$X.POSIX:" with X undefined correctly resolves to just ".POSIX:" and
+			 * set targets.posix before suffix rule prereq warnings fire
+			 * (this is for gnu/features/suffixrules/t009). */
+			memset(&exptargets, 0, sizeof(exptargets));
+			copywords(&exptargets, &src->data.rule.targets, ctx);
+			tmprule = src->data.rule;
+			tmprule.targets = exptargets;
+			if (tmprule.targets.n == 1 &&
+			    strcmp(tmprule.targets.v[0], ".EXPORT_ALL_VARIABLES") == 0) {
 				ctx->export_all = 1;
+				freestrs(&exptargets);
 				break;
 			}
-			if (src->data.rule.targets.n == 1 &&
-			    strcmp(src->data.rule.targets.v[0], ".DEFAULT") == 0) {
+			if (tmprule.targets.n == 1 &&
+			    strcmp(tmprule.targets.v[0], ".DEFAULT") == 0) {
 				freerecipes(&out->defaultrule);
 				addrecipes(&out->defaultrule, &src->data.rule.recipes);
+				freestrs(&exptargets);
 				break;
 			}
-			if (handlespecialrule(&targets, &src->data.rule))
+			if (handlespecialrule(&targets, &tmprule)) {
+				freestrs(&exptargets);
 				break;
+			}
+			if (!targets.posix &&
+			    src->data.rule.prereqs.n > 0 &&
+			    !issufrule(&tmprule) &&
+			    issufruletargets(&tmprule))
+				warnlikemake(ctx->cur_path, ctx->cur_line,
+				             "ignoring prerequisites on suffix rule definition");
+			freestrs(&exptargets);
 			addrulesetrule(out, &src->data.rule, ctx);
 			break;
+		}
 		}
 	}
 	if (out)

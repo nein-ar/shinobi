@@ -82,12 +82,6 @@ parseerr(const struct PreLine *line, const char *msg, const char *detail)
 	parseerrs++;
 }
 
-static void
-parsewarn(const struct PreLine *line, const char *msg)
-{
-	fprintf(stderr, "%s:%d: warning: %s\n",
-	        line->path, line->line0, msg);
-}
 
 static const char *const unsupported_kws[] = {
     "undefine", "vpath", "private", "load", 0};
@@ -580,17 +574,13 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 				if (isplainpath(incarg)) {
 					free(trim);
 					rc = preprocinclude(dir, incarg, pre, inc, targets);
-					if (rc < 0 && !opt)
-						parseerr(&line, "include not found", 0);
+					if (rc < 0 && !opt) {
+						fprintf(stderr, "%s:%d: %s: No such file or directory\n",
+						        line.path, line.line0, incarg);
+					}
 					free(incarg);
 					free(line.path);
 					free(line.text);
-					if (rc < 0 && !opt) {
-						free(dir);
-						free(src);
-						popinc(inc);
-						return -1;
-					}
 					continue;
 				}
 				free(incarg);
@@ -1174,13 +1164,28 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 		line = &pre->v[*i];
 		if (line->isrecipe) {
 			char *rt;
-			int condtab;
+			const char *tabwarn;
 
 			rt = trimdup(line->text + 1, strlen(line->text + 1));
-			condtab = iscondkw(rt);
+			tabwarn = 0;
+			if (iscondkw(rt)) {
+				tabwarn = "conditional directive lines cannot start with TAB";
+			} else if (haskw(rt, "-include")) {
+				tabwarn = "-include lines cannot start with TAB";
+			} else if (haskw(rt, "sinclude")) {
+				tabwarn = "sinclude lines cannot start with TAB";
+			} else if (haskw(rt, "include")) {
+				tabwarn = "include lines cannot start with TAB";
+			} else if (haskw(rt, "override") || haskw(rt, "export") ||
+			           haskw(rt, "unexport") || haskw(rt, "define") ||
+			           haskw(rt, "endef") || haskw(rt, "undefine") ||
+			           haskw(rt, "vpath") || haskw(rt, "private") ||
+			           haskw(rt, "load")) {
+				tabwarn = "directive lines cannot start with TAB";
+			}
 			free(rt);
-			if (condtab) {
-				parsewarn(line, "conditional directive lines cannot start with TAB");
+			if (tabwarn) {
+				warnlikemake(line->path, line->line0, tabwarn);
 				memmove(line->text, line->text + 1, strlen(line->text + 1) + 1);
 				line->isrecipe = 0;
 			}

@@ -34,6 +34,8 @@ struct SpecialTargets {
 };
 
 void *xmalloc(size_t n);
+void set_progname(const char *name);
+void warnlikemake(const char *path, int line, const char *msg);
 void dielikemake(const char *path, int line, const char *msg, const char *detail);
 void *xrealloc(void *p, size_t n);
 char *xstrndup(const char *s, size_t n);

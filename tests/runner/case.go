@@ -358,17 +358,15 @@ func executecase(cmd *exec.Cmd, workdir string, env []string, stdin string, time
 	wrapped := exec.CommandContext(ctx, cmd.Path, cmd.Args[1:]...)
 	wrapped.Dir = workdir
 	wrapped.Env = env
-	wrapped.Stderr = &bytes.Buffer{}
-	wrapped.Stdout = &bytes.Buffer{}
+	var combined bytes.Buffer
+	wrapped.Stderr = &combined
+	wrapped.Stdout = &combined
 	if stdin != "" {
 		wrapped.Stdin = strings.NewReader(stdin)
 	}
 
-	stdoutbuf := wrapped.Stdout.(*bytes.Buffer)
-	stderrbuf := wrapped.Stderr.(*bytes.Buffer)
 	err := wrapped.Run()
-	output := append([]byte{}, stdoutbuf.Bytes()...)
-	output = append(output, stderrbuf.Bytes()...)
+	output := combined.Bytes()
 
 	timedout := errors.Is(ctx.Err(), context.DeadlineExceeded)
 	if timedout {

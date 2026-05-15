@@ -249,7 +249,7 @@ if [ -n "$targets" ]; then
 	IFS=$oldifs
 fi
 
-if "$@"; then
+if SHIN_PROGNAME="${0##*/}" "$@"; then
 	:
 else
 	rc=$?

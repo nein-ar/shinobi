@@ -70,15 +70,15 @@ struct PreLine {
 	char recipeprefix;
 };
 
-struct Pre {
-	struct PreLine *v;
-	size_t n;
-};
-
 struct StrList {
 	char **v;
 	size_t n;
 	size_t cap;
+};
+
+struct Pre {
+	struct PreLine *v;
+	size_t n;
 };
 
 struct SubMake {

@@ -214,6 +214,7 @@ main(int argc, char **argv)
 		GEN_COMPDB,
 	};
 	const char *path;
+	const char *pname;
 	char *pathbuf;
 	char *src;
 	int dump_ast;
@@ -229,6 +230,10 @@ main(int argc, char **argv)
 	struct RuleSet rs;
 	struct SubGraph sg;
 
+	/* needed for test runner outputs to have accurate 'prog:' prefix */
+	pname = getenv("SHIN_PROGNAME");
+	if (pname)
+		set_progname(pname);
 	path = 0;
 	pathbuf = 0;
 	dump_ast = 0;
