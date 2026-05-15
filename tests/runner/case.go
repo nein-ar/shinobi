@@ -79,7 +79,7 @@ func runcase(cfg suiteconfig, tc testcase) caseresult {
 	}
 
 	result.ExitMatched = exitstatus == tc.Meta.ExpectedExit
-	result.OutputMatched = compareoutput(tc, workdir, env, string(logdata))
+	result.OutputMatched = compareoutput(tc, cfg.makepath, workdir, env, string(logdata))
 	result.ExtraTmp = extratmp
 	result.Passed = result.ExitMatched && result.OutputMatched && !result.ExtraTmp
 
@@ -414,12 +414,12 @@ func leftovertempfiles(tmproot string) (bool, string, error) {
 // also strips clock skew issues, normalizes newlines, and optionally applies regex
 // matching for some cases using that (the gnu suite, mostly in makeflags and some
 // options tests).
-func compareoutput(tc testcase, workdir string, env []string, actual string) bool {
+func compareoutput(tc testcase, makepath, workdir string, env []string, actual string) bool {
 	if !tc.Meta.CompareOutput || tc.Meta.OutputMode == "ignore" {
 		return true
 	}
 
-	expected := expandexpectedoutput(tc.ExpectedOut, workdir, envpath(env))
+	expected := expandexpectedoutput(tc.ExpectedOut, makepath, workdir, envpath(env))
 	filteredactual := stripskewlines(actual)
 	if filteredactual == expected {
 		return true
@@ -447,7 +447,8 @@ func compareoutput(tc testcase, workdir string, env []string, actual string) boo
 	return re.MatchString(actual) || re.MatchString(normalizedactual)
 }
 
-func expandexpectedoutput(expected, workdir, path string) string {
+func expandexpectedoutput(expected, makepath, workdir, path string) string {
+	expected = strings.ReplaceAll(expected, "#MAKE#", filepath.ToSlash(makepath))
 	expected = strings.ReplaceAll(expected, "#PWD#", filepath.ToSlash(workdir))
 	expected = strings.ReplaceAll(expected, "#PATH#", path)
 	return expected

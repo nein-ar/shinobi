@@ -1,5 +1,5 @@
-/tmp/shin-extract/tests/shin-make -C lib2
-shin-make[1]: Entering directory '/tmp/Au2OqFkb24/lib2'
+#MAKE# -C lib2
+shin-make[1]: Entering directory '#PWD#/lib2'
 
 shin-make[1]: 'all' is up to date.
-shin-make[1]: Leaving directory '/tmp/Au2OqFkb24/lib2'
+shin-make[1]: Leaving directory '#PWD#/lib2'

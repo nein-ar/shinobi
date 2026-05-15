@@ -1,5 +1,5 @@
-/tmp/shin-extract/tests/shin-make
-/tmp/shin-extract/tests/shin-make -f t001.mk foo
-shin-make[1]: Entering directory '/tmp/1drWU2zMzD'
-/tmp/shin-extract/tests/shin-make
-shin-make[1]: Leaving directory '/tmp/1drWU2zMzD'
+#MAKE#
+#MAKE# -f t001.mk foo
+shin-make[1]: Entering directory '#PWD#'
+#MAKE#
+shin-make[1]: Leaving directory '#PWD#'

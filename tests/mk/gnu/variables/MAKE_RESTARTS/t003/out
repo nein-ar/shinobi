@@ -2,7 +2,7 @@ MAKE_RESTARTS=
 MAKE_RESTARTS=1
 MAKE_RESTARTS=2
 recurse MAKE_RESTARTS=
-shin-make[1]: Entering directory '/tmp/0nPByD_iSK'
+shin-make[1]: Entering directory '#PWD#'
 MAKE_RESTARTS=
 all MAKE_RESTARTS=
-shin-make[1]: Leaving directory '/tmp/0nPByD_iSK'
+shin-make[1]: Leaving directory '#PWD#'

@@ -1,3 +1,3 @@
-shin-make: Entering directory '/tmp/JScldhtGLs'
+shin-make: Entering directory '#PWD#'
 touch foo
-shin-make: Leaving directory '/tmp/JScldhtGLs'
+shin-make: Leaving directory '#PWD#'

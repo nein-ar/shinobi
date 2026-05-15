@@ -1,13 +1,13 @@
-shin-make: Entering directory '/tmp/MElsqVYUHH'
-/tmp/shin-extract/tests/shin-make -f t001.mk foo
-shin-make[1]: Entering directory '/tmp/MElsqVYUHH'
-/tmp/shin-extract/tests/shin-make
+shin-make: Entering directory '#PWD#'
+#MAKE# -f t001.mk foo
+shin-make[1]: Entering directory '#PWD#'
+#MAKE#
 MAKELEVEL = 1
-/tmp/shin-extract/tests/shin-make -f t001.mk last
-shin-make[2]: Entering directory '/tmp/MElsqVYUHH'
-/tmp/shin-extract/tests/shin-make
+#MAKE# -f t001.mk last
+shin-make[2]: Entering directory '#PWD#'
+#MAKE#
 MAKELEVEL = 2
 THE END
-shin-make[2]: Leaving directory '/tmp/MElsqVYUHH'
-shin-make[1]: Leaving directory '/tmp/MElsqVYUHH'
-shin-make: Leaving directory '/tmp/MElsqVYUHH'
+shin-make[2]: Leaving directory '#PWD#'
+shin-make[1]: Leaving directory '#PWD#'
+shin-make: Leaving directory '#PWD#'

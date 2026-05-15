@@ -4,8 +4,8 @@ GNUMAKEFLAGS =
 recurse
 MAKEFLAGS = -Itst/bad
 GNUMAKEFLAGS =
-shin-make[1]: Entering directory '/tmp/788AKhJx2t'
+shin-make[1]: Entering directory '#PWD#'
 all
 MAKEFLAGS = -Itst/bad
 GNUMAKEFLAGS =
-shin-make[1]: Leaving directory '/tmp/788AKhJx2t'
+shin-make[1]: Leaving directory '#PWD#'
