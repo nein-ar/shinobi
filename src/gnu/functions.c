@@ -155,6 +155,8 @@ fnshell(const char *cmd)
 	out[len] = 0;
 	pclose(fp);
 
+	while (len > 0 && (out[len - 1] == '\n' || out[len - 1] == '\r'))
+		len--;
 	for (i = 0, j = 0; i < len; i++) {
 		unsigned char ch;
 
@@ -165,8 +167,6 @@ fnshell(const char *cmd)
 		}
 		out[j++] = out[i];
 	}
-	while (j > 0 && isspace((unsigned char)out[j - 1]))
-		j--;
 	out[j] = 0;
 	return out;
 }
