@@ -2,6 +2,7 @@
 #include "internal.h"
 #include "posix.h"
 
+#include <glob.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -382,6 +383,16 @@ addrulesetrule(struct RuleSet *out, const struct RuleNode *src, struct EvalCtx *
 }
 
 static int
+hasglobmeta(const char *s)
+{
+	for (; *s; s++) {
+		if (*s == '*' || *s == '?' || *s == '[')
+			return 1;
+	}
+	return 0;
+}
+
+static int
 evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 {
 	struct StrList paths;
@@ -397,49 +408,89 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 	splitwords(&paths, exp, strlen(exp));
 	free(exp);
 	for (i = 0; i < paths.n; i++) {
-		char *src;
+		size_t j, nmatch;
+		char *single;
+		const char *word;
+		glob_t g;
+		int grc;
 
-		src = readfile(paths.v[i]);
-		if (!src) {
-			size_t r, k;
-
-			makerule = 0;
-			for (r = 0; r < ctx->out->nrules && !makerule; r++) {
-				struct RuleNode *rule = &ctx->out->rules[r];
-
-				for (k = 0; k < rule->targets.n; k++) {
-					if (strcmp(rule->targets.v[k], paths.v[i]) == 0) {
-						makerule = rule;
-						break;
-					}
-				}
-			}
-			if (makerule) {
-				for (k = 0; k < makerule->recipes.n; k++) {
-					char *cmd;
-					int rc;
-
-					cmd = expandstr(ctx, makerule->recipes.v[k].body);
-					rc = system(cmd);
-					free(cmd);
-					if (rc != 0)
-						break;
-				}
-				src = readfile(paths.v[i]);
-			}
+		memset(&g, 0, sizeof(g));
+		single = 0;
+		word = paths.v[i];
+		nmatch = 0;
+		grc = 0;
+		if (hasglobmeta(word))
+			grc = glob(word, 0, 0, &g);
+		if (hasglobmeta(word) && grc == 0 && g.gl_pathc > 0) {
+			nmatch = g.gl_pathc;
+		} else if (hasglobmeta(word)) {
+			nmatch = 0;
+		} else {
+			nmatch = 1;
+			single = xstrdup(word);
 		}
-		if (!src) {
+
+		if (nmatch == 0) {
 			if (!inc->optional)
 				fprintf(stderr, "%s:%d: %s: No such file or directory\n",
-				        ctx->cur_path, ctx->cur_line, paths.v[i]);
+				        ctx->cur_path, ctx->cur_line, word);
+			globfree(&g);
 			continue;
 		}
-		if (evalsnippet(ctx, paths.v[i], src) < 0) {
+
+		for (j = 0; j < nmatch; j++) {
+			char *src;
+			const char *path;
+
+			path = single ? single : g.gl_pathv[j];
+			src = readfile(path);
+			if (!src) {
+				size_t r, k;
+
+				makerule = 0;
+				for (r = 0; r < ctx->out->nrules && !makerule; r++) {
+					struct RuleNode *rule = &ctx->out->rules[r];
+
+					for (k = 0; k < rule->targets.n; k++) {
+						if (strcmp(rule->targets.v[k], path) == 0) {
+							makerule = rule;
+							break;
+						}
+					}
+				}
+				if (makerule) {
+					for (k = 0; k < makerule->recipes.n; k++) {
+						char *cmd;
+						int rc;
+
+						cmd = expandstr(ctx, makerule->recipes.v[k].body);
+						rc = system(cmd);
+						free(cmd);
+						if (rc != 0)
+							break;
+					}
+					src = readfile(path);
+				}
+			}
+			if (!src) {
+				if (!inc->optional)
+					fprintf(stderr, "%s:%d: %s: No such file or directory\n",
+					        ctx->cur_path, ctx->cur_line, path);
+				continue;
+			}
+			if (evalsnippet(ctx, path, src) < 0) {
+				free(src);
+				if (single)
+					free(single);
+				globfree(&g);
+				freestrs(&paths);
+				return -1;
+			}
 			free(src);
-			freestrs(&paths);
-			return -1;
 		}
-		free(src);
+		if (single)
+			free(single);
+		globfree(&g);
 	}
 	freestrs(&paths);
 	return 0;
