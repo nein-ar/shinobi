@@ -13,7 +13,7 @@
 static void
 usage(FILE *fp, const char *argv0)
 {
-	fprintf(fp, "usage: %s [-age] [-G ninja|dot|compdb] [-C dir] [-f file] [target ...]\n", argv0);
+	fprintf(fp, "usage: %s [-age] [-G ninja|dot|compdb] [-M posix2024|posix2008|gnu] [-C dir] [-f file] [target ...]\n", argv0);
 }
 
 static int
@@ -35,6 +35,8 @@ assignopname(enum AssignOp op)
 		return "=";
 	case ASSIGN_PLUS_EQ:
 		return "+=";
+	case ASSIGN_DCOLON_EQ:
+		return "::=";
 	case ASSIGN_COLON_EQ:
 		return ":=";
 	case ASSIGN_COLON3_EQ:
@@ -226,6 +228,7 @@ main(int argc, char **argv)
 	size_t nassigns;
 	size_t ngoals;
 	enum Generator gen;
+	enum ShinMode mode;
 	struct Ast ast;
 	struct RuleSet rs;
 	struct SubGraph sg;
@@ -240,6 +243,7 @@ main(int argc, char **argv)
 	dump_graph = 0;
 	env_override = 0;
 	gen = GEN_NINJA;
+	mode = MODE_GNU;
 	assigns = 0;
 	nassigns = 0;
 	goals = 0;
@@ -269,6 +273,22 @@ main(int argc, char **argv)
 				gen = GEN_COMPDB;
 			} else {
 				fprintf(stderr, "unknown generator: %s\n\n", argv[i]);
+				usage(stderr, argv[0]);
+				free(assigns);
+				free(goals);
+				return 2;
+			}
+		} else if (strcmp(argv[i], "-M") == 0) {
+			if (i + 1 >= argc) {
+				fprintf(stderr, "specify a mode\n\n");
+				usage(stderr, argv[0]);
+				free(assigns);
+				free(goals);
+				return 2;
+			}
+			++i;
+			if (shinmode_parse(argv[i], &mode) < 0) {
+				fprintf(stderr, "unknown mode: %s\n\n", argv[i]);
 				usage(stderr, argv[0]);
 				free(assigns);
 				free(goals);
@@ -384,7 +404,7 @@ main(int argc, char **argv)
 				}
 			}
 		}
-		if (eval(path, &ast, 0, env_override, &rs) < 0) {
+		if (eval(path, &ast, 0, env_override, mode, &rs) < 0) {
 			free(assigns);
 			free(goals);
 			freeast(&ast);
@@ -402,6 +422,7 @@ main(int argc, char **argv)
 		sg.makefile = xstrdup(path);
 	if (env_override)
 		addstr(&sg.flags, "-e");
+	sg.mode = mode;
 	free(assigns);
 	free(goals);
 	assigns = 0;

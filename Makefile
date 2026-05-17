@@ -44,8 +44,11 @@ HELPERSRCS = tests/runner/testhelp/main.go
 
 CC = cc
 CFLAGS = -O2 -Wall -Wextra -pedantic
-CPPFLAGS = -Isrc -Ibackends
+CPPFLAGS = -Isrc -Ibackends -DSHIN_WITH_GNU=$(SHIN_WITH_GNU)
 LDFLAGS = -static
+
+# set to 0 to exclude gnu mode from the runtime -M flag
+SHIN_WITH_GNU = 1
 
 .PHONY: all fmt test runner helper install clean
 

@@ -443,6 +443,8 @@ enum FuncMode {
 	FNCTX,
 };
 
+/* posix2008 and posix2024 both have no builtin functions, gnu has all of them */
+
 struct func {
 	const char *name;
 	enum FuncMode mode;
@@ -498,36 +500,36 @@ static const char *const allfuncs[] = {
 };
 
 static const struct func funcs[] = {
-    {"wildcard", FNEXP1, {.f1 = fnwildcard}},
-    {"shell", FNEXP1, {.f1 = fnshell}},
-    {"sort", FNEXP1, {.f1 = fnsort}},
-    {"info", FNCTX, {.ctx = fninfo}},
-    {"origin", FNCTX, {.ctx = fnorigin}},
-    {"notdir", FNEXP1, {.f1 = fnnotdir}},
-    {"dir", FNEXP1, {.f1 = fndir}},
-    {"basename", FNEXP1, {.f1 = fnbasename}},
+    {"wildcard",   FNEXP1, {.f1 = fnwildcard}},
+    {"shell",      FNEXP1, {.f1 = fnshell}},
+    {"sort",       FNEXP1, {.f1 = fnsort}},
+    {"info",       FNCTX,  {.ctx = fninfo}},
+    {"origin",     FNCTX,  {.ctx = fnorigin}},
+    {"notdir",     FNEXP1, {.f1 = fnnotdir}},
+    {"dir",        FNEXP1, {.f1 = fndir}},
+    {"basename",   FNEXP1, {.f1 = fnbasename}},
     {"filter-out", FNEXP2, {.f2 = fnfilterout}},
-    {"filter", FNEXP2, {.f2 = fnfilter}},
+    {"filter",     FNEXP2, {.f2 = fnfilter}},
     {"findstring", FNEXP2, {.f2 = fnfindstring}},
-    {"addprefix", FNEXP2, {.f2 = fnaddprefix}},
-    {"addsuffix", FNEXP2, {.f2 = fnaddsuffix}},
-    {"join", FNEXP2, {.f2 = fnjoin}},
-    {"strip", FNEXP1, {.f1 = fnstrip}},
-    {"subst", FNEXP3, {.f3 = fnsubst}},
-    {"patsubst", FNEXP3, {.f3 = fnpatsubst}},
-    {"if", FNEXP3, {.f3 = fnif}},
-    {"call", FNCTX, {.ctx = fncall}},
-    {"foreach", FNCTX, {.ctx = fnforeach}},
-    {"eval", FNCTX, {.ctx = fneval}},
-    {"value", FNCTX, {.ctx = fnvalue}},
-    {"words", FNEXP1, {.f1 = fnwords}},
-    {"word", FNEXP2, {.f2 = fnword}},
-    {"wordlist", FNEXP3, {.f3 = fnwordlist}},
-    {"firstword", FNEXP1, {.f1 = fnfirstword}},
-    {"lastword", FNEXP1, {.f1 = fnlastword}},
-    {"realpath", FNEXP1, {.f1 = fnrealpath}},
-    {"abspath", FNEXP1, {.f1 = fnabspath}},
-    {0, FNEXP1, {.f1 = 0}},
+    {"addprefix",  FNEXP2, {.f2 = fnaddprefix}},
+    {"addsuffix",  FNEXP2, {.f2 = fnaddsuffix}},
+    {"join",       FNEXP2, {.f2 = fnjoin}},
+    {"strip",      FNEXP1, {.f1 = fnstrip}},
+    {"subst",      FNEXP3, {.f3 = fnsubst}},
+    {"patsubst",   FNEXP3, {.f3 = fnpatsubst}},
+    {"if",         FNEXP3, {.f3 = fnif}},
+    {"call",       FNCTX,  {.ctx = fncall}},
+    {"foreach",    FNCTX,  {.ctx = fnforeach}},
+    {"eval",       FNCTX,  {.ctx = fneval}},
+    {"value",      FNCTX,  {.ctx = fnvalue}},
+    {"words",      FNEXP1, {.f1 = fnwords}},
+    {"word",       FNEXP2, {.f2 = fnword}},
+    {"wordlist",   FNEXP3, {.f3 = fnwordlist}},
+    {"firstword",  FNEXP1, {.f1 = fnfirstword}},
+    {"lastword",   FNEXP1, {.f1 = fnlastword}},
+    {"realpath",   FNEXP1, {.f1 = fnrealpath}},
+    {"abspath",    FNEXP1, {.f1 = fnabspath}},
+    {0,            FNEXP1, {.f1 = 0}},
 };
 
 static char *
@@ -537,6 +539,8 @@ funcref(struct EvalCtx *ctx, const char *s, size_t n)
 	const struct func *f;
 	char *val;
 
+	if (ctx->mode != MODE_GNU)
+		return 0;
 	for (i = 0; funcs[i].name; i++) {
 		f = &funcs[i];
 		namelen = strlen(f->name);

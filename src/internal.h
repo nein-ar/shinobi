@@ -24,6 +24,7 @@ struct EvalCtx {
 	struct StrList exports;
 	struct StrList unexports;
 	int export_all;
+	enum ShinMode mode;
 };
 
 struct SpecialTargets {
@@ -82,7 +83,7 @@ int handlespecialrule(struct SpecialTargets *targets, const struct RuleNode *rul
 
 struct Var *findvar(struct Env *env, const char *name);
 char *expandstr(struct EvalCtx *ctx, const char *s);
-void seedenv(struct Env *env, int posix, int envoverride);
+void seedenv(struct Env *env, int posix, int envoverride, enum ShinMode mode);
 void freeenv(struct Env *env);
 void copyenv(struct Env *dst, const struct Env *src);
 void evalassign(struct EvalCtx *ctx, const struct AssignNode *in);
@@ -118,5 +119,8 @@ char *fncall(struct EvalCtx *ctx, const char *args);
 char *fnforeach(struct EvalCtx *ctx, const char *args);
 char *fneval(struct EvalCtx *ctx, const char *args);
 int evalsnippet(struct EvalCtx *ctx, const char *path, const char *src);
+
+const char *shinmode_name(enum ShinMode mode);
+int shinmode_parse(const char *s, enum ShinMode *out);
 
 #endif

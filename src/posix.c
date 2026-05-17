@@ -215,12 +215,10 @@ expandauto(const char *s, const struct Target *t, const char *stem)
 	return out;
 }
 
+/* rules shared by all dialects except the .c.o rule, which differs */
 #define IMPRULES_COMMON \
-	".SUFFIXES: .o .c .f .y .l .sh\n" \
 	".c:\n" \
 	"\t$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<\n" \
-	".f:\n" \
-	"\t$(FC) $(FFLAGS) $(LDFLAGS) -o $@ $<\n" \
 	".sh:\n" \
 	"\tcp $< $@\n" \
 	"\tchmod a+x $@\n" \
@@ -241,15 +239,28 @@ expandauto(const char *s, const struct Target *t, const char *stem)
 	"\t$(LEX) $(LFLAGS) $<\n" \
 	"\tmv lex.yy.c $@\n"
 
-#define IMPRULES_POSIX \
+/* posix 2008 includes fortran; posix 2024 dropped it */
+#define IMPRULES_POSIX_2008 \
+	".SUFFIXES: .o .c .f .y .l .sh\n" \
 	IMPRULES_COMMON \
+	".f:\n" \
+	"\t$(FC) $(FFLAGS) $(LDFLAGS) -o $@ $<\n" \
 	".c.o:\n" \
 	"\t$(CC) $(CFLAGS) -c $<\n" \
 	".f.o:\n" \
 	"\t$(FC) $(FFLAGS) -c $<\n"
 
-#define IMPRULES_GNU \
+#define IMPRULES_POSIX_2024 \
+	".SUFFIXES: .o .c .y .l .sh\n" \
 	IMPRULES_COMMON \
+	".c.o:\n" \
+	"\t$(CC) $(CFLAGS) -c $<\n"
+
+#define IMPRULES_GNU \
+	".SUFFIXES: .o .c .f .y .l .sh\n" \
+	IMPRULES_COMMON \
+	".f:\n" \
+	"\t$(FC) $(FFLAGS) $(LDFLAGS) -o $@ $<\n" \
 	".c.o:\n" \
 	"\t$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<\n" \
 	".f.o:\n" \
@@ -281,7 +292,7 @@ loadimprules(struct SufRules *rules, const char *src)
 }
 
 void
-seedenv(struct Env *env, int posix, int envoverride)
+seedenv(struct Env *env, int posix, int envoverride, enum ShinMode mode)
 {
 	char *cwd;
 	size_t i;
@@ -314,7 +325,7 @@ seedenv(struct Env *env, int posix, int envoverride)
 	 * unsure about behaviour under directory change condition or 
 	 * in submakes. should work for most simple cases. */
 	envsetvar(env, "CURDIR", cwd, 1, ORIGIN_FILE, 0);
-	if (posix) {
+	if (posix || mode != MODE_GNU) {
 		envsetvar(env, "CC", xstrdup("c99"), 1, ORIGIN_DEFAULT, 0);
 		envsetvar(env, "CFLAGS", xstrdup("-O1"), 1, ORIGIN_DEFAULT, 0);
 		envsetvar(env, "FFLAGS", xstrdup("-O1"), 1, ORIGIN_DEFAULT, 0);
@@ -334,9 +345,17 @@ seedenv(struct Env *env, int posix, int envoverride)
 }
 
 void
-imprules(struct SufRules *rules, int posix)
+imprules(struct SufRules *rules, int posix, enum ShinMode mode)
 {
-	if (loadimprules(rules, posix ? IMPRULES_POSIX : IMPRULES_GNU) < 0) {
+	const char *src;
+
+	if (mode == MODE_POSIX_2024)
+		src = IMPRULES_POSIX_2024;
+	else if (mode == MODE_POSIX_2008 || posix)
+		src = IMPRULES_POSIX_2008;
+	else
+		src = IMPRULES_GNU;
+	if (loadimprules(rules, src) < 0) {
 		fprintf(stderr, "failed to load built-in implicit rules\n");
 		exit(1);
 	}

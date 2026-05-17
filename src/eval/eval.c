@@ -175,19 +175,21 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 	case ASSIGN_EQ:
 		envsetvar(env, lhs, xstrdup(in->rhs), 0, o, exported);
 		break;
+	case ASSIGN_DCOLON_EQ:
+		envsetvar(env, lhs, expandstr(ctx, in->rhs), 1, o, exported);
+		break;
 	case ASSIGN_COLON_EQ:
+		/* := is a gnu extension. posix uses ::= for simple expansion.
+		 * bsd := is different again, equivalent to posix :::= */
+		if (ctx->mode != MODE_GNU) {
+			dielikemake(ctx->cur_path, ctx->cur_line, "':=' is not valid in posix mode, use '::='", 0);
+			ctx->errors++;
+			break;
+		}
 		envsetvar(env, lhs, expandstr(ctx, in->rhs), 1, o, exported);
 		break;
 	case ASSIGN_COLON3_EQ:
-		/* :::= expands immediately and then it stores a recursive value with dollars escaped
-		 * so when you expand later you get literal text. 
-		 *
-		 * TODO
-		 * in gnu make, := and ::= are equivalent, and :::= is different.
-		 * in posix, := is rejected, and ::= and :::= are different.
-		 * in bsd make, := and :::= are equivalent. i don't know if ::= is handled.
-		 * when we add feature gating, we need to honor these behaviours. right now,
-		 * we handle it like gnu make.*/
+		/* expand now, escape the result so re-expansion on use gives back the same value */
 		rhs = expandstr(ctx, in->rhs);
 		joined = escapedollars(rhs);
 		free(rhs);
@@ -329,7 +331,8 @@ addrulesetassign(struct AssignNode **vec, size_t *n, const struct Node *src, str
 	dst->origin = src->data.assign.origin;
 	dst->exported = assignexported(ctx, &src->data.assign);
 	dst->tspec = src->data.assign.tspec;
-	if (src->data.assign.op == ASSIGN_COLON_EQ ||
+	if (src->data.assign.op == ASSIGN_DCOLON_EQ ||
+	    src->data.assign.op == ASSIGN_COLON_EQ ||
 	    src->data.assign.op == ASSIGN_COLON3_EQ) {
 		char *rhs;
 
@@ -419,12 +422,10 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 		word = paths.v[i];
 		nmatch = 0;
 		grc = 0;
-		if (hasglobmeta(word))
+		/* glob in include paths is a gnu extension */
+		if (ctx->mode == MODE_GNU && hasglobmeta(word)) {
 			grc = glob(word, 0, 0, &g);
-		if (hasglobmeta(word) && grc == 0 && g.gl_pathc > 0) {
-			nmatch = g.gl_pathc;
-		} else if (hasglobmeta(word)) {
-			nmatch = 0;
+			nmatch = (grc == 0 && g.gl_pathc > 0) ? g.gl_pathc : 0;
 		} else {
 			nmatch = 1;
 			single = xstrdup(word);
@@ -615,7 +616,7 @@ evalsnippet(struct EvalCtx *ctx, const char *path, const char *src)
 }
 
 int
-eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, struct RuleSet *out)
+eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, enum ShinMode mode, struct RuleSet *out)
 {
 	struct Env env;
 	struct EvalCtx ctx;
@@ -625,10 +626,11 @@ eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envover
 	out->envoverride = envoverride;
 	memset(&env, 0, sizeof(env));
 	memset(&ctx, 0, sizeof(ctx));
-	seedenv(&env, 0, out->envoverride);
+	seedenv(&env, 0, out->envoverride, mode);
 	ctx.env = &env;
 	ctx.out = out;
 	ctx.cur_path = path;
+	ctx.mode = mode;
 	if (pre) {
 		rc = evalnodes((const struct NodeList *)pre, out, &ctx);
 		if (rc < 0) {

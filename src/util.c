@@ -8,6 +8,43 @@
 
 /* shared utility functions */
 
+const char *
+shinmode_name(enum ShinMode mode)
+{
+	switch (mode) {
+	case MODE_GNU:
+		return "gnu";
+	case MODE_POSIX_2024:
+		return "posix2024";
+	case MODE_POSIX_2008:
+		return "posix2008";
+	}
+	return "gnu";
+}
+
+int
+shinmode_parse(const char *s, enum ShinMode *out)
+{
+	if (strcmp(s, "gnu") == 0) {
+#if SHIN_WITH_GNU
+		*out = MODE_GNU;
+		return 0;
+#else
+		/* gnu support was not compiled in */
+		return -1;
+#endif
+	}
+	if (strcmp(s, "posix2024") == 0 || strcmp(s, "posix") == 0) {
+		*out = MODE_POSIX_2024;
+		return 0;
+	}
+	if (strcmp(s, "posix2008") == 0) {
+		*out = MODE_POSIX_2008;
+		return 0;
+	}
+	return -1;
+}
+
 static const char *progname = "shin";
 
 void

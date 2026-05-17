@@ -30,6 +30,7 @@ struct GraphState {
 	struct TAssign *tas;
 	size_t ntas;
 	int saw_suffixes;
+	enum ShinMode mode;
 };
 
 static void
@@ -250,7 +251,7 @@ instdefaultrule(const struct GraphState *gs, struct Target *t, struct EvalCtx *c
  * then expand placeholder targets until all prereqs
  * we can find are in the graph. */
 int
-buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Graph *graph)
+buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Graph *graph, enum ShinMode mode)
 {
 	size_t i, j;
 	struct GraphState gs;
@@ -262,11 +263,13 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	gs.graph = graph;
 	gs.phony = &ruleset->phony;
 	gs.defaultrule = &ruleset->defaultrule;
-	seedenv(&gs.env, ruleset->posix, ruleset->envoverride);
+	seedenv(&gs.env, ruleset->posix, ruleset->envoverride, mode);
 	gs.rules = ruleset->rules;
 	gs.nrules = ruleset->nrules;
+	gs.mode = mode;
 	ctx.env = &gs.env;
-	imprules(&gs.sufs, ruleset->posix);
+	ctx.mode = mode;
+	imprules(&gs.sufs, ruleset->posix, mode);
 
 	for (i = 0; i < ruleset->nvars; i++)
 		evalassign(&ctx, &ruleset->vars[i]);
@@ -296,7 +299,9 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 			continue;
 		if (collectsufrule(&gs.sufs, &gs.rules[i]))
 			continue;
-		collectpat(&gs.patterns, &gs.rules[i]);
+		/* pattern rules (%.o: %.c) are a gnu extension */
+		if (gs.mode == MODE_GNU)
+			collectpat(&gs.patterns, &gs.rules[i]);
 		for (k = 0; k < gs.rules[i].targets.n; k++) {
 			if (!ispat(gs.rules[i].targets.v[k]))
 				addrule(&gs, gs.rules[i].targets.v[k], &gs.rules[i]);
@@ -358,8 +363,10 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 
 				memset(&targetctx, 0, sizeof(targetctx));
 				targetctx.env = &env;
+				targetctx.mode = gs.mode;
 				targetenv(&gs, &targetctx, &t->env, t->name);
-				instpatrule(&gs.patterns, graph, t, &targetctx);
+				if (gs.mode == MODE_GNU)
+					instpatrule(&gs.patterns, graph, t, &targetctx);
 				matched = t->recipes.n > 0;
 				if (!matched) {
 					instsufrule(&gs.sufs, graph, t, &targetctx);
@@ -414,7 +421,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 }
 
 int
-expandgraph(struct Graph *graph)
+expandgraph(struct Graph *graph, enum ShinMode mode)
 {
 	size_t i, k, j;
 
@@ -432,6 +439,7 @@ expandgraph(struct Graph *graph)
 		memset(&side_effects, 0, sizeof(side_effects));
 		memset(&new_recipes, 0, sizeof(new_recipes));
 		ctx.env = &t->env;
+		ctx.mode = mode;
 		ctx.auto_target = t->name;
 		{
 			struct StrList allprereqs;
@@ -507,7 +515,7 @@ expandgraph(struct Graph *graph)
 	}
 
 	for (i = 0; i < graph->nsubs; i++) {
-		if (expandgraph(&graph->subs[i].graph) < 0)
+		if (expandgraph(&graph->subs[i].graph, mode) < 0)
 			return -1;
 	}
 	return 0;

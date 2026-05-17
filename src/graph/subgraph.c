@@ -519,6 +519,7 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			memset(&child, 0, sizeof(child));
 			child.cwd = r->sm.dir ? joinpath(sg->cwd, r->sm.dir) : xstrdup(sg->cwd);
 			child.prefix = joinprefix(sg->prefix, r->sm.dir);
+			child.mode = sg->mode;
 			addstr(&child.parents, tname);
 			if (r->sm.makefile)
 				child.makefile = xstrdup(r->sm.makefile);
@@ -660,13 +661,13 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	rc = parse(path, src, &ast);
 	if (rc < 0)
 		goto out;
-	rc = eval(path, &ast, sg->assigns.n ? &pre : 0, envoverride, &rs);
+	rc = eval(path, &ast, sg->assigns.n ? &pre : 0, envoverride, sg->mode, &rs);
 	if (rc < 0)
 		goto out;
-	rc = buildgraph(&rs, &sg->goals, &sg->graph);
+	rc = buildgraph(&rs, &sg->goals, &sg->graph, sg->mode);
 	if (rc < 0)
 		goto out;
-	rc = expandgraph(&sg->graph);
+	rc = expandgraph(&sg->graph, sg->mode);
 	if (rc < 0)
 		goto out;
 	scopegraph(&sg->graph, sg->prefix);

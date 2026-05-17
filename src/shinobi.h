@@ -3,6 +3,13 @@
 
 #include <stddef.h>
 
+/* -M flag: controls the makefile dialect accepted at eval time */
+enum ShinMode {
+	MODE_GNU = 0,
+	MODE_POSIX_2024,
+	MODE_POSIX_2008,
+};
+
 /*
  * types
  * PreLine: one preprocessed line with source location
@@ -32,6 +39,7 @@ enum NodeKind {
 enum AssignOp {
 	ASSIGN_EQ,
 	ASSIGN_PLUS_EQ,
+	ASSIGN_DCOLON_EQ,
 	ASSIGN_COLON_EQ,
 	ASSIGN_COLON3_EQ,
 	ASSIGN_QMARK_EQ,
@@ -234,17 +242,18 @@ struct SubGraph {
 	struct StrList flags;
 	struct StrList goals;
 	struct Graph graph;
+	enum ShinMode mode;
 };
 
 int preproc(const char *path, struct Pre *pre);
 void freepre(struct Pre *pre);
 int buildast(const char *path, const struct Pre *pre, struct Ast *ast);
-int eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, struct RuleSet *out);
+int eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, enum ShinMode mode, struct RuleSet *out);
 int parse(const char *path, const char *src, struct Ast *ast);
 void freeast(struct Ast *ast);
 void freeruleset(struct RuleSet *ruleset);
-int buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Graph *graph);
-int expandgraph(struct Graph *graph);
+int buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Graph *graph, enum ShinMode mode);
+int expandgraph(struct Graph *graph, enum ShinMode mode);
 void freegraph(struct Graph *graph);
 int buildsubgraph(struct SubGraph *sg);
 void freesubgraph(struct SubGraph *sg);
