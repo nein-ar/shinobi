@@ -27,18 +27,53 @@ emitownerlabel(FILE *fp, const char *owner)
 	emitstr(fp, label);
 }
 
-static void
-emitnode(FILE *fp, size_t i, const struct Target *t)
+static int
+hasdependents(const struct Graph *graph, size_t idx)
 {
+	size_t i, j;
+	const char *name;
+
+	name = graph->v[idx].name;
+	for (i = 0; i < graph->n; i++) {
+		if (i == idx)
+			continue;
+		for (j = 0; j < graph->v[i].prereqs.n; j++) {
+			if (strcmp(graph->v[i].prereqs.v[j], name) == 0)
+				return 1;
+		}
+		for (j = 0; j < graph->v[i].impprereqs.n; j++) {
+			if (strcmp(graph->v[i].impprereqs.v[j], name) == 0)
+				return 1;
+		}
+		for (j = 0; j < graph->v[i].order_only.n; j++) {
+			if (strcmp(graph->v[i].order_only.v[j], name) == 0)
+				return 1;
+		}
+	}
+	return 0;
+}
+
+static void
+emitnode(FILE *fp, const struct Graph *graph, size_t i, const struct Target *t, int is_default)
+{
+	int dashed;
+
+	dashed = t->phony ||
+	         (t->recipes.n == 0 &&
+	          (t->prereqs.n > 0 || t->impprereqs.n > 0 || t->order_only.n > 0)) ||
+	         !hasdependents(graph, i);
 	fprintf(fp, "  n%zu [label=\"", i);
 	emitstr(fp, t->name);
 	fprintf(fp, "\"");
-	if (t->recipes.n > 0) {
-		fprintf(fp, ", shape=box");
-	} else if (t->prereqs.n > 0 || t->impprereqs.n > 0 || t->order_only.n > 0) {
-		fprintf(fp, ", shape=box, style=dashed");
-	} else {
-		fprintf(fp, ", shape=box");
+	fprintf(fp, ", shape=box");
+	if (dashed || is_default) {
+		fprintf(fp, ", style=");
+		if (dashed && is_default)
+			fprintf(fp, "\"dashed,bold\"");
+		else if (dashed)
+			fprintf(fp, "dashed");
+		else
+			fprintf(fp, "bold");
 	}
 	fprintf(fp, "];\n");
 }
@@ -47,11 +82,13 @@ static void
 emitowners(FILE *fp, const struct Graph *graph, const char *owner)
 {
 	size_t i;
+	const struct Target *def;
 
+	def = defaulttarget(graph, owner);
 	for (i = 0; i < graph->n; i++) {
 		if (!targetownedby(&graph->v[i], owner))
 			continue;
-		emitnode(fp, i, &graph->v[i]);
+		emitnode(fp, graph, i, &graph->v[i], def == &graph->v[i]);
 	}
 }
 
