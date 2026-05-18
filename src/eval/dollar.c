@@ -658,7 +658,10 @@ expandref(struct EvalCtx *ctx, const char *s, size_t n)
 		char *detail;
 
 		detail = xstrndup(s, n);
-		evalerr(ctx, "i don't know how to handle that yet", detail);
+		if (ctx->mode != MODE_GNU)
+			evalerr(ctx, "functions are only valid in GNU", detail);
+		else
+			evalerr(ctx, "i don't know how to handle that yet", detail);
 		free(detail);
 		return xstrdup("");
 	}

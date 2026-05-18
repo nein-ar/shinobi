@@ -8,6 +8,7 @@
 .Nm shin
 .Op Fl age
 .Op Fl G Ar ninja | dot | compcmd
+.Op Fl M Ar posix2024 | posix2008 | gnu
 .Op Fl C Ar dir
 .Op Fl f Ar file
 .Op Ar VAR=value ...
@@ -34,6 +35,14 @@ Valid generators are
 (outputs to build.dot for graphviz), and
 .Ar compdb
 (outputs to compile_commands.json).
+.It Fl M Ar mode
+Select the accepted dialect for the input makefile.
+Valid modes are
+.Ar gnu
+(default),
+.Ar posix2024 ,
+and
+.Ar posix2008 .
 .It Fl C Ar dir
 Change to
 .Ar dir
@@ -55,12 +64,16 @@ can be specified on the command line and will override makefile definitions.
 One or more
 .Ar target
 arguments specifies the goals to build; if none are specified, the default
-goal from the makefile is used.
+goal from the makefile is used. even when a goal is specified, the entire build graph
+is still processed, not just the target goal. if using the ninja generator, the target goal 
+will not be the default target in the generated file, and will have it's original name.
 .Sh SEE ALSO
 .Xr make 1 ,
 .Xr samu 1
 .Sh STANDARDS
 The makefile format parsed by
 .Nm
-aims to follow the POSIX make specification (IEEE Std 1003.1-2024) with
-extensions from GNU make. other extensions may be implemented in the future.
+aims to follow the most up to date POSIX make specification (IEEE Std 1003.1-2024) 
+with extensions and changes from GNU make. when in posix2008 mode, it aims to strictly
+comply with IEEE Std 1003.1-2008, without any extensions. when in posix2024 mode, it 
+aims to strictly comply with IEEE Std 1003.1-2024, without any extensions.
