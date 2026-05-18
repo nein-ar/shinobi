@@ -110,7 +110,8 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 		{"LEX", "lex"},
 		{"LFLAGS", ""},
 		{"LDFLAGS", ""},
-		{"CFLAGS", "-O 1"},
+		/* even though posix specifies it like '-O 1', gcc and clang dont seem to like that*/
+		{"CFLAGS", "-O1"},
 		{0, 0},
 	};
 	static const struct DefaultVar posix2024[] = {
@@ -121,7 +122,7 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 		{"MAKE", "make"},
 		{"CC", "c99"},
 		{"FC", "fort77"},
-		{"FFLAGS", "-O 1"},
+		{"FFLAGS", "-O1"},
 		{0, 0},
 	};
 	static const struct DefaultVar gnu[] = {
