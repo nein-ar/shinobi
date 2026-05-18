@@ -13,7 +13,8 @@ SRCS =  cli/main.c \
 	src/eval/dollar.c \
 	src/graph/graph.c \
 	src/graph/subgraph.c \
-	src/posix.c \
+	src/sufrule.c \
+	src/defaults.c \
 	src/targets.c \
 	src/gnu/pattern.c \
 	backends/ninja.c \
