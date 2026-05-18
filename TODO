@@ -29,6 +29,5 @@ special vars
  .VARIABLES
 
 other
- feature gate flags like -M posix2024, -M posix2008, -M gnu
- eventually handle bsd make and kati-specific features once we have feature gating. never evaluate two feature sets at once.
+ performance, performance, performance. less string ops, better memory model
  write more tests, observe behaviour other suites don't
