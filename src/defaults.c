@@ -177,6 +177,10 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 		if (!eq || eq == environ[i])
 			continue;
 		name = xstrndup(environ[i], (size_t)(eq - environ[i]));
+		if (mode == MODE_POSIX_2008 && strcmp(name, "CURDIR") == 0) {
+			free(name);
+			continue;
+		}
 		envsetvar(env, name, xstrdup(eq + 1), 1,
 		          envoverride ? ORIGIN_ENV_OVERRIDE : ORIGIN_ENV, 0);
 		free(name);
