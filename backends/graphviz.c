@@ -58,10 +58,7 @@ emitnode(FILE *fp, const struct Graph *graph, size_t i, const struct Target *t, 
 {
 	int dashed;
 
-	dashed = t->phony ||
-	         (t->recipes.n == 0 &&
-	          (t->prereqs.n > 0 || t->impprereqs.n > 0 || t->order_only.n > 0)) ||
-	         !hasdependents(graph, i);
+	dashed = t->phony || !hasdependents(graph, i);
 	fprintf(fp, "  n%zu [label=\"", i);
 	emitstr(fp, t->name);
 	fprintf(fp, "\"");
