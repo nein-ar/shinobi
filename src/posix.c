@@ -326,7 +326,11 @@ seedenv(struct Env *env, int posix, int envoverride, enum ShinMode mode)
 	 * in submakes. should work for most simple cases. */
 	envsetvar(env, "CURDIR", cwd, 1, ORIGIN_FILE, 0);
 	if (posix || mode != MODE_GNU) {
-		envsetvar(env, "CC", xstrdup("c99"), 1, ORIGIN_DEFAULT, 0);
+		const char *cc = "c99";
+
+		if (mode == MODE_POSIX_2024)
+			cc = "c17";
+		envsetvar(env, "CC", xstrdup(cc), 1, ORIGIN_DEFAULT, 0);
 		envsetvar(env, "CFLAGS", xstrdup("-O1"), 1, ORIGIN_DEFAULT, 0);
 		envsetvar(env, "FFLAGS", xstrdup("-O1"), 1, ORIGIN_DEFAULT, 0);
 	}

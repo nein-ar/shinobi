@@ -176,19 +176,34 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 		envsetvar(env, lhs, xstrdup(in->rhs), 0, o, exported);
 		break;
 	case ASSIGN_DCOLON_EQ:
+		if (ctx->mode == MODE_POSIX_2008) {
+			dielikemake(ctx->cur_path, ctx->cur_line, "'::=' is not valid in POSIX 2008", 0);
+			ctx->errors++;
+			break;
+		}
 		envsetvar(env, lhs, expandstr(ctx, in->rhs), 1, o, exported);
 		break;
 	case ASSIGN_COLON_EQ:
 		/* := is a gnu extension. posix uses ::= for simple expansion.
 		 * bsd := is different again, equivalent to posix :::= */
-		if (ctx->mode != MODE_GNU) {
-			dielikemake(ctx->cur_path, ctx->cur_line, "':=' is not valid in posix mode, use '::='", 0);
+		if (ctx->mode == MODE_POSIX_2024) {
+			dielikemake(ctx->cur_path, ctx->cur_line, "':=' is not valid in POSIX 2024, use '::='", 0);
+			ctx->errors++;
+			break;
+		}
+		if (ctx->mode == MODE_POSIX_2008) {
+			dielikemake(ctx->cur_path, ctx->cur_line, "':=' is not valid in POSIX 2008", 0);
 			ctx->errors++;
 			break;
 		}
 		envsetvar(env, lhs, expandstr(ctx, in->rhs), 1, o, exported);
 		break;
 	case ASSIGN_COLON3_EQ:
+		if (ctx->mode == MODE_POSIX_2008) {
+			dielikemake(ctx->cur_path, ctx->cur_line, "':::=' is not valid in POSIX 2008", 0);
+			ctx->errors++;
+			break;
+		}
 		/* expand now, escape the result so re-expansion on use gives back the same value */
 		rhs = expandstr(ctx, in->rhs);
 		joined = escapedollars(rhs);
@@ -196,10 +211,20 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 		envsetvar(env, lhs, joined, 0, o, exported);
 		break;
 	case ASSIGN_QMARK_EQ:
+		if (ctx->mode == MODE_POSIX_2008) {
+			dielikemake(ctx->cur_path, ctx->cur_line, "'?=' is not valid in POSIX 2008", 0);
+			ctx->errors++;
+			break;
+		}
 		if (!findvar(env, lhs))
 			envsetvar(env, lhs, xstrdup(in->rhs), 0, o, exported);
 		break;
 	case ASSIGN_PLUS_EQ:
+		if (ctx->mode == MODE_POSIX_2008) {
+			dielikemake(ctx->cur_path, ctx->cur_line, "'+=' is not valid in POSIX 2008", 0);
+			ctx->errors++;
+			break;
+		}
 		v = findvar(env, lhs);
 		if (!v) {
 			envsetvar(env, lhs, xstrdup(in->rhs), 0, o, in->exported);
@@ -217,6 +242,11 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 			v->exported = 1;
 		break;
 	case ASSIGN_BANG_EQ:
+		if (ctx->mode == MODE_POSIX_2008) {
+			dielikemake(ctx->cur_path, ctx->cur_line, "'!=' is not valid in POSIX 2008", 0);
+			ctx->errors++;
+			break;
+		}
 		rhs = expandstr(ctx, in->rhs);
 		joined = runshellassign(rhs);
 		free(rhs);
@@ -410,6 +440,31 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 	memset(&paths, 0, sizeof(paths));
 	splitwords(&paths, exp, strlen(exp));
 	free(exp);
+	/* posix 2008 only allows plain includes with one file, posix 2024 allows both 
+	 * include and -include with multiple files, but no sinclude. */
+	if (ctx->mode == MODE_POSIX_2008) {
+		if (inc->optional) {
+			dielikemake(ctx->cur_path, ctx->cur_line,
+			            "optional includes are not valid in POSIX 2008", 0);
+			ctx->errors++;
+			freestrs(&paths);
+			return 0;
+		}
+		if (paths.n != 1) {
+			dielikemake(ctx->cur_path, ctx->cur_line,
+			            "include in POSIX 2008 must specify exactly one file", 0);
+			ctx->errors++;
+			freestrs(&paths);
+			return 0;
+		}
+	}
+	if (ctx->mode == MODE_POSIX_2024 && inc->sinclude) {
+		dielikemake(ctx->cur_path, ctx->cur_line,
+		            "'sinclude' is not valid in POSIX 2024; use '-include'", 0);
+		ctx->errors++;
+		freestrs(&paths);
+		return 0;
+	}
 	for (i = 0; i < paths.n; i++) {
 		size_t j, nmatch;
 		char *single;
@@ -498,6 +553,23 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 }
 
 static int
+isgnutarget(const char *s)
+{
+	/*gnu only special targets that we actually handle*/
+	static const char *const gnutargets[] = {
+		".EXPORT_ALL_VARIABLES",
+		0
+	};
+	size_t i;
+
+	for (i = 0; gnutargets[i]; i++) {
+		if (strcmp(s, gnutargets[i]) == 0)
+			return 1;
+	}
+	return 0;
+}
+
+static int
 evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 {
 	size_t i;
@@ -527,6 +599,11 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 				return -1;
 			break;
 		case NODE_COND:
+			if (ctx->mode != MODE_GNU) {
+				dielikemake(ctx->cur_path, ctx->cur_line, "conditionals are only valid in GNU", 0);
+				ctx->errors++;
+				break;
+			}
 			if (testcond(ctx, &src->data.cond)) {
 				if (evalnodes(&src->data.cond.thenpart, out, ctx) < 0)
 					return -1;
@@ -536,6 +613,16 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 			}
 			continue;
 		case NODE_ASSIGN:
+			if (ctx->mode != MODE_GNU && src->data.assign.define_block) {
+				dielikemake(ctx->cur_path, ctx->cur_line, "'define'/'endef' are only valid in GNU", 0);
+				ctx->errors++;
+				break;
+			}
+			if (ctx->mode != MODE_GNU && src->data.assign.exported != 0) {
+				dielikemake(ctx->cur_path, ctx->cur_line, "'export'/'unexport' are only valid in GNU", 0);
+				ctx->errors++;
+				break;
+			}
 			updatespecialassign(&targets, src->data.assign.lhs, src->data.assign.rhs);
 			if (src->data.assign.tspec) {
 				addrulesetassign(&out->tvars, &out->ntvars, src, ctx);
@@ -545,6 +632,11 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 			}
 			break;
 		case NODE_EXPORT:
+			if (ctx->mode != MODE_GNU) {
+				dielikemake(ctx->cur_path, ctx->cur_line, "'export'/'unexport' are only valid in GNU", 0);
+				ctx->errors++;
+				break;
+			}
 			evalexport(ctx, &src->data.export);
 			break;
 		case NODE_RULE: {
@@ -559,6 +651,20 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 			copywords(&exptargets, &src->data.rule.targets, ctx);
 			tmprule = src->data.rule;
 			tmprule.targets = exptargets;
+			if (ctx->mode != MODE_GNU && tmprule.dcolon) {
+				dielikemake(ctx->cur_path, ctx->cur_line,
+				            "double-colon rules are only valid in GNU", 0);
+				ctx->errors++;
+				freestrs(&exptargets);
+				break;
+			}
+			/* ignore gnu only targets if not in gnu mode */
+			if (ctx->mode != MODE_GNU &&
+			    tmprule.targets.n == 1 &&
+			    isgnutarget(tmprule.targets.v[0])) {
+				freestrs(&exptargets);
+				break;
+			}
 			if (tmprule.targets.n == 1 &&
 			    strcmp(tmprule.targets.v[0], ".EXPORT_ALL_VARIABLES") == 0) {
 				ctx->export_all = 1;

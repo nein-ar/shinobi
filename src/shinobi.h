@@ -119,6 +119,7 @@ struct AssignNode {
 	enum AssignOp op;
 	enum Origin origin;
 	int exported;
+	int define_block;
 	int tspec;
 	struct StrList targets;
 };
@@ -133,6 +134,7 @@ struct RuleNode {
 
 struct IncludeNode {
 	int optional;
+	int sinclude;
 	char *path;
 };
 

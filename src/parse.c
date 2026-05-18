@@ -564,12 +564,12 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 
 			stripcomment(line.text);
 			trim = trimdup(line.text, strlen(line.text));
-			if (haskw(trim, "include") || haskw(trim, "-include") || haskw(trim, "sinclude")) {
-				int rc;
-				size_t kwlen;
+				if (haskw(trim, "include") || haskw(trim, "-include")) {
+					int rc;
+					size_t kwlen;
 
-				opt = haskw(trim, "-include") || haskw(trim, "sinclude");
-				kwlen = haskw(trim, "-include") || haskw(trim, "sinclude") ? 8 : 7;
+					opt = haskw(trim, "-include");
+					kwlen = haskw(trim, "-include") ? 8 : 7;
 				incarg = trimdup(trim + kwlen, strlen(trim + kwlen));
 				if (isplainpath(incarg)) {
 					rc = preprocinclude(dir, incarg, pre, inc, targets);
@@ -674,6 +674,7 @@ parseinclude(const struct PreLine *line, const char *s)
 		off = strlen("-include");
 	} else if (haskw(s, "sinclude")) {
 		state.data.include.optional = 1;
+		state.data.include.sinclude = 1;
 		off = strlen("sinclude");
 	} else {
 		off = strlen("include");
@@ -943,6 +944,7 @@ parsedefine(const struct Pre *pre, size_t *i, struct Node *out)
 	out->data.assign.lhs = name;
 	out->data.assign.op = ASSIGN_EQ;
 	out->data.assign.origin = ORIGIN_FILE;
+	out->data.assign.define_block = 1;
 
 	bodycap = 64;
 	bodylen = 0;
