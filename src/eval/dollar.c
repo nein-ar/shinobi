@@ -415,6 +415,15 @@ expandsubstref(struct EvalCtx *ctx, const char *s, size_t colon, size_t eq, size
 	free(name);
 
 	if (base) {
+		if (ctx->mode == MODE_POSIX_2008 && (strchr(from, '%') || strchr(to, '%'))) {
+			evalerr(ctx,
+			        "pattern macros in substitution references are not valid in POSIX 2008",
+			        0);
+			free(base);
+			free(from);
+			free(to);
+			return xstrdup("");
+		}
 		val = substval(base, from, to);
 		free(base);
 	} else if (auto_name) {
