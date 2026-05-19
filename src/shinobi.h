@@ -247,11 +247,11 @@ struct SubGraph {
 	enum ShinMode mode;
 };
 
-int preproc(const char *path, struct Pre *pre);
+int preproc(const char *path, struct Pre *pre, enum ShinMode mode);
 void freepre(struct Pre *pre);
-int buildast(const char *path, const struct Pre *pre, struct Ast *ast);
+int buildast(const char *path, const struct Pre *pre, struct Ast *ast, enum ShinMode mode);
 int eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, enum ShinMode mode, struct RuleSet *out);
-int parse(const char *path, const char *src, struct Ast *ast);
+int parse(const char *path, const char *src, struct Ast *ast, enum ShinMode mode);
 void freeast(struct Ast *ast);
 void freeruleset(struct RuleSet *ruleset);
 int buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Graph *graph, enum ShinMode mode);

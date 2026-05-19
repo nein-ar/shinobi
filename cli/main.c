@@ -382,7 +382,7 @@ main(int argc, char **argv)
 		{
 			int rc;
 
-			rc = parse(path, src, &ast);
+			rc = parse(path, src, &ast, mode);
 			if (rc < 0) {
 				free(assigns);
 				free(goals);

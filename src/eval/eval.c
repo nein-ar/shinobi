@@ -440,31 +440,6 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 	memset(&paths, 0, sizeof(paths));
 	splitwords(&paths, exp, strlen(exp));
 	free(exp);
-	/* posix 2008 only allows plain includes with one file, posix 2024 allows both 
-	 * include and -include with multiple files, but no sinclude. */
-	if (ctx->mode == MODE_POSIX_2008) {
-		if (inc->optional) {
-			dielikemake(ctx->cur_path, ctx->cur_line,
-			            "optional includes are not valid in POSIX 2008", 0);
-			ctx->errors++;
-			freestrs(&paths);
-			return 0;
-		}
-		if (paths.n != 1) {
-			dielikemake(ctx->cur_path, ctx->cur_line,
-			            "include in POSIX 2008 must specify exactly one file", 0);
-			ctx->errors++;
-			freestrs(&paths);
-			return 0;
-		}
-	}
-	if (ctx->mode == MODE_POSIX_2024 && inc->sinclude) {
-		dielikemake(ctx->cur_path, ctx->cur_line,
-		            "'sinclude' is not valid in POSIX 2024; use '-include'", 0);
-		ctx->errors++;
-		freestrs(&paths);
-		return 0;
-	}
 	for (i = 0; i < paths.n; i++) {
 		size_t j, nmatch;
 		char *single;
@@ -711,7 +686,7 @@ evalsnippet(struct EvalCtx *ctx, const char *path, const char *src)
 	const char *saved_path;
 	int rc;
 
-	if (parse(path, src, &ast) < 0)
+	if (parse(path, src, &ast, ctx->mode) < 0)
 		return -1;
 	saved_path = ctx->cur_path;
 	ctx->cur_path = path;

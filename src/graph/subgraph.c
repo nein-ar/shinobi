@@ -649,7 +649,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 		char *assignsrc;
 
 		assignsrc = appendassigns(xstrdup(""), &sg->assigns);
-		rc = parse("<command line>", assignsrc, &pre);
+		rc = parse("<command line>", assignsrc, &pre, sg->mode);
 		free(assignsrc);
 		if (rc < 0)
 			goto out;
@@ -658,7 +658,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 				pre.v[i].data.assign.origin = ORIGIN_COMMAND;
 		}
 	}
-	rc = parse(path, src, &ast);
+	rc = parse(path, src, &ast, sg->mode);
 	if (rc < 0)
 		goto out;
 	rc = eval(path, &ast, sg->assigns.n ? &pre : 0, envoverride, sg->mode, &rs);

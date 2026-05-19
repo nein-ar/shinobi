@@ -33,9 +33,12 @@ static int parseerrs;
 static int deadlikemake;
 static struct Arena *g_ast_arena;
 
-static int preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc);
+static int preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc,
+                       enum ShinMode mode);
 static int preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc,
-                        struct SpecialTargets *targets);
+                        struct SpecialTargets *targets, enum ShinMode mode);
+static int preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc *inc,
+                          struct SpecialTargets *targets, enum ShinMode mode);
 
 static char *
 astdup(const char *s, size_t n)
@@ -512,11 +515,11 @@ dirpart(const char *path)
 
 static int
 preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc *inc,
-               struct SpecialTargets *targets)
+               struct SpecialTargets *targets, enum ShinMode mode)
 {
 	int rc;
 
-	rc = preprocfile0(incarg, 0, pre, inc, targets);
+	rc = preprocfile0(incarg, 0, pre, inc, targets, mode);
 	if (rc == 0)
 		return 0;
 	if (strcmp(dir, ".") == 0)
@@ -525,7 +528,7 @@ preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc 
 		char *full;
 
 		full = joinpath(dir, incarg);
-		rc = preprocfile0(full, 0, pre, inc, targets);
+		rc = preprocfile0(full, 0, pre, inc, targets, mode);
 		free(full);
 		return rc;
 	}
@@ -533,7 +536,7 @@ preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc 
 
 static int
 preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc,
-             struct SpecialTargets *targets)
+             struct SpecialTargets *targets, enum ShinMode mode)
 {
 	char *src, *dir;
 	const char *p;
@@ -564,15 +567,37 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 
 			stripcomment(line.text);
 			trim = trimdup(line.text, strlen(line.text));
-				if (haskw(trim, "include") || haskw(trim, "-include")) {
+				if (haskw(trim, "include") || haskw(trim, "-include") || haskw(trim, "sinclude")) {
 					int rc;
 					size_t kwlen;
 
-					opt = haskw(trim, "-include");
-					kwlen = haskw(trim, "-include") ? 8 : 7;
+					opt = haskw(trim, "-include") || haskw(trim, "sinclude");
+					if (mode == MODE_POSIX_2008 && opt) {
+						dielikemake(path, line.line0,
+						            "optional includes are not valid in POSIX 2008", 0);
+						free(trim);
+						free(line.path);
+						free(line.text);
+						free(dir);
+						free(src);
+						popinc(inc);
+						return -2;
+					}
+					if (mode == MODE_POSIX_2024 && haskw(trim, "sinclude")) {
+						dielikemake(path, line.line0,
+						            "'sinclude' is not valid in POSIX 2024; use '-include'", 0);
+						free(trim);
+						free(line.path);
+						free(line.text);
+						free(dir);
+						free(src);
+						popinc(inc);
+						return -2;
+					}
+					kwlen = (haskw(trim, "-include") || haskw(trim, "sinclude")) ? 8 : 7;
 				incarg = trimdup(trim + kwlen, strlen(trim + kwlen));
 				if (isplainpath(incarg)) {
-					rc = preprocinclude(dir, incarg, pre, inc, targets);
+					rc = preprocinclude(dir, incarg, pre, inc, targets, mode);
 					if (rc == 0) {
 						free(incarg);
 						free(line.path);
@@ -620,22 +645,23 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 }
 
 static int
-preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc)
+preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc,
+            enum ShinMode mode)
 {
 	struct SpecialTargets targets;
 
 	initspecialtargets(&targets);
-	return preprocfile0(path, src_override, pre, inc, &targets);
+	return preprocfile0(path, src_override, pre, inc, &targets, mode);
 }
 
 int
-preproc(const char *path, struct Pre *pre)
+preproc(const char *path, struct Pre *pre, enum ShinMode mode)
 {
 	struct Inc inc;
 
 	memset(pre, 0, sizeof(*pre));
 	memset(&inc, 0, sizeof(inc));
-	if (preprocfile(path, 0, pre, &inc) < 0) {
+	if (preprocfile(path, 0, pre, &inc, mode) < 0) {
 		free(inc.v);
 		freepre(pre);
 		return -1;
@@ -659,10 +685,12 @@ freepre(struct Pre *pre)
 }
 
 static struct Node
-parseinclude(const struct PreLine *line, const char *s)
+parseinclude(const struct PreLine *line, const char *s, enum ShinMode mode)
 {
 	struct Node state;
 	size_t off;
+	size_t i, nwords;
+	const char *p;
 
 	memset(&state, 0, sizeof(state));
 	state.kind = NODE_INCLUDE;
@@ -680,6 +708,27 @@ parseinclude(const struct PreLine *line, const char *s)
 		off = strlen("include");
 	}
 	state.data.include.path = atrimdup(s + off, strlen(s + off));
+	if (mode == MODE_POSIX_2008) {
+		p = state.data.include.path;
+		nwords = 0;
+		for (i = 0; p[i];) {
+			while (p[i] && isspace((unsigned char)p[i]))
+				i++;
+			if (!p[i])
+				break;
+			nwords++;
+			while (p[i] && !isspace((unsigned char)p[i]))
+				i++;
+		}
+		if (nwords != 1) {
+			memset(&state, 0, sizeof(state));
+			state.kind = NODE_BLANK;
+			state.loc.line0 = line->line0;
+			state.loc.line1 = line->line1;
+			parseerr(line, "include in POSIX 2008 must specify exactly one file", 0);
+			return state;
+		}
+	}
 	return state;
 }
 
@@ -996,7 +1045,7 @@ parsedefine(const struct Pre *pre, size_t *i, struct Node *out)
 }
 
 static struct Node
-parseline(const struct PreLine *line, const struct SpecialTargets *targets)
+parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum ShinMode mode)
 {
 	struct Node state;
 	struct AssignScan as;
@@ -1068,7 +1117,7 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets)
 		return state;
 	}
 	if (haskw(trim, "include") || haskw(trim, "-include") || haskw(trim, "sinclude")) {
-		state = parseinclude(line, trim);
+		state = parseinclude(line, trim, mode);
 		free(trim);
 		return state;
 	}
@@ -1158,7 +1207,7 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets)
 
 static int
 parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node **last_rulep,
-           struct SpecialTargets *targets)
+           struct SpecialTargets *targets, enum ShinMode mode)
 {
 	struct Node state;
 	struct Node *last_rule;
@@ -1233,7 +1282,7 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 			state = parsecond(line, trim);
 			free(trim);
 			(*i)++;
-			if (parseblock(pre, i, &state.data.cond.thenpart, &last_rule, targets) < 0)
+			if (parseblock(pre, i, &state.data.cond.thenpart, &last_rule, targets, mode) < 0)
 				return -1;
 			if (*i < pre->n) {
 				struct PreLine *endline;
@@ -1253,7 +1302,7 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 						free(endline->text);
 						endline->text = rep;
 						free(endtrim);
-						if (parseblock(pre, i, &state.data.cond.elsepart, &last_rule, targets) < 0)
+						if (parseblock(pre, i, &state.data.cond.elsepart, &last_rule, targets, mode) < 0)
 							return -1;
 						state.loc.line1 = endline->line1;
 						addnode(out, state);
@@ -1263,7 +1312,7 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 					}
 					free(endtrim);
 					(*i)++;
-					if (parseblock(pre, i, &state.data.cond.elsepart, &last_rule, targets) < 0)
+					if (parseblock(pre, i, &state.data.cond.elsepart, &last_rule, targets, mode) < 0)
 						return -1;
 					if (*i >= pre->n) {
 						parseerr(&pre->v[pre->n - 1], "missing 'endif'", 0);
@@ -1296,7 +1345,7 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 		}
 		free(trim);
 
-		state = parseline(line, targets);
+		state = parseline(line, targets, mode);
 		if (deadlikemake)
 			return -1;
 		if (state.kind == NODE_ASSIGN)
@@ -1314,7 +1363,7 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 }
 
 int
-buildast(const char *path, const struct Pre *pre, struct Ast *ast)
+buildast(const char *path, const struct Pre *pre, struct Ast *ast, enum ShinMode mode)
 {
 	size_t i;
 	struct SpecialTargets targets;
@@ -1328,7 +1377,7 @@ buildast(const char *path, const struct Pre *pre, struct Ast *ast)
 	deadlikemake = 0;
 	initspecialtargets(&targets);
 	i = 0;
-	rc = parseblock(pre, &i, (struct NodeList *)ast, 0, &targets);
+	rc = parseblock(pre, &i, (struct NodeList *)ast, 0, &targets, mode);
 	g_ast_arena = 0;
 	if (rc < 0)
 		return deadlikemake ? -2 : -1;
@@ -1350,7 +1399,7 @@ buildast(const char *path, const struct Pre *pre, struct Ast *ast)
 
 /* preprocess and parse */
 int
-parse(const char *path, const char *src, struct Ast *ast)
+parse(const char *path, const char *src, struct Ast *ast, enum ShinMode mode)
 {
 	struct Pre pre;
 	struct Inc inc;
@@ -1358,13 +1407,13 @@ parse(const char *path, const char *src, struct Ast *ast)
 
 	memset(&pre, 0, sizeof(pre));
 	memset(&inc, 0, sizeof(inc));
-	rc = preprocfile(path, src, &pre, &inc);
+	rc = preprocfile(path, src, &pre, &inc, mode);
 	free(inc.v);
 	if (rc < 0) {
 		freepre(&pre);
 		return rc;
 	}
-	rc = buildast(path, &pre, ast);
+	rc = buildast(path, &pre, ast, mode);
 	freepre(&pre);
 	return rc;
 }
