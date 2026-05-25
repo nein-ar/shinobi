@@ -264,9 +264,15 @@ evalexport(struct EvalCtx *ctx, const struct ExportNode *exp)
 	size_t i, j;
 
 	if (exp->all) {
+		size_t j;
+
 		ctx->export_all = exp->exported;
 		for (i = 0; i < ctx->env->n; i++)
 			ctx->env->v[i].exported = exp->exported;
+		for (j = 0; j < ctx->out->nvars; j++)
+			ctx->out->vars[j].exported = exp->exported;
+		for (j = 0; j < ctx->out->ntvars; j++)
+			ctx->out->tvars[j].exported = exp->exported;
 		return;
 	}
 	memset(&names, 0, sizeof(names));
@@ -410,6 +416,8 @@ addrulesetrule(struct RuleSet *out, const struct RuleNode *src, struct EvalCtx *
 	memset(dst, 0, sizeof(*dst));
 	dst->dcolon = src->dcolon;
 	copywords(&dst->targets, &src->targets, ctx);
+	if (src->target_pattern)
+		dst->target_pattern = expandstr(ctx, src->target_pattern);
 	copywords(&dst->prereqs, &src->prereqs, ctx);
 	copywords(&dst->order_only, &src->order_only, ctx);
 	addrecipes(&dst->recipes, &src->recipes);
@@ -672,7 +680,7 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 	if (out)
 		addwords(&out->phony, &targets.phony);
 	if (out)
-		out->export_all = targets.export_all;
+		out->export_all = ctx->export_all || targets.export_all;
 	if (out)
 		out->posix = targets.posix;
 	freestrs(&targets.phony);
@@ -748,6 +756,7 @@ freerules(struct RuleNode *v, size_t n)
 
 	for (i = 0; i < n; i++) {
 		freestrs(&v[i].targets);
+		free(v[i].target_pattern);
 		freestrs(&v[i].prereqs);
 		freestrs(&v[i].order_only);
 		freerecipes(&v[i].recipes);

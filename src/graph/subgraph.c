@@ -54,6 +54,19 @@ samelist(const struct StrList *a, const struct StrList *b)
 	return 1;
 }
 
+static void
+addenvassign(struct StrList *list, const char *name, const char *val)
+{
+	char *s;
+
+	s = xmalloc(strlen(name) + 1 + strlen(val) + 1);
+	strcpy(s, name);
+	strcat(s, "=");
+	strcat(s, val);
+	list->v = xrealloc(list->v, (list->n + 1) * sizeof(list->v[0]));
+	list->v[list->n++] = s;
+}
+
 static char *
 joinprefix(const char *parent, const char *child)
 {
@@ -205,6 +218,8 @@ subgraphkey(const struct SubGraph *sg)
 	char *key;
 
 	n = strlen(sg->cwd) + 1 + strlen(sg->makefile ? sg->makefile : "") + 1;
+	for (i = 0; i < sg->envassigns.n; i++)
+		n += strlen(sg->envassigns.v[i]) + 1;
 	for (i = 0; i < sg->assigns.n; i++)
 		n += strlen(sg->assigns.v[i]) + 1;
 	key = xmalloc(n + 1);
@@ -216,6 +231,12 @@ subgraphkey(const struct SubGraph *sg)
 	if (sg->makefile) {
 		len = strlen(sg->makefile);
 		memcpy(key + pos, sg->makefile, len);
+		pos += len;
+	}
+	for (i = 0; i < sg->envassigns.n; i++) {
+		key[pos++] = '|';
+		len = strlen(sg->envassigns.v[i]);
+		memcpy(key + pos, sg->envassigns.v[i], len);
 		pos += len;
 	}
 	for (i = 0; i < sg->assigns.n; i++) {
@@ -394,6 +415,8 @@ sameinvocation(const struct SubGraph *a, const struct SubGraph *b)
 		return 0;
 	if (a->makefile && strcmp(a->makefile, b->makefile) != 0)
 		return 0;
+	if (!samelist(&a->envassigns, &b->envassigns))
+		return 0;
 	if (!samelist(&a->assigns, &b->assigns))
 		return 0;
 	if (!samelist(&a->flags, &b->flags))
@@ -459,6 +482,17 @@ mergechildgraph(struct SubGraph *parent,
 		if (!hasword(&t->prereqs, goals->v[i]))
 			addstr(&t->prereqs, goals->v[i]);
 	}
+	if (child->prefix && child->prefix[0] && isunderprefix(child->prefix, tname)) {
+		size_t n;
+		const char *local;
+
+		n = strlen(child->prefix);
+		local = tname + n;
+		if (*local == '/')
+			local++;
+		if (*local && !hasword(&t->prereqs, local))
+			addstr(&t->prereqs, local);
+	}
 	if (!sameprefix(parent->prefix, child->prefix)) {
 		if (known) {
 			mergesubmeta(known, child);
@@ -523,6 +557,17 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			addstr(&child.parents, tname);
 			if (r->sm.makefile)
 				child.makefile = xstrdup(r->sm.makefile);
+			{
+				size_t ei;
+
+				for (ei = 0; ei < sg->graph.v[i].env.n; ei++) {
+					const struct Var *v = &sg->graph.v[i].env.v[ei];
+
+					if (!v->exported)
+						continue;
+					addenvassign(&child.envassigns, v->name, v->val);
+				}
+			}
 			addwords(&child.assigns, &r->sm.assigns);
 			addwords(&child.flags, &r->sm.flags);
 			addwords(&child.goals, &r->sm.goals);
@@ -605,6 +650,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	int rc;
 	size_t i;
 	int envoverride;
+	size_t nenvassigns;
 
 	memset(&ast, 0, sizeof(ast));
 	memset(&pre, 0, sizeof(pre));
@@ -645,17 +691,29 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 			break;
 		}
 	}
-	if (sg->assigns.n) {
+	nenvassigns = sg->envassigns.n;
+	if (sg->envassigns.n || sg->assigns.n) {
 		char *assignsrc;
+		struct StrList allassigns;
 
-		assignsrc = appendassigns(xstrdup(""), &sg->assigns);
+		memset(&allassigns, 0, sizeof(allassigns));
+		addwords(&allassigns, &sg->envassigns);
+		addwords(&allassigns, &sg->assigns);
+		assignsrc = appendassigns(xstrdup(""), &allassigns);
+		freestrs(&allassigns);
 		rc = parse("<command line>", assignsrc, &pre, sg->mode);
 		free(assignsrc);
 		if (rc < 0)
 			goto out;
 		for (i = 0; i < pre.n; i++) {
-			if (pre.v[i].kind == NODE_ASSIGN)
+			if (pre.v[i].kind != NODE_ASSIGN)
+				continue;
+			if (nenvassigns > 0) {
+				pre.v[i].data.assign.origin = envoverride ? ORIGIN_ENV_OVERRIDE : ORIGIN_ENV;
+				nenvassigns--;
+			} else {
 				pre.v[i].data.assign.origin = ORIGIN_COMMAND;
+			}
 		}
 	}
 	rc = parse(path, src, &ast, sg->mode);
@@ -719,6 +777,7 @@ freesubgraph(struct SubGraph *sg)
 	free(sg->makefile);
 	sg->makefile = 0;
 	freestrs(&sg->parents);
+	freestrs(&sg->envassigns);
 	freestrs(&sg->assigns);
 	freestrs(&sg->flags);
 	freestrs(&sg->goals);

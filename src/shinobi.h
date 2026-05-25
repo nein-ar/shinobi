@@ -126,6 +126,7 @@ struct AssignNode {
 
 struct RuleNode {
 	struct StrList targets;
+	char *target_pattern;
 	struct StrList prereqs;
 	struct StrList order_only;
 	struct RecipeList recipes;
@@ -240,6 +241,7 @@ struct SubGraph {
 	char *prefix;
 	char *makefile;
 	struct StrList parents;
+	struct StrList envassigns;
 	struct StrList assigns;
 	struct StrList flags;
 	struct StrList goals;

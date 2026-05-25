@@ -846,12 +846,13 @@ parseassign(const struct PreLine *line, const char *s, size_t n, size_t base, st
 }
 
 static struct Node
-parserule(const struct PreLine *line, const char *s, size_t n, size_t colon, int dcolon)
+parserule(const struct PreLine *line, const char *s, size_t n, size_t colon, int dcolon, enum ShinMode mode)
 {
 	struct Node state;
 	const char *rhs;
 	size_t off;
 	size_t rhsn, split, semi;
+	ptrdiff_t patcolon;
 	char *recipe;
 
 	memset(&state, 0, sizeof(state));
@@ -859,8 +860,6 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon, int
 	state.loc.line0 = line->line0;
 	state.loc.line1 = line->line1;
 	state.data.rule.dcolon = dcolon;
-
-	astsplitwords(&state.data.rule.targets, s, colon);
 
 	off = dcolon ? 2 : 1;
 	rhs = s + colon + off;
@@ -875,6 +874,15 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon, int
 			free(recipe);
 		}
 		rhsn = semi;
+	}
+	astsplitwords(&state.data.rule.targets, s, colon);
+	patcolon = -1;
+	if (mode == MODE_GNU && !dcolon)
+		patcolon = findtop(rhs, rhsn, ':');
+	if (patcolon >= 0) {
+		state.data.rule.target_pattern = atrimdup(rhs, (size_t)patcolon);
+		rhs += (size_t)patcolon + 1;
+		rhsn -= (size_t)patcolon + 1;
 	}
 	split = (size_t)findtop(rhs, rhsn, '|');
 	if (split != (size_t)-1) {
@@ -968,6 +976,9 @@ branchrule(struct NodeList *out, const struct Node *src, const struct PreLine *l
 	state.loc.line1 = line->line1;
 	state.data.rule.dcolon = src->data.rule.dcolon;
 	addwords_ast(&state.data.rule.targets, &src->data.rule.targets);
+	if (src->data.rule.target_pattern)
+		state.data.rule.target_pattern = astdup(src->data.rule.target_pattern,
+		                                        strlen(src->data.rule.target_pattern));
 	addnode(out, state);
 	return &out->v[out->n - 1];
 }
@@ -1087,6 +1098,12 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 	}
 	n = strlen(trim);
 
+	if ((is_export || is_unexport) && n == 0) {
+		state = parseexport(line, trim, is_export && !is_unexport);
+		free(trim);
+		return state;
+	}
+
 	if (!n) {
 		memset(&state, 0, sizeof(state));
 		state.kind = NODE_BLANK;
@@ -1191,7 +1208,7 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 		return state;
 	}
 	if (colon >= 0) {
-		state = parserule(line, trim, n, (size_t)colon, dcolon);
+		state = parserule(line, trim, n, (size_t)colon, dcolon, mode);
 		free(trim);
 		return state;
 	}

@@ -6,8 +6,8 @@
 
 /*helpers for handling gnu % pattern rules*/
 
-static char *
-matchpat(const char *pat, const char *name)
+char *
+patmatchstem(const char *pat, const char *name)
 {
 	const char *p;
 	size_t pre, suf, n, plen;
@@ -29,8 +29,8 @@ matchpat(const char *pat, const char *name)
 	return xstrndup(name + pre, n - pre - suf);
 }
 
-static char *
-applystem(const char *s, const char *stem)
+char *
+patapplystem(const char *s, const char *stem)
 {
 	const char *p;
 	size_t pre, suf, stemlen, slen;
@@ -51,8 +51,8 @@ applystem(const char *s, const char *stem)
 	return out;
 }
 
-static char *
-expandstem(const char *s, const char *stem)
+char *
+patexpandstem(const char *s, const char *stem)
 {
 	size_t i, n, cap, len;
 	char *out;
@@ -98,7 +98,7 @@ patmatches(const char *pat, const char *name)
 {
 	char *stem;
 
-	stem = matchpat(pat, name);
+	stem = patmatchstem(pat, name);
 	if (!stem)
 		return 0;
 	free(stem);
@@ -147,7 +147,7 @@ patruleviable(const struct PatRule *rule, const struct Graph *graph, const char 
 		char *s;
 		int ok;
 
-		s = applystem(rule->prereqs.v[i], stem);
+		s = patapplystem(rule->prereqs.v[i], stem);
 		ok = pattargetexists(graph, s);
 		free(s);
 		if (!ok)
@@ -164,7 +164,7 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 	for (i = 0; i < rules->n; i++) {
 		char *stem;
 
-		stem = matchpat(rules->v[i].target, t->name);
+		stem = patmatchstem(rules->v[i].target, t->name);
 		if (!stem)
 			continue;
 		if (!patruleviable(&rules->v[i], graph, stem)) {
@@ -179,13 +179,13 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 			memmove(t->impprereqs.v + np, t->impprereqs.v,
 			        t->impprereqs.n * sizeof(t->impprereqs.v[0]));
 			for (j = 0; j < np; j++)
-				t->impprereqs.v[j] = applystem(rules->v[i].prereqs.v[j], stem);
+				t->impprereqs.v[j] = patapplystem(rules->v[i].prereqs.v[j], stem);
 			t->impprereqs.n += np;
 		}
 		for (j = 0; j < rules->v[i].order_only.n; j++) {
 			char *s;
 
-			s = applystem(rules->v[i].order_only.v[j], stem);
+			s = patapplystem(rules->v[i].order_only.v[j], stem);
 			t->order_only.v = xrealloc(t->order_only.v,
 			                           (t->order_only.n + 1) * sizeof(t->order_only.v[0]));
 			t->order_only.v[t->order_only.n++] = s;
@@ -193,7 +193,7 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 		for (j = 0; j < rules->v[i].recipes.n; j++) {
 			char *exp;
 
-			exp = expandstem(rules->v[i].recipes.v[j].body, stem);
+			exp = patexpandstem(rules->v[i].recipes.v[j].body, stem);
 			if (!exp[0]) {
 				free(exp);
 				continue;

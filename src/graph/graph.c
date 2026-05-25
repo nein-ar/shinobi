@@ -150,6 +150,26 @@ addglobword(struct StrList *out, const char *s)
 	globfree(&g);
 }
 
+static void
+addstaticpatrecipe(struct Target *t, const struct Recipe *src, const char *stem)
+{
+	char *exp;
+
+	exp = patexpandstem(src->body, stem);
+	if (!exp[0]) {
+		free(exp);
+		return;
+	}
+	t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
+	t->recipes.v[t->recipes.n].body = exp;
+	t->recipes.v[t->recipes.n].silent = src->silent;
+	t->recipes.v[t->recipes.n].ignore = src->ignore;
+	t->recipes.v[t->recipes.n].recursive = src->recursive;
+	t->recipes.v[t->recipes.n].submake = src->submake;
+	copysubmake(&t->recipes.v[t->recipes.n].sm, &src->sm);
+	t->recipes.n++;
+}
+
 /* add an explicit target rule to the graph, and add all
  * non-pattern prereqs also as placeholder nodes. later
  * we discorver how to build them if they need to be built */
@@ -162,11 +182,19 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	struct EvalCtx ctx;
 	struct StrList prereqs;
 	struct StrList order_only;
+	char *stem;
 
 	memset(&ctx, 0, sizeof(ctx));
 	memset(&prereqs, 0, sizeof(prereqs));
 	memset(&order_only, 0, sizeof(order_only));
 	ctx.env = &env;
+	stem = 0;
+
+	if (rule->target_pattern) {
+		stem = patmatchstem(rule->target_pattern, name);
+		if (!stem)
+			return;
+	}
 
 	t = findtarget(gs->graph, name);
 	if (!t) {
@@ -183,14 +211,29 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	t->dcolon = rule->dcolon;
 	if (hasword(gs->phony, name))
 		t->phony = 1;
-	for (i = 0; i < rule->prereqs.n; i++)
-		addglobword(&prereqs, rule->prereqs.v[i]);
-	for (i = 0; i < rule->order_only.n; i++)
-		addglobword(&order_only, rule->order_only.v[i]);
+	for (i = 0; i < rule->prereqs.n; i++) {
+		char *word;
+
+		word = stem ? patapplystem(rule->prereqs.v[i], stem) : xstrdup(rule->prereqs.v[i]);
+		addglobword(&prereqs, word);
+		free(word);
+	}
+	for (i = 0; i < rule->order_only.n; i++) {
+		char *word;
+
+		word = stem ? patapplystem(rule->order_only.v[i], stem) : xstrdup(rule->order_only.v[i]);
+		addglobword(&order_only, word);
+		free(word);
+	}
 	addwords(&t->prereqs, &prereqs);
 	addwords(&t->order_only, &order_only);
 	targetenv(gs, &ctx, t->env.n ? &t->env : 0, name);
-	addrecipes(&t->recipes, &rule->recipes);
+	if (stem) {
+		for (i = 0; i < rule->recipes.n; i++)
+			addstaticpatrecipe(t, &rule->recipes.v[i], stem);
+	} else {
+		addrecipes(&t->recipes, &rule->recipes);
+	}
 	freeenv(&t->env);
 	copyenv(&t->env, &env);
 
@@ -220,6 +263,7 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	freestrs(&prereqs);
 	freestrs(&order_only);
 	freeenv(&env);
+	free(stem);
 }
 static void
 addtassign(struct GraphState *gs, const struct AssignNode *assign)
@@ -268,6 +312,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	gs.nrules = ruleset->nrules;
 	gs.mode = mode;
 	ctx.env = &gs.env;
+	ctx.export_all = ruleset->export_all;
 	ctx.mode = mode;
 	imprules(&gs.sufs, ruleset->posix, mode);
 
@@ -306,6 +351,13 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 			if (!ispat(gs.rules[i].targets.v[k]))
 				addrule(&gs, gs.rules[i].targets.v[k], &gs.rules[i]);
 		}
+	}
+	if (imppatrules(&gs.patterns, gs.mode) < 0) {
+		free(gs.tas);
+		freepatrule(&gs.patterns);
+		freesufrules(&gs.sufs);
+		freeenv(&gs.env);
+		return -1;
 	}
 
 	if (goals) {

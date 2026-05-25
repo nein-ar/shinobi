@@ -1,4 +1,5 @@
 #include "posix.h"
+#include "gnu/pattern.h"
 
 #include <unistd.h>
 #include <stdio.h>
@@ -72,6 +73,60 @@ seeddefaults(struct Env *env, const struct DefaultVar *vars)
 	".f.o:\n" \
 	"\t$(FC) $(FFLAGS) -c -o $@ $<\n"
 
+#define IMPPATRULES_GNU \
+	"%: %.o\n" \
+	"\t$(CC) $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"%: %.c\n" \
+	"\t$(CC) $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"%.o: %.c\n" \
+	"\t$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<\n" \
+	"%: %.cc\n" \
+	"\t$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"%.o: %.cc\n" \
+	"\t$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<\n" \
+	"%: %.C\n" \
+	"\t$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"%.o: %.C\n" \
+	"\t$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<\n" \
+	"%: %.cpp\n" \
+	"\t$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"%.o: %.cpp\n" \
+	"\t$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<\n" \
+	"%: %.p\n" \
+	"\t$(FC) $(FFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"%.o: %.p\n" \
+	"\t$(FC) $(FFLAGS) -c -o $@ $<\n" \
+	"%: %.f\n" \
+	"\t$(FC) $(FFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"%.o: %.f\n" \
+	"\t$(FC) $(FFLAGS) -c -o $@ $<\n" \
+	"%: %.F\n" \
+	"\t$(FC) $(FFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"%.o: %.F\n" \
+	"\t$(FC) $(CPPFLAGS) $(FFLAGS) -c -o $@ $<\n" \
+	"%.f: %.F\n" \
+	"\t$(FC) $(CPPFLAGS) $(FFLAGS) -o $@ -c $<\n" \
+	"%: %.m\n" \
+	"\t$(OBJC) $(OBJCFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"%.o: %.m\n" \
+	"\t$(OBJC) $(CPPFLAGS) $(OBJCFLAGS) -c -o $@ $<\n" \
+	"%: %.r\n" \
+	"\t$(FC) $(FFLAGS) $(RFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"%.o: %.r\n" \
+	"\t$(FC) $(FFLAGS) $(RFLAGS) -c -o $@ $<\n" \
+	"%.f: %.r\n" \
+	"\t$(FC) $(FFLAGS) $(RFLAGS) -F $< > $@\n" \
+	"%: %.s\n" \
+	"\t$(AS) $(ASFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"%.o: %.s\n" \
+	"\t$(AS) $(ASFLAGS) -o $@ $<\n" \
+	"%: %.S\n" \
+	"\t$(CC) $(ASFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"%.o: %.S\n" \
+	"\t$(CC) $(ASFLAGS) $(CPPFLAGS) -c -o $@ $<\n" \
+	"%.s: %.S\n" \
+	"\t$(CC) $(ASFLAGS) $(CPPFLAGS) -E $< > $@\n"
+
 static int
 loadimprules(struct SufRules *rules, const char *src)
 {
@@ -92,6 +147,27 @@ loadimprules(struct SufRules *rules, const char *src)
 			continue;
 		}
 		(void)collectsufrule(rules, &node->data.rule);
+	}
+	freeast(&ast);
+	return 0;
+}
+
+static int
+loadimppatrules(struct PatRules *rules, const char *src)
+{
+	struct Ast ast;
+	size_t i;
+	int rc;
+
+	rc = parse("<built-in-pattern-rules>", src, &ast, MODE_GNU);
+	if (rc < 0)
+		return -1;
+	for (i = 0; i < ast.n; i++) {
+		struct Node *node = &ast.v[i];
+
+		if (node->kind != NODE_RULE)
+			continue;
+		collectpat(rules, &node->data.rule);
 	}
 	freeast(&ast);
 	return 0;
@@ -203,4 +279,12 @@ imprules(struct SufRules *rules, int posix, enum ShinMode mode)
 		fprintf(stderr, "failed to load built-in implicit rules\n");
 		exit(1);
 	}
+}
+
+int
+imppatrules(struct PatRules *rules, enum ShinMode mode)
+{
+	if (mode != MODE_GNU)
+		return 0;
+	return loadimppatrules(rules, IMPPATRULES_GNU);
 }

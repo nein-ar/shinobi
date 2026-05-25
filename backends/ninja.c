@@ -197,6 +197,18 @@ rulecmd(const struct Target *t)
 }
 
 static int
+issubgraphparent(const struct Graph *graph, const char *name)
+{
+	size_t i;
+
+	for (i = 0; i < graph->nsubs; i++) {
+		if (hasword(&graph->subs[i].parents, name))
+			return 1;
+	}
+	return 0;
+}
+
+static int
 findrule(struct Rule *rules, size_t n, const char *cmd)
 {
 	size_t i;
@@ -243,6 +255,8 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 		fputc('\n', fp);
 	for (i = 0; i < graph->n; i++) {
 		if (!targetownedby(&graph->v[i], prefix))
+			continue;
+		if (issubgraphparent(graph, graph->v[i].name) && graph->v[i].recipes.n == 0)
 			continue;
 		if (graph->v[i].recipes.n > 0) {
 			char *cmd;

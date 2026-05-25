@@ -128,7 +128,9 @@ static void
 dumpassign(const struct AssignNode *assign, int depth)
 {
 	printindent(depth);
-	printf("assign %s %s %s\n", assign->lhs, assignopname(assign->op), assign->rhs);
+	printf("assign%s %s %s %s\n",
+	       assign->exported ? " [exported]" : "",
+	       assign->lhs, assignopname(assign->op), assign->rhs);
 	if (assign->tspec)
 		dumpstrlist("targets", &assign->targets, depth + 1);
 }
@@ -139,6 +141,10 @@ dumprule(const struct RuleNode *rule, int depth)
 	printindent(depth);
 	printf("rule\n");
 	dumpstrlist("targets", &rule->targets, depth + 1);
+	if (rule->target_pattern) {
+		printindent(depth + 1);
+		printf("target-pattern: %s\n", rule->target_pattern);
+	}
 	dumpstrlist("prereqs", &rule->prereqs, depth + 1);
 	dumpstrlist("order-only", &rule->order_only, depth + 1);
 	dumprecipes(&rule->recipes, depth + 1);
@@ -151,6 +157,8 @@ dumpruleset(const struct RuleSet *ruleset)
 
 	printf("ruleset (%zu vars, %zu target vars, %zu rules)\n",
 	       ruleset->nvars, ruleset->ntvars, ruleset->nrules);
+	printindent(1);
+	printf("export_all=%d posix=%d\n", ruleset->export_all, ruleset->posix);
 	for (i = 0; i < ruleset->nvars; i++)
 		dumpassign(&ruleset->vars[i], 1);
 	for (i = 0; i < ruleset->ntvars; i++)
