@@ -1,0 +1,24 @@
+{
+  "case": "t001",
+  "category": "suffixrules",
+  "compare_output": true,
+  "description": "user .c.o suffix rule should beat builtin %.o: %.c rule",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "#include \"missing-header-for-regression-test.h\"\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707209,
+      "path": "x.c"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

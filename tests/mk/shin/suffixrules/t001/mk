@@ -1,0 +1,6 @@
+.SUFFIXES: .o .c
+
+all: x.o
+
+.c.o:
+	@echo suffix-rule $<

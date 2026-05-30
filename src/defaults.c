@@ -167,7 +167,7 @@ loadimppatrules(struct PatRules *rules, const char *src)
 
 		if (node->kind != NODE_RULE)
 			continue;
-		collectpat(rules, &node->data.rule);
+		collectpat(rules, &node->data.rule, 1);
 	}
 	freeast(&ast);
 	return 0;

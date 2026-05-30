@@ -346,7 +346,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 			continue;
 		/* pattern rules (%.o: %.c) are a gnu extension */
 		if (gs.mode == MODE_GNU)
-			collectpat(&gs.patterns, &gs.rules[i]);
+			collectpat(&gs.patterns, &gs.rules[i], 0);
 		for (k = 0; k < gs.rules[i].targets.n; k++) {
 			if (!ispat(gs.rules[i].targets.v[k]))
 				addrule(&gs, gs.rules[i].targets.v[k], &gs.rules[i]);
@@ -417,11 +417,20 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 				targetctx.env = &env;
 				targetctx.mode = gs.mode;
 				targetenv(&gs, &targetctx, &t->env, t->name);
+				/* rule precedence in GNU mode:
+				 * 1) user defined pattern rules
+				 * 2) suffix rules 
+				 * 3) builtin pattern rules
+				 *
+				 * we make sure local suffix compile recipes dont get overshadowed
+				 * by GNU builtins like %.o: %.c (dropbear fails without this). */
 				if (gs.mode == MODE_GNU)
-					instpatrule(&gs.patterns, graph, t, &targetctx);
+					instpatrule(&gs.patterns, graph, t, &targetctx, 0);
 				matched = t->recipes.n > 0;
 				if (!matched) {
 					instsufrule(&gs.sufs, graph, t, &targetctx);
+					if (gs.mode == MODE_GNU && t->recipes.n == 0)
+						instpatrule(&gs.patterns, graph, t, &targetctx, 1);
 					if (t->recipes.n == 0)
 						instdefaultrule(&gs, t, &targetctx);
 				}

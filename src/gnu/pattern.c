@@ -106,7 +106,7 @@ patmatches(const char *pat, const char *name)
 }
 
 void
-collectpat(struct PatRules *rules, const struct RuleNode *rule)
+collectpat(struct PatRules *rules, const struct RuleNode *rule, int builtin)
 {
 	size_t i;
 
@@ -122,6 +122,7 @@ collectpat(struct PatRules *rules, const struct RuleNode *rule)
 		addwords(&p->prereqs, &rule->prereqs);
 		addwords(&p->order_only, &rule->order_only);
 		addrecipes(&p->recipes, &rule->recipes);
+		p->builtin = builtin;
 	}
 }
 
@@ -157,13 +158,15 @@ patruleviable(const struct PatRule *rule, const struct Graph *graph, const char 
 }
 
 int
-instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct EvalCtx *ctx)
+instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct EvalCtx *ctx, int allow_builtin)
 {
 	size_t i, j;
 
 	for (i = 0; i < rules->n; i++) {
 		char *stem;
 
+		if (rules->v[i].builtin && !allow_builtin)
+			continue;
 		stem = patmatchstem(rules->v[i].target, t->name);
 		if (!stem)
 			continue;
