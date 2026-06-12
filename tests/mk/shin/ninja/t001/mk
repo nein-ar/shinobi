@@ -1,0 +1,5 @@
+all: out
+
+out: in
+	@echo rebuild out
+	@cp in out

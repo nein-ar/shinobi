@@ -32,7 +32,8 @@ static void
 emitrule(FILE *fp, const char *cmd, int id)
 {
 	fprintf(fp, "rule r%d\n", id);
-	fprintf(fp, "  command = %s\n\n", cmd);
+	fprintf(fp, "  command = %s\n", cmd);
+	fprintf(fp, "  generator = 1\n\n");
 }
 
 static char *

@@ -1,0 +1,31 @@
+{
+  "case": "t001",
+  "category": "ninja",
+  "compare_output": true,
+  "description": "existing outputs should be clean on first ninja run without a .ninja_log entry",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "out",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "input\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707200,
+      "path": "in"
+    },
+    {
+      "content": "input\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707210,
+      "path": "out"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}
