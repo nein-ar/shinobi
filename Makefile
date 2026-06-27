@@ -44,9 +44,9 @@ RUNNERSRCS = tests/runner/case.go \
 HELPERSRCS = tests/runner/testhelp/main.go
 
 CC = cc
-CFLAGS = -O2 -Wall -Wextra -pedantic
-CPPFLAGS = -Isrc -Ibackends -DSHIN_WITH_GNU=$(SHIN_WITH_GNU)
-LDFLAGS = -static
+CFLAGS = -std=c99 -O2 -Wall -Wextra -pedantic
+CPPFLAGS = -D_POSIX_C_SOURCE=200809L -D_XOPEN_SOURCE=700 -Isrc -Ibackends -DSHIN_WITH_GNU=$(SHIN_WITH_GNU)
+LDFLAGS =
 
 # set to 0 to exclude gnu mode from the runtime -M flag
 SHIN_WITH_GNU = 1
