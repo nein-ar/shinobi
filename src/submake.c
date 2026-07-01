@@ -4,7 +4,16 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* recursive make handling */
+/* recursive make handling: sort of done naively, doesent always work.
+ *
+ * TODO:
+ * idea for a better implementation: create a new binary. shin replaces $(MAKE) with the 
+ * name of this new binary that we create. this binary is a program that simply expands the 
+ * graph of the submake and returns some sort of graph IR. shin pre-emptively runs all submake 
+ * recipes with the new helper binary sibstituted in as $(MAKE), then it reads the output 
+ * for each one and parses the graph IR into subgraphs. because we just shell out pre-emnptively,
+ * we don't have to implement a small shell parser (like the one down below) and it will work
+ * in 99% if not 100% of cases. */
 
 static void
 tokview(const char *s, const char **out, size_t *n)
@@ -140,6 +149,9 @@ tokenizecmd(struct StrList *out, const char *s)
 			i++;
 		if (!s[i])
 			break;
+		/* comment after recope shouldnt get parsed as a target*/
+		if (s[i] == '#')
+			break;
 		if (s[i] == '&' && s[i + 1] == '&') {
 			addtok(out, "&&", 2);
 			i += 2;
@@ -151,6 +163,8 @@ tokenizecmd(struct StrList *out, const char *s)
 			if (!quote && isspace((unsigned char)s[i]))
 				break;
 			if (!quote && s[i] == '&' && s[i + 1] == '&')
+				break;
+			if (!quote && s[i] == '#')
 				break;
 			if (s[i] == '\\' && s[i + 1]) {
 				i += 2;

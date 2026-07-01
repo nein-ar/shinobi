@@ -1,0 +1,2 @@
+all:
+	@$(MAKE) -f sub.mk show NAME=moon #_all

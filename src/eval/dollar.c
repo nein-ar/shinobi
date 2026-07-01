@@ -527,6 +527,7 @@ static const struct func funcs[] = {
     {"subst",      FNEXP3, {.f3 = fnsubst}},
     {"patsubst",   FNEXP3, {.f3 = fnpatsubst}},
     {"if",         FNEXP3, {.f3 = fnif}},
+    {"or",         FNCTX,  {.ctx = fnor}},
     {"call",       FNCTX,  {.ctx = fncall}},
     {"foreach",    FNCTX,  {.ctx = fnforeach}},
     {"eval",       FNCTX,  {.ctx = fneval}},

@@ -1,0 +1,24 @@
+{
+  "case": "t003",
+  "category": "recursion",
+  "compare_output": true,
+  "description": "recursive make ignores shell comments after submake arguments",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 0,
+      "path": "sub.mk",
+      "content": "show:\n\t@echo name=$(NAME)\n"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

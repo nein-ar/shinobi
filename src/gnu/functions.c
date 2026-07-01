@@ -1203,6 +1203,26 @@ fnabspath(const char *names)
 }
 
 char *
+fnor(struct EvalCtx *ctx, const char *args)
+{
+	char **raw;
+	char *val;
+	size_t argc, i;
+
+	raw = splitargsraw(args, &argc);
+	for (i = 0; i < argc; i++) {
+		val = expandstr(ctx, raw[i]);
+		if (val[0]) {
+			freeargsraw(raw, argc);
+			return val;
+		}
+		free(val);
+	}
+	freeargsraw(raw, argc);
+	return xstrdup("");
+}
+
+char *
 fncall(struct EvalCtx *ctx, const char *args)
 {
 	char **raw, **exp;
