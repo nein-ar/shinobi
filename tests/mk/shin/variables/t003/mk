@@ -1,0 +1,5 @@
+X = defs
+TCCDEFS_H$(subst yes,,$(X)) = tccdefs_.h
+
+all:
+	@echo $(TCCDEFS_Hdefs)

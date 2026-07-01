@@ -1,0 +1,16 @@
+{
+  "case": "t003",
+  "category": "variables",
+  "compare_output": true,
+  "description": "allow computed variable names on assignment lhs",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

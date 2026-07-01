@@ -64,6 +64,9 @@ astsplitwords(struct StrList *out, const char *s, size_t n);
 static void
 addrecipe_ast(struct RecipeList *dest, const char *raw);
 
+static int
+skipref(const char *s, size_t n, size_t *i);
+
 static void
 addwords_ast(struct StrList *dest, const struct StrList *src)
 {
@@ -123,9 +126,14 @@ iscondkw(const char *s)
 static int
 hasws(const char *s)
 {
-	size_t i;
+	size_t i, n;
 
-	for (i = 0; s[i]; i++) {
+	n = strlen(s);
+	for (i = 0; i < n; i++) {
+		if (s[i] == '$' && skipref(s, n, &i)) {
+			i--;
+			continue;
+		}
 		if (isspace((unsigned char)s[i]))
 			return 1;
 	}
