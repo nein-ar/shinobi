@@ -225,6 +225,7 @@ struct Target {
 	int dcolon;
 	int defined;
 	int phony;
+	int wanted;
 };
 
 struct SubGraph;
@@ -247,6 +248,7 @@ struct SubGraph {
 	struct StrList goals;
 	struct Graph graph;
 	enum ShinMode mode;
+	int wanted;
 };
 
 int preproc(const char *path, struct Pre *pre, enum ShinMode mode);

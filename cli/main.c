@@ -431,6 +431,7 @@ main(int argc, char **argv)
 	if (env_override)
 		addstr(&sg.flags, "-e");
 	sg.mode = mode;
+	sg.wanted = 1;
 	free(assigns);
 	free(goals);
 	assigns = 0;

@@ -171,6 +171,24 @@ markreachable(const struct Graph *graph, const char *name, unsigned char *seen)
 }
 
 static int
+goalreaches(const struct Graph *graph, const char *goal, const char *name)
+{
+	const struct Target *t;
+	unsigned char *seen;
+	int ok;
+
+	t = findctarget(graph, name);
+	if (!t)
+		return 0;
+	seen = xmalloc(graph->n ? graph->n : 1);
+	memset(seen, 0, graph->n ? graph->n : 1);
+	markreachable(graph, goal, seen);
+	ok = seen[(size_t)(t - graph->v)] != 0;
+	free(seen);
+	return ok;
+}
+
+static int
 allsubmake(const struct Target *t)
 {
 	size_t i;
@@ -351,6 +369,7 @@ mergetarget(struct Graph *graph, const struct Target *src)
 	if (!dst->defined && src->defined)
 		dst->dcolon = src->dcolon;
 	dst->defined |= src->defined;
+	dst->wanted |= src->wanted;
 	if (src->defined)
 		dst->dcolon = src->dcolon;
 	addwords(&dst->prereqs, &src->prereqs);
@@ -394,16 +413,75 @@ subgraphorder(struct Graph *graph, const char *owner, const struct StrList *prev
 	}
 }
 
+static int
+sameinvocation(const struct SubGraph *a, const struct SubGraph *b);
+
 static struct SubGraph *
-findgraphsub(struct Graph *graph, const char *prefix)
+findsubgraph(struct Graph *graph, const struct SubGraph *want)
 {
 	size_t i;
 
 	for (i = 0; i < graph->nsubs; i++) {
-		if (sameprefix(graph->subs[i].prefix, prefix))
+		if (!sameprefix(graph->subs[i].prefix, want->prefix))
+			continue;
+		if (sameinvocation(&graph->subs[i], want))
 			return &graph->subs[i];
 	}
 	return 0;
+}
+
+static int
+haswantedclash(const struct Graph *graph, const struct SubGraph *want)
+{
+	size_t i;
+
+	for (i = 0; i < graph->nsubs; i++) {
+		const struct SubGraph *sg;
+
+		sg = &graph->subs[i];
+		if (!sameprefix(sg->prefix, want->prefix))
+			continue;
+		if (sameinvocation(sg, want))
+			continue;
+		if (sg->wanted && want->wanted)
+			return 1;
+	}
+	return 0;
+}
+
+static void
+markwanted(struct SubGraph *sg)
+{
+	struct StrList roots;
+	unsigned char *reachable;
+	size_t i, n;
+
+	n = sg->graph.n;
+	if (!sg->wanted) {
+		for (i = 0; i < n; i++)
+			sg->graph.v[i].wanted = 0;
+		return;
+	}
+	if (resolvegoals(sg, &roots) < 0)
+		return;
+	reachable = xmalloc(n ? n : 1);
+	memset(reachable, 0, n ? n : 1);
+	for (i = 0; i < roots.n; i++)
+		markreachable(&sg->graph, roots.v[i], reachable);
+	for (i = 0; i < n; i++)
+		sg->graph.v[i].wanted = reachable[i] != 0;
+	free(reachable);
+	freestrs(&roots);
+}
+
+static void
+markwantedtree(struct SubGraph *sg)
+{
+	size_t i;
+
+	markwanted(sg);
+	for (i = 0; i < sg->graph.nsubs; i++)
+		markwantedtree(&sg->graph.subs[i]);
 }
 
 static int
@@ -452,13 +530,13 @@ mergechildgraph(struct SubGraph *parent,
 	struct Target *t;
 	size_t i;
 
-	known = sameprefix(parent->prefix, child->prefix) ? 0 : findgraphsub(&parent->graph, child->prefix);
-	if (known && !sameinvocation(known, child)) {
+	known = sameprefix(parent->prefix, child->prefix) ? 0 : findsubgraph(&parent->graph, child);
+	if (!sameprefix(parent->prefix, child->prefix) && haswantedclash(&parent->graph, child)) {
 		fprintf(stderr, "multiple incompatible subgraphs map to %s/build.ninja\n",
 		        child->prefix ? child->prefix : ".");
 		return -1;
 	}
-	if (!known) {
+	if (!known && child->wanted) {
 		reachable = xmalloc(child->graph.n ? child->graph.n : 1);
 		memset(reachable, 0, child->graph.n ? child->graph.n : 1);
 		for (i = 0; i < goals->n; i++)
@@ -479,6 +557,11 @@ mergechildgraph(struct SubGraph *parent,
 		return -1;
 	}
 	for (i = 0; i < goals->n; i++) {
+		/* the child graph might have a default goal like "lib/all" to build
+		 * the parent. if we add that goal back as a prerequisite of
+		 * the parent target would create a synthetic cycle; dont do that. */
+		if (goalreaches(&child->graph, goals->v[i], tname))
+			continue;
 		if (!hasword(&t->prereqs, goals->v[i]))
 			addstr(&t->prereqs, goals->v[i]);
 	}
@@ -512,6 +595,7 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 	unsigned char *reachable;
 	size_t i, n;
 
+	markwanted(sg);
 	if (resolvegoals(sg, &roots) < 0)
 		return -1;
 	for (i = 0; i < sg->graph.n; i++) {
@@ -554,6 +638,7 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			child.cwd = r->sm.dir ? joinpath(sg->cwd, r->sm.dir) : xstrdup(sg->cwd);
 			child.prefix = joinprefix(sg->prefix, r->sm.dir);
 			child.mode = sg->mode;
+			child.wanted = sg->graph.v[i].wanted;
 			addstr(&child.parents, tname);
 			if (r->sm.makefile)
 				child.makefile = xstrdup(r->sm.makefile);
@@ -581,7 +666,7 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			if (rc > 0) {
 				struct SubGraph *known;
 
-				known = sameprefix(sg->prefix, child.prefix) ? 0 : findgraphsub(&sg->graph, child.prefix);
+				known = sameprefix(sg->prefix, child.prefix) ? 0 : findsubgraph(&sg->graph, &child);
 				if (known && sameinvocation(known, &child) && child.goals.n > 0) {
 					size_t gi;
 					struct Target *pt;
@@ -722,7 +807,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	rc = eval(path, &ast, sg->assigns.n ? &pre : 0, envoverride, sg->mode, &rs);
 	if (rc < 0)
 		goto out;
-	rc = buildgraph(&rs, &sg->goals, &sg->graph, sg->mode);
+	rc = buildgraph(&rs, sg->wanted ? &sg->goals : 0, &sg->graph, sg->mode);
 	if (rc < 0)
 		goto out;
 	rc = expandgraph(&sg->graph, sg->mode);
@@ -730,6 +815,8 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 		goto out;
 	scopegraph(&sg->graph, sg->prefix);
 	rc = expandsubgraphs(sg, stack);
+	if (rc >= 0)
+		markwantedtree(sg);
 out:
 	freeruleset(&rs);
 	freeast(&pre);

@@ -184,20 +184,29 @@ issubstref(const char *s, size_t n, size_t *colon, size_t *eq)
 static ptrdiff_t
 findargcomma(const char *s, size_t n)
 {
-	size_t i, depth;
+	size_t i, depth, rawdepth;
 
 	depth = 0;
+	rawdepth = 0;
 	for (i = 0; i < n; i++) {
 		if (s[i] == '$' && i + 1 < n && (s[i + 1] == '(' || s[i + 1] == '{')) {
 			depth++;
 			i++;
 			continue;
 		}
+		if (s[i] == '(') {
+			rawdepth++;
+			continue;
+		}
+		if (s[i] == ')' && rawdepth > 0) {
+			rawdepth--;
+			continue;
+		}
 		if ((s[i] == ')' || s[i] == '}') && depth > 0) {
 			depth--;
 			continue;
 		}
-		if (s[i] == ',' && depth == 0)
+		if (s[i] == ',' && depth == 0 && rawdepth == 0)
 			return (ptrdiff_t)i;
 	}
 	return -1;
@@ -207,13 +216,20 @@ static size_t
 findclose(const char *s, size_t i, size_t n, char close)
 {
 	size_t j, inner;
+	char open;
 
 	j = i + 2;
 	inner = 1;
+	open = close == ')' ? '(' : '{';
 	while (j < n && inner) {
 		if (s[j] == '$' && j + 1 < n && (s[j + 1] == '(' || s[j + 1] == '{')) {
 			inner++;
 			j += 2;
+			continue;
+		}
+		if (s[j] == open) {
+			inner++;
+			j++;
 			continue;
 		}
 		if (s[j] == close)

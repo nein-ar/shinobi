@@ -10,6 +10,7 @@
 /* implementations of gnu make builtin functions*/
 
 static char *trimspacesdup(const char *s);
+static char *shellquote(const char *s);
 
 static int
 matchword(const char *patterns, const char *word, size_t nword)
@@ -69,6 +70,29 @@ matchword(const char *patterns, const char *word, size_t nword)
 		p0 = p1;
 	}
 	return 0;
+}
+
+static char *
+shellquote(const char *s)
+{
+	size_t i, len, cap;
+	char *out;
+
+	cap = strlen(s) * 4 + 3;
+	out = xmalloc(cap);
+	len = 0;
+	out[len++] = '\'';
+	for (i = 0; s[i]; i++) {
+		if (s[i] == '\'') {
+			memcpy(out + len, "'\\''", 4);
+			len += 4;
+		} else {
+			out[len++] = s[i];
+		}
+	}
+	out[len++] = '\'';
+	out[len] = 0;
+	return out;
 }
 
 char *
@@ -532,12 +556,15 @@ fninfo(struct EvalCtx *ctx, const char *args)
 
 	text = expandstr(ctx, args);
 	if (ctx->avoid_io && ctx->side_effects) {
-		char *cmd;
+		char *cmd, *quoted;
 
 		/* this is kinda a hack, but it gets more tests to pass:
 		 * we tag delayed $(info) output so the test wrapper can distinguish
 		   synthetic info side effects from real normal echo-having recipes. */
-		cmd = cat3("echo ", text, " # __shin_info__");
+		quoted = shellquote(text);
+		cmd = xmalloc(strlen("printf '%s\\n'  # __shin_info__") + strlen(quoted) + 1);
+		sprintf(cmd, "printf '%%s\\n' %s # __shin_info__", quoted);
+		free(quoted);
 		addstr(ctx->side_effects, cmd);
 		free(cmd);
 	} else {

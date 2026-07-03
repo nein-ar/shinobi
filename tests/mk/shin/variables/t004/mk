@@ -1,0 +1,4 @@
+X = $(if ,ok,echo "(skip)")
+
+all:
+	@echo $(X)

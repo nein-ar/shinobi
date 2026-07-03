@@ -1,0 +1,16 @@
+{
+  "case": "t004",
+  "category": "variables",
+  "compare_output": true,
+  "description": "function arguments preserve balanced literal parentheses",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

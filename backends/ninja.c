@@ -127,11 +127,12 @@ exportenv(const struct Target *t)
 static char *
 normalizebody(const char *s)
 {
-	size_t i, n, j;
+	size_t i, n, j, cap;
 	char *out;
 
 	n = strlen(s);
-	out = xmalloc(n + 1);
+	cap = n * 2 + 1;
+	out = xmalloc(cap);
 	j = 0;
 	for (i = 0; i < n; i++) {
 		if (s[i] == '\\' && i + 1 < n && s[i + 1] == '\n') {
@@ -209,6 +210,60 @@ findrule(struct Rule *rules, size_t n, const char *cmd)
 	return 0;
 }
 
+static const struct Target *
+wanteddefault(const struct Graph *graph, const char *prefix)
+{
+	const struct Target *t;
+	size_t i;
+
+	t = defaulttarget(graph, prefix);
+	if (t && t->wanted)
+		return t;
+	for (i = 0; i < graph->n; i++) {
+		if (!targetownedby(&graph->v[i], prefix))
+			continue;
+		if (graph->v[i].wanted)
+			return &graph->v[i];
+	}
+	return 0;
+}
+
+static int
+emitgraphsub(const struct Graph *graph, size_t idx)
+{
+	size_t i;
+	int saw_conflict, saw_wanted;
+
+	saw_conflict = 0;
+	saw_wanted = 0;
+	for (i = 0; i < graph->nsubs; i++) {
+		if (i == idx)
+			continue;
+		if (strcmp(graph->subs[i].prefix, graph->subs[idx].prefix) != 0)
+			continue;
+		saw_conflict = 1;
+		if (graph->subs[i].wanted)
+			saw_wanted = 1;
+	}
+	if (!saw_conflict)
+		return 1;
+	if (graph->subs[idx].wanted) {
+		for (i = 0; i < idx; i++) {
+			if (strcmp(graph->subs[i].prefix, graph->subs[idx].prefix) == 0 &&
+			    graph->subs[i].wanted)
+				return 0;
+		}
+		return 1;
+	}
+	if (saw_wanted)
+		return 0;
+	for (i = 0; i < idx; i++) {
+		if (strcmp(graph->subs[i].prefix, graph->subs[idx].prefix) == 0)
+			return 0;
+	}
+	return 1;
+}
+
 static int
 genninjafile(const struct Graph *graph, const char *path, const char *prefix, int root)
 {
@@ -219,6 +274,8 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	size_t nrules;
 
 	for (i = 0; i < graph->nsubs; i++) {
+		if (!emitgraphsub(graph, i))
+			continue;
 		char *childpath;
 
 		childpath = joinpath(graph->subs[i].cwd, "build.ninja");
@@ -238,10 +295,17 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	ruleid = 0;
 	rules = 0;
 	nrules = 0;
-	for (i = 0; i < graph->nsubs; i++)
+	for (i = 0; i < graph->nsubs; i++) {
+		if (!emitgraphsub(graph, i))
+			continue;
 		fprintf(fp, "subninja %s/build.ninja\n", graph->subs[i].prefix);
-	if (graph->nsubs)
-		fputc('\n', fp);
+	}
+	for (i = 0; i < graph->nsubs; i++) {
+		if (emitgraphsub(graph, i)) {
+			fputc('\n', fp);
+			break;
+		}
+	}
 	for (i = 0; i < graph->n; i++) {
 		if (!targetownedby(&graph->v[i], prefix))
 			continue;
@@ -295,8 +359,8 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			fprintf(fp, "\n\n");
 		}
 	}
-	if (root && defaulttarget(graph, prefix))
-		fprintf(fp, "default %s\n", defaulttarget(graph, prefix)->name);
+	if (root && wanteddefault(graph, prefix))
+		fprintf(fp, "default %s\n", wanteddefault(graph, prefix)->name);
 
 	fclose(fp);
 	for (i = 0; i < nrules; i++)
