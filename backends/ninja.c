@@ -60,21 +60,21 @@ shellquote(const char *s)
 }
 
 static char *
-escapeninja(const char *s)
+escapeninja(const char *s, int path)
 {
-	size_t i, n, ndollar, j;
+	size_t i, n, nescc, j;
 	char *out;
 
 	n = strlen(s);
-	ndollar = 0;
+	nescc = 0;
 	for (i = 0; i < n; i++) {
-		if (s[i] == '$')
-			ndollar++;
+		if (s[i] == '$' || (path && (s[i] == ' ' || s[i] == ':')))
+			nescc++;
 	}
-	out = xmalloc(n + ndollar + 1);
+	out = xmalloc(n + nescc + 1);
 	j = 0;
 	for (i = 0; i < n; i++) {
-		if (s[i] == '$')
+		if (s[i] == '$' || (path && (s[i] == ' ' || s[i] == ':')))
 			out[j++] = '$';
 		out[j++] = s[i];
 	}
@@ -191,7 +191,7 @@ rulecmd(const struct Target *t)
 	cmd = joinrecipes(t);
 	env = exportenv(t);
 	full = cat3(env, cmd, "");
-	escaped = escapeninja(full);
+	escaped = escapeninja(full, 0);
 	free(full);
 	free(env);
 	free(cmd);
@@ -272,6 +272,7 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	int ruleid;
 	struct Rule *rules;
 	size_t nrules;
+	char *escaped;
 
 	for (i = 0; i < graph->nsubs; i++) {
 		if (!emitgraphsub(graph, i))
@@ -325,17 +326,30 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			} else {
 				free(cmd);
 			}
-			fprintf(fp, "build %s: r%d", graph->v[i].name, id);
+			escaped = escapeninja(graph->v[i].name, 1);
+			fputs("build ", fp);
+			fputs(escaped, fp);
+			fprintf(fp, ": r%d", id);
+			free(escaped);
 			if (graph->v[i].phony)
 				fprintf(fp, " __shin_always_build__");
-			for (j = 0; j < graph->v[i].impprereqs.n; j++)
-				fprintf(fp, " %s", graph->v[i].impprereqs.v[j]);
-			for (j = 0; j < graph->v[i].prereqs.n; j++)
-				fprintf(fp, " %s", graph->v[i].prereqs.v[j]);
+			for (j = 0; j < graph->v[i].impprereqs.n; j++) {
+				escaped = escapeninja(graph->v[i].impprereqs.v[j], 1);
+				fprintf(fp, " %s", escaped);
+				free(escaped);
+			}
+			for (j = 0; j < graph->v[i].prereqs.n; j++) {
+				escaped = escapeninja(graph->v[i].prereqs.v[j], 1);
+				fprintf(fp, " %s", escaped);
+				free(escaped);
+			}
 			if (graph->v[i].order_only.n) {
 				fprintf(fp, " ||");
-				for (j = 0; j < graph->v[i].order_only.n; j++)
-					fprintf(fp, " %s", graph->v[i].order_only.v[j]);
+				for (j = 0; j < graph->v[i].order_only.n; j++) {
+					escaped = escapeninja(graph->v[i].order_only.v[j], 1);
+					fprintf(fp, " %s", escaped);
+					free(escaped);
+				}
 			}
 			fprintf(fp, "\n");
 			if (prefix && prefix[0])
@@ -344,23 +358,39 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 				fprintf(fp, "  description = build %s\n\n", graph->v[i].name);
 		} else if (graph->v[i].defined || graph->v[i].prereqs.n > 0 ||
 		           graph->v[i].impprereqs.n > 0 || graph->v[i].order_only.n > 0) {
-			fprintf(fp, "build %s: phony", graph->v[i].name);
+			escaped = escapeninja(graph->v[i].name, 1);
+			fputs("build ", fp);
+			fputs(escaped, fp);
+			fputs(": phony", fp);
+			free(escaped);
 			if (graph->v[i].phony)
 				fprintf(fp, " __shin_always_build__");
-			for (j = 0; j < graph->v[i].impprereqs.n; j++)
-				fprintf(fp, " %s", graph->v[i].impprereqs.v[j]);
-			for (j = 0; j < graph->v[i].prereqs.n; j++)
-				fprintf(fp, " %s", graph->v[i].prereqs.v[j]);
+			for (j = 0; j < graph->v[i].impprereqs.n; j++) {
+				escaped = escapeninja(graph->v[i].impprereqs.v[j], 1);
+				fprintf(fp, " %s", escaped);
+				free(escaped);
+			}
+			for (j = 0; j < graph->v[i].prereqs.n; j++) {
+				escaped = escapeninja(graph->v[i].prereqs.v[j], 1);
+				fprintf(fp, " %s", escaped);
+				free(escaped);
+			}
 			if (graph->v[i].order_only.n) {
 				fprintf(fp, " ||");
-				for (j = 0; j < graph->v[i].order_only.n; j++)
-					fprintf(fp, " %s", graph->v[i].order_only.v[j]);
+				for (j = 0; j < graph->v[i].order_only.n; j++) {
+					escaped = escapeninja(graph->v[i].order_only.v[j], 1);
+					fprintf(fp, " %s", escaped);
+					free(escaped);
+				}
 			}
 			fprintf(fp, "\n\n");
 		}
 	}
-	if (root && wanteddefault(graph, prefix))
-		fprintf(fp, "default %s\n", wanteddefault(graph, prefix)->name);
+	if (root && wanteddefault(graph, prefix)) {
+		escaped = escapeninja(wanteddefault(graph, prefix)->name, 1);
+		fprintf(fp, "default %s\n", escaped);
+		free(escaped);
+	}
 
 	fclose(fp);
 	for (i = 0; i < nrules; i++)
