@@ -116,14 +116,6 @@ haskw(const char *s, const char *kw)
 }
 
 static int
-iscondkw(const char *s)
-{
-	return haskw(s, "ifeq") || haskw(s, "ifneq") ||
-	       haskw(s, "ifdef") || haskw(s, "ifndef") ||
-	       haskw(s, "else") || haskw(s, "endif");
-}
-
-static int
 hasws(const char *s)
 {
 	size_t i, n;
@@ -1243,34 +1235,6 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 		char *trim;
 
 		line = &pre->v[*i];
-		if (line->isrecipe) {
-			char *rt;
-			const char *tabwarn;
-
-			rt = trimdup(line->text + 1, strlen(line->text + 1));
-			tabwarn = 0;
-			if (iscondkw(rt)) {
-				tabwarn = "conditional directive lines cannot start with TAB";
-			} else if (haskw(rt, "-include")) {
-				tabwarn = "-include lines cannot start with TAB";
-			} else if (haskw(rt, "sinclude")) {
-				tabwarn = "sinclude lines cannot start with TAB";
-			} else if (haskw(rt, "include")) {
-				tabwarn = "include lines cannot start with TAB";
-			} else if (haskw(rt, "override") || haskw(rt, "export") ||
-			           haskw(rt, "unexport") || haskw(rt, "define") ||
-			           haskw(rt, "endef") || haskw(rt, "undefine") ||
-			           haskw(rt, "vpath") || haskw(rt, "private") ||
-			           haskw(rt, "load")) {
-				tabwarn = "directive lines cannot start with TAB";
-			}
-			free(rt);
-			if (tabwarn) {
-				warnlikemake(line->path, line->line0, tabwarn);
-				memmove(line->text, line->text + 1, strlen(line->text + 1) + 1);
-				line->isrecipe = 0;
-			}
-		}
 		if (line->isrecipe) {
 			if (last_rule) {
 				if (!ruleinlist(out, last_rule))
