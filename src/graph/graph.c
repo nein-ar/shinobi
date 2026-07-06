@@ -196,12 +196,8 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 			return;
 	}
 
-	t = findtarget(gs->graph, name);
-	if (!t) {
-		gs->graph->v = xrealloc(gs->graph->v, (gs->graph->n + 1) * sizeof(gs->graph->v[0]));
-		t = &gs->graph->v[gs->graph->n++];
-		memset(t, 0, sizeof(*t));
-		t->name = intern(name);
+	t = gettarget(gs->graph, name, 0);
+	if (!t->defined) {
 		t->dcolon = rule->dcolon;
 	} else if (t->defined && t->dcolon != rule->dcolon) {
 		fprintf(stderr, "target file `%s' has both : and :: entries, i can't handle that!\n", name);
@@ -243,13 +239,7 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 
 		if (strchr(prereqs.v[i], '%'))
 			continue;
-		t = findtarget(gs->graph, prereqs.v[i]);
-		if (!t) {
-			gs->graph->v = xrealloc(gs->graph->v, (gs->graph->n + 1) * sizeof(gs->graph->v[0]));
-			t = &gs->graph->v[gs->graph->n++];
-			memset(t, 0, sizeof(*t));
-			t->name = intern(prereqs.v[i]);
-		}
+		t = gettarget(gs->graph, prereqs.v[i], 0);
 		if (hasword(gs->phony, t->name))
 			t->phony = 1;
 		memset(&penv, 0, sizeof(penv));
@@ -384,10 +374,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 				free(gs.tas);
 				return -1;
 			}
-			graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
-			t = &graph->v[graph->n++];
-			memset(t, 0, sizeof(*t));
-			t->name = intern(goals->v[i]);
+			t = gettarget(graph, goals->v[i], 0);
 			if (hasword(gs.phony, t->name))
 				t->phony = 1;
 		}
@@ -453,10 +440,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 				if (!findtarget(graph, prereq)) {
 					struct Target *nt;
 
-					graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
-					nt = &graph->v[graph->n++];
-					memset(nt, 0, sizeof(*nt));
-					nt->name = intern(prereq);
+					nt = gettarget(graph, prereq, 0);
 					if (hasword(gs.phony, nt->name))
 						nt->phony = 1;
 					changed = 1;
@@ -600,9 +584,13 @@ freegraph(struct Graph *graph)
 	for (i = 0; i < graph->nsubs; i++)
 		freesubgraph(&graph->subs[i]);
 	free(graph->v);
+	free(graph->targetindex);
 	free(graph->subs);
 	graph->v = 0;
 	graph->n = 0;
+	graph->targetindex = 0;
+	graph->ntargetindex = 0;
+	graph->cap_targetindex = 0;
 	graph->subs = 0;
 	graph->nsubs = 0;
 }

@@ -229,10 +229,14 @@ struct Target {
 };
 
 struct SubGraph;
+struct GraphIndexEnt;
 
 struct Graph {
 	struct Target *v;
 	size_t n;
+	struct GraphIndexEnt *targetindex;
+	size_t ntargetindex;
+	size_t cap_targetindex;
 	struct SubGraph *subs;
 	size_t nsubs;
 };

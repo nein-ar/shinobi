@@ -346,10 +346,7 @@ mergetarget(struct Graph *graph, const struct Target *src)
 
 	dst = findtarget(graph, src->name);
 	if (!dst) {
-		graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
-		dst = &graph->v[graph->n++];
-		memset(dst, 0, sizeof(*dst));
-		dst->name = src->name;
+		dst = gettarget(graph, src->name, 0);
 		if (src->owner)
 			dst->owner = xstrdup(src->owner);
 	} else if (!dst->owner && src->owner) {

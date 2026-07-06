@@ -181,6 +181,11 @@ static struct InternEntry *intern_table;
 static size_t intern_n;
 static size_t intern_cap;
 
+struct GraphIndexEnt {
+	const char *name;
+	size_t idx;
+};
+
 static size_t
 strhash(const char *s)
 {
@@ -652,11 +657,79 @@ findtarget0(const struct Graph *graph, const char *name)
 	size_t i;
 
 	iname = intern(name);
-	for (i = 0; i < graph->n; i++) {
-		if (graph->v[i].name == iname)
-			return &graph->v[i];
+	if (!graph->cap_targetindex)
+		return 0;
+	i = strhash(iname) & (graph->cap_targetindex - 1);
+	for (;;) {
+		if (!graph->targetindex[i].name)
+			return 0;
+		if (graph->targetindex[i].name == iname)
+			return &graph->v[graph->targetindex[i].idx];
+		i = (i + 1) & (graph->cap_targetindex - 1);
 	}
-	return 0;
+}
+
+static void
+graphindexgrow(struct Graph *graph)
+{
+	size_t i, newcap;
+	struct GraphIndexEnt *newtab;
+
+	newcap = graph->cap_targetindex ? graph->cap_targetindex * 2 : 16;
+	newtab = xmalloc(newcap * sizeof(newtab[0]));
+	memset(newtab, 0, newcap * sizeof(newtab[0]));
+	for (i = 0; i < graph->cap_targetindex; i++) {
+		size_t j;
+
+		if (!graph->targetindex[i].name)
+			continue;
+		j = strhash(graph->targetindex[i].name) & (newcap - 1);
+		while (newtab[j].name)
+			j = (j + 1) & (newcap - 1);
+		newtab[j] = graph->targetindex[i];
+	}
+	free(graph->targetindex);
+	graph->targetindex = newtab;
+	graph->cap_targetindex = newcap;
+}
+
+static void
+graphindexput(struct Graph *graph, const char *name, size_t idx)
+{
+	size_t i;
+
+	if (!graph->cap_targetindex || graph->ntargetindex * 3 >= graph->cap_targetindex * 2)
+		graphindexgrow(graph);
+	i = strhash(name) & (graph->cap_targetindex - 1);
+	while (graph->targetindex[i].name)
+		i = (i + 1) & (graph->cap_targetindex - 1);
+	graph->targetindex[i].name = name;
+	graph->targetindex[i].idx = idx;
+	graph->ntargetindex++;
+}
+
+struct Target *
+gettarget(struct Graph *graph, const char *name, int *added)
+{
+	struct Target *t;
+	const char *iname;
+
+	t = findtarget(graph, name);
+	if (t) {
+		if (added)
+			*added = 0;
+		return t;
+	}
+	iname = intern(name);
+	graph->v = xrealloc(graph->v, (graph->n + 1) * sizeof(graph->v[0]));
+	t = &graph->v[graph->n];
+	memset(t, 0, sizeof(*t));
+	t->name = iname;
+	graphindexput(graph, iname, graph->n);
+	graph->n++;
+	if (added)
+		*added = 1;
+	return t;
 }
 
 struct Target *
