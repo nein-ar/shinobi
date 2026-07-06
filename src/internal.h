@@ -72,6 +72,7 @@ void copysubmake(struct SubMake *dst, const struct SubMake *src);
 int parsesubmake(struct SubMake *dst, const char *cmd);
 void envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin origin,
                int exported);
+void envdelvar(struct Env *env, const char *name);
 struct Target *findtarget(struct Graph *graph, const char *name);
 const struct Target *findctarget(const struct Graph *graph, const char *name);
 struct Target *gettarget(struct Graph *graph, const char *name, int *added);

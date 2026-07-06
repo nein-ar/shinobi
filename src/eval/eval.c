@@ -14,52 +14,6 @@
  *   execute conditionals and flatten the chosen branch
  */
 
-struct Var *
-findvar(struct Env *env, const char *name)
-{
-	const char *iname;
-	size_t i;
-
-	iname = intern(name);
-	for (i = 0; i < env->n; i++) {
-		if (env->v[i].name == iname)
-			return &env->v[i];
-	}
-	return 0;
-}
-
-void
-freeenv(struct Env *env)
-{
-	size_t i;
-
-	for (i = 0; i < env->n; i++)
-		free(env->v[i].val);
-	free(env->v);
-	env->v = 0;
-	env->n = 0;
-	env->cap = 0;
-}
-
-void
-copyenv(struct Env *dst, const struct Env *src)
-{
-	size_t i;
-
-	memset(dst, 0, sizeof(*dst));
-	if (src->n)
-		dst->v = xrealloc(0, src->n * sizeof(dst->v[0]));
-	for (i = 0; i < src->n; i++) {
-		dst->v[i].name = src->v[i].name;
-		dst->v[i].val = xstrdup(src->v[i].val);
-		dst->v[i].simple = src->v[i].simple;
-		dst->v[i].origin = src->v[i].origin;
-		dst->v[i].exported = src->v[i].exported;
-	}
-	dst->n = src->n;
-	dst->cap = src->n;
-}
-
 static char *
 runshellassign(const char *cmd)
 {

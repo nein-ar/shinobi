@@ -1401,17 +1401,7 @@ fnforeach(struct EvalCtx *ctx, const char *args)
 		saved->origin = saved_origin;
 		saved->exported = saved_exported;
 	} else {
-		size_t k;
-
-		for (k = 0; k < ctx->env->n; k++) {
-			if (ctx->env->v[k].name == iname) {
-				free(ctx->env->v[k].val);
-				memmove(&ctx->env->v[k], &ctx->env->v[k + 1],
-				        (ctx->env->n - k - 1) * sizeof(ctx->env->v[0]));
-				ctx->env->n--;
-				break;
-			}
-		}
+		envdelvar(ctx->env, iname);
 	}
 
 	free(list);

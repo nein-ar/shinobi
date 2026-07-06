@@ -208,10 +208,15 @@ struct Var {
 	int exported;
 };
 
+struct EnvIndexEnt;
+
 struct Env {
 	struct Var *v;
 	size_t n;
 	size_t cap;
+	struct EnvIndexEnt *varindex;
+	size_t nvarindex;
+	size_t cap_varindex;
 };
 
 struct Target {

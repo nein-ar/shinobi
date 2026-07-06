@@ -186,6 +186,11 @@ struct GraphIndexEnt {
 	size_t idx;
 };
 
+struct EnvIndexEnt {
+	const char *name;
+	size_t idx;
+};
+
 static size_t
 strhash(const char *s)
 {
@@ -708,6 +713,105 @@ graphindexput(struct Graph *graph, const char *name, size_t idx)
 	graph->ntargetindex++;
 }
 
+static void
+envindexgrow(struct Env *env)
+{
+	size_t i, newcap;
+	struct EnvIndexEnt *newtab;
+
+	newcap = env->cap_varindex ? env->cap_varindex * 2 : 16;
+	newtab = xmalloc(newcap * sizeof(newtab[0]));
+	memset(newtab, 0, newcap * sizeof(newtab[0]));
+	for (i = 0; i < env->cap_varindex; i++) {
+		size_t j;
+
+		if (!env->varindex[i].name)
+			continue;
+		j = strhash(env->varindex[i].name) & (newcap - 1);
+		while (newtab[j].name)
+			j = (j + 1) & (newcap - 1);
+		newtab[j] = env->varindex[i];
+	}
+	free(env->varindex);
+	env->varindex = newtab;
+	env->cap_varindex = newcap;
+}
+
+static void
+envindexput(struct Env *env, const char *name, size_t idx)
+{
+	size_t i;
+
+	if (!env->cap_varindex || env->nvarindex * 3 >= env->cap_varindex * 2)
+		envindexgrow(env);
+	i = strhash(name) & (env->cap_varindex - 1);
+	while (env->varindex[i].name)
+		i = (i + 1) & (env->cap_varindex - 1);
+	env->varindex[i].name = name;
+	env->varindex[i].idx = idx;
+	env->nvarindex++;
+}
+
+static void
+envindexrebuild(struct Env *env)
+{
+	size_t i;
+
+	free(env->varindex);
+	env->varindex = 0;
+	env->nvarindex = 0;
+	env->cap_varindex = 0;
+	for (i = 0; i < env->n; i++)
+		envindexput(env, env->v[i].name, i);
+}
+
+struct Var *
+findvar(struct Env *env, const char *name)
+{
+	const char *iname;
+	size_t i;
+
+	iname = intern(name);
+	if (!env->cap_varindex)
+		return 0;
+	i = strhash(iname) & (env->cap_varindex - 1);
+	for (;;) {
+		if (!env->varindex[i].name)
+			return 0;
+		if (env->varindex[i].name == iname)
+			return &env->v[env->varindex[i].idx];
+		i = (i + 1) & (env->cap_varindex - 1);
+	}
+}
+
+void
+freeenv(struct Env *env)
+{
+	size_t i;
+
+	for (i = 0; i < env->n; i++)
+		free(env->v[i].val);
+	free(env->v);
+	free(env->varindex);
+	env->v = 0;
+	env->n = 0;
+	env->cap = 0;
+	env->varindex = 0;
+	env->nvarindex = 0;
+	env->cap_varindex = 0;
+}
+
+void
+copyenv(struct Env *dst, const struct Env *src)
+{
+	size_t i;
+
+	memset(dst, 0, sizeof(*dst));
+	for (i = 0; i < src->n; i++)
+		envsetvar(dst, src->v[i].name, xstrdup(src->v[i].val), src->v[i].simple,
+		          src->v[i].origin, src->v[i].exported);
+}
+
 struct Target *
 gettarget(struct Graph *graph, const char *name, int *added)
 {
@@ -810,6 +914,7 @@ void
 envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin origin, int exported)
 {
 	struct Var *v;
+	const char *iname;
 
 	v = findvar(env, name);
 	if (v) {
@@ -829,12 +934,34 @@ envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin 
 		env->cap = env->cap ? env->cap * 2 : 4;
 		env->v = xrealloc(env->v, env->cap * sizeof(env->v[0]));
 	}
-	env->v[env->n].name = intern(name);
+	iname = intern(name);
+	env->v[env->n].name = iname;
 	env->v[env->n].val = val;
 	env->v[env->n].simple = simple;
 	env->v[env->n].origin = origin;
 	env->v[env->n].exported = exported;
+	envindexput(env, iname, env->n);
 	env->n++;
+}
+
+/* foreach puts a loop variable into Env and then removes it
+ * we need deletion so we keep the hash table index in sync with the v array */
+void
+envdelvar(struct Env *env, const char *name)
+{
+	const char *iname;
+	size_t i;
+
+	iname = intern(name);
+	for (i = 0; i < env->n; i++) {
+		if (env->v[i].name != iname)
+			continue;
+		free(env->v[i].val);
+		memmove(&env->v[i], &env->v[i + 1], (env->n - i - 1) * sizeof(env->v[0]));
+		env->n--;
+		envindexrebuild(env);
+		return;
+	}
 }
 
 void
