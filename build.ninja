@@ -1,0 +1,75 @@
+# i know this is a ninja file, but you're allowed to edit it.
+# you can also pass things on the command line if you like, eg
+#
+#     CC=clang ninja
+
+bin = shin
+cc = $${CC:-cc}
+cflags = $${CFLAGS:--O2 -std=c99 -Wall -Wextra -pedantic -D_POSIX_C_SOURCE=200809L -D_XOPEN_SOURCE=700 -Isrc -Ibackends -DSHIN_WITH_GNU=$${SHIN_WITH_GNU:-1}}
+ldflags = $${LDFLAGS:-}
+libs = $${LIBS:-}
+prefix = $${PREFIX:-/usr}
+destdir = $${DESTDIR:-}
+bindir = $${BINDIR:-$${DESTDIR:-}$${PREFIX:-/usr}/bin}
+mandir = $${MANDIR:-$${DESTDIR:-}$${PREFIX:-/usr}/share/man/man1}
+
+rule cc
+  command = $cc $cflags -MMD -MF $out.d -c -o $out $in
+  deps = gcc
+  depfile = $out.d
+  description = cc $out
+
+rule link
+  command = $cc $ldflags -o $out $in $libs
+  description = link $out
+
+rule install
+  command = mkdir -p $bindir $mandir && cp $in $bindir/ && cp doc/shin.1 $mandir/
+  description = install $bin
+
+rule go
+  command = cd $dir && go build -o $outfile $pkg
+  description = go build $out
+
+rule test
+  command = tests/shintest.sh
+  description = test
+
+rule fmt
+  command = clang-format -i cli/main.c src/parse.c src/eval/eval.c src/eval/dollar.c src/graph/graph.c src/graph/subgraph.c src/sufrule.c src/defaults.c src/targets.c src/gnu/pattern.c backends/ninja.c backends/graphviz.c backends/compdb.c src/util.c src/submake.c src/gnu/functions.c src/shinobi.h src/internal.h src/posix.h src/gnu/pattern.h backends/ninja.h backends/graphviz.h backends/compdb.h
+  description = fmt
+
+build cli/main.o: cc cli/main.c
+build src/parse.o: cc src/parse.c
+build src/eval/eval.o: cc src/eval/eval.c
+build src/eval/dollar.o: cc src/eval/dollar.c
+build src/graph/graph.o: cc src/graph/graph.c
+build src/graph/subgraph.o: cc src/graph/subgraph.c
+build src/sufrule.o: cc src/sufrule.c
+build src/defaults.o: cc src/defaults.c
+build src/targets.o: cc src/targets.c
+build src/gnu/pattern.o: cc src/gnu/pattern.c
+build backends/ninja.o: cc backends/ninja.c
+build backends/graphviz.o: cc backends/graphviz.c
+build backends/compdb.o: cc backends/compdb.c
+build src/util.o: cc src/util.c
+build src/submake.o: cc src/submake.c
+build src/gnu/functions.o: cc src/gnu/functions.c
+
+build $bin: link cli/main.o src/parse.o src/eval/eval.o src/eval/dollar.o src/graph/graph.o src/graph/subgraph.o src/sufrule.o src/defaults.o src/targets.o src/gnu/pattern.o backends/ninja.o backends/graphviz.o backends/compdb.o src/util.o src/submake.o src/gnu/functions.o
+build all: phony $bin
+build install: install $bin
+build tests/runner/runner: go tests/runner/case.go tests/runner/discover.go tests/runner/main.go tests/runner/preserve.go tests/runner/suite.go tests/runner/types.go tests/runner/go.mod
+  dir = tests/runner
+  outfile = runner
+  pkg = .
+build tests/runner/testhelper: go tests/runner/testhelp/main.go tests/runner/go.mod
+  dir = tests/runner
+  outfile = testhelper
+  pkg = ./testhelp
+build runner: phony tests/runner/runner
+build helper: phony tests/runner/testhelper
+build test: test $bin runner helper
+build fmt: fmt
+
+default all
