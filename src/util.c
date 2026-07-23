@@ -713,6 +713,19 @@ graphindexput(struct Graph *graph, const char *name, size_t idx)
 	graph->ntargetindex++;
 }
 
+void
+reindexgraph(struct Graph *graph)
+{
+	size_t i;
+
+	free(graph->targetindex);
+	graph->targetindex = 0;
+	graph->ntargetindex = 0;
+	graph->cap_targetindex = 0;
+	for (i = 0; i < graph->n; i++)
+		graphindexput(graph, graph->v[i].name, i);
+}
+
 static void
 envindexgrow(struct Env *env)
 {

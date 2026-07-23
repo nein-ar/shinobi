@@ -1,0 +1,6 @@
+all: sub/lib.a
+
+sub/lib.a: input
+	@$(MAKE) -C sub
+
+input:

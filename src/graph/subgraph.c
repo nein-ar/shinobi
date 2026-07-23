@@ -337,6 +337,7 @@ scopegraph(struct Graph *graph, const char *prefix)
 		scopelist(&graph->v[i].order_only, prefix);
 		scoperecipes(&graph->v[i].recipes, prefix);
 	}
+	reindexgraph(graph);
 }
 
 static int

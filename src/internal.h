@@ -76,6 +76,7 @@ void envdelvar(struct Env *env, const char *name);
 struct Target *findtarget(struct Graph *graph, const char *name);
 const struct Target *findctarget(const struct Graph *graph, const char *name);
 struct Target *gettarget(struct Graph *graph, const char *name, int *added);
+void reindexgraph(struct Graph *graph);
 const char *firstprereq(const struct Target *t);
 char *joinallprereqs(const struct Target *t, const char *sep);
 size_t totalprereqs(const struct Target *t);
