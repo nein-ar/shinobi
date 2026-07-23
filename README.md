@@ -24,8 +24,8 @@ this is 4200+ tests. you can read more about that in 'tests/readme'.
 you can build and install shinobi like so:
 
 ```
-make
-make install 
+ninja
+ninja install # as root
 ```
 
 this is public domain software. 
