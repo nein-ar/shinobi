@@ -1,0 +1,8 @@
+.POSIX:
+
+CPPFLAGS =
+LDFLAGS =
+LOADLIBES =
+LDLIBS =
+
+wawa: wawa.o protocol.o

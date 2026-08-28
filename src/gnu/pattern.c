@@ -140,7 +140,8 @@ pattargetexists(const struct Graph *graph, const char *name)
 }
 
 static int
-patruleviable(const struct PatRule *rule, const struct Graph *graph, const char *stem)
+patruleviable(const struct PatRule *rule, const struct Graph *graph,
+              const struct Target *target, const char *stem)
 {
 	size_t i;
 
@@ -149,7 +150,8 @@ patruleviable(const struct PatRule *rule, const struct Graph *graph, const char 
 		int ok;
 
 		s = patapplystem(rule->prereqs.v[i], stem);
-		ok = pattargetexists(graph, s);
+		ok = pattargetexists(graph, s) || hasword(&target->prereqs, s) ||
+		     hasword(&target->order_only, s);
 		free(s);
 		if (!ok)
 			return 0;
@@ -170,7 +172,7 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 		stem = patmatchstem(rules->v[i].target, t->name);
 		if (!stem)
 			continue;
-		if (!patruleviable(&rules->v[i], graph, stem)) {
+		if (!patruleviable(&rules->v[i], graph, t, stem)) {
 			free(stem);
 			continue;
 		}

@@ -1,0 +1,2 @@
+custom-compile custom-output program.c
+custom-link program.o custom-loadlibs custom-ldlibs -o program

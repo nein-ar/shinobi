@@ -106,7 +106,7 @@ issuf(const char *s, char **from, char **to)
 {
 	const char *mid;
 
-	if (!s || s[0] != '.')
+	if (!s || s[0] != '.' || strchr(s, '/'))
 		return 0;
 	mid = strchr(s + 1, '.');
 	if (!mid || mid == s + 1 || !mid[1] || strchr(mid + 1, '.'))
@@ -119,7 +119,7 @@ issuf(const char *s, char **from, char **to)
 int
 issinglesuf(const char *s, char **from)
 {
-	if (!s || s[0] != '.')
+	if (!s || s[0] != '.' || strchr(s, '/'))
 		return 0;
 	if (!s[1] || strchr(s + 1, '.'))
 		return 0;
@@ -248,7 +248,7 @@ clearsufs(struct SuffixList *list)
 }
 
 int
-collectsufrule(struct SufRules *rules, const struct RuleNode *rule)
+collectsufrule(struct SufRules *rules, const struct RuleNode *rule, int builtin)
 {
 	size_t i;
 
@@ -281,6 +281,7 @@ collectsufrule(struct SufRules *rules, const struct RuleNode *rule)
 					freerecipes(&rules->singlesuf[k].recipes);
 					memset(&rules->singlesuf[k].recipes, 0, sizeof(rules->singlesuf[k].recipes));
 					addrecipes(&rules->singlesuf[k].recipes, &rule->recipes);
+					rules->singlesuf[k].builtin = builtin;
 					goto next_target;
 				}
 			}
@@ -290,6 +291,7 @@ collectsufrule(struct SufRules *rules, const struct RuleNode *rule)
 			memset(sr, 0, sizeof(*sr));
 			sr->from = from;
 			addrecipes(&sr->recipes, &rule->recipes);
+			sr->builtin = builtin;
 			continue;
 		}
 		issuf(rule->targets.v[i], &from, &to);
@@ -302,6 +304,7 @@ collectsufrule(struct SufRules *rules, const struct RuleNode *rule)
 				freerecipes(&rules->sufs[k].recipes);
 				memset(&rules->sufs[k].recipes, 0, sizeof(rules->sufs[k].recipes));
 				addrecipes(&rules->sufs[k].recipes, &rule->recipes);
+				rules->sufs[k].builtin = builtin;
 				goto next_target;
 			}
 		}
@@ -310,6 +313,7 @@ collectsufrule(struct SufRules *rules, const struct RuleNode *rule)
 		rules->sufs[rules->nsufs].from = from;
 		rules->sufs[rules->nsufs].to = to;
 		addrecipes(&rules->sufs[rules->nsufs].recipes, &rule->recipes);
+		rules->sufs[rules->nsufs].builtin = builtin;
 		rules->nsufs++;
 	next_target:
 		;
@@ -321,7 +325,8 @@ int
 instsufrule(const struct SufRules *rules,
             const struct Graph *graph,
             struct Target *t,
-            struct EvalCtx *ctx)
+            struct EvalCtx *ctx,
+            int allow_builtin)
 {
 	size_t i, k;
 
@@ -333,6 +338,8 @@ instsufrule(const struct SufRules *rules,
 				char *stem, *src;
 				int exists;
 
+				if (rules->sufs[r].builtin && !allow_builtin)
+					continue;
 				if (!sufeq(rules->sufs[r].to, rules->active.v[i]))
 					continue;
 				if (!sufeq(rules->sufs[r].from, rules->active.v[j]))
@@ -389,6 +396,8 @@ instsufrule(const struct SufRules *rules,
 			char *src;
 			int exists;
 
+			if (rules->singlesuf[j].builtin && !allow_builtin)
+				continue;
 			if (!sufeq(rules->singlesuf[j].from, rules->active.v[i]))
 				continue;
 			src = cat3(t->name, "", rules->singlesuf[j].from);

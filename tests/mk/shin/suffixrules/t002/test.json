@@ -1,0 +1,31 @@
+{
+  "case": "t002",
+  "category": "suffixrules",
+  "compare_output": true,
+  "description": ".POSIX changes some GNU defaults without disabling GNU implicit pattern rules",
+  "details": "In GNU mode, .POSIX selects c99 and -O1 while an explicitly listed object prereq makes the built-in .o pattern link rule viable",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-n wawa",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "int main(void) { return 0; }\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707209,
+      "path": "wawa.c"
+    },
+    {
+      "content": "int protocol;\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707209,
+      "path": "protocol.c"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

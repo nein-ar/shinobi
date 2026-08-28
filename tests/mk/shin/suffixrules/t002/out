@@ -1,0 +1,3 @@
+c99 -O1   -c -o wawa.o wawa.c
+c99 -O1   -c -o protocol.o protocol.c
+c99   wawa.o protocol.o   -o wawa

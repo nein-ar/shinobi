@@ -1,0 +1,24 @@
+{
+  "case": "t003",
+  "category": "suffixrules",
+  "compare_output": true,
+  "description": "GNU built-in rules use their standard command variables",
+  "details": "The C compile and object link pattern rules allow overrides of COMPILE.c, OUTPUT_OPTION, LINK.o, LOADLIBES, and LDLIBS.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "-n program",
+  "options_mode": "shell",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "int main(void) { return 0; }\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707209,
+      "path": "program.c"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

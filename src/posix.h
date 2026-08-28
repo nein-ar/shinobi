@@ -10,6 +10,7 @@
 struct SingleSufRule {
 	char *from;
 	struct RecipeList recipes;
+	int builtin;
 };
 
 struct SuffixList {
@@ -22,6 +23,7 @@ struct SufRule {
 	char *from;
 	char *to;
 	struct RecipeList recipes;
+	int builtin;
 };
 
 /*holds all stored suffix rules*/
@@ -38,13 +40,14 @@ struct PatRules;
 int issinglesuf(const char *s, char **from);
 int issuf(const char *s, char **from, char **to);
 void seedenv(struct Env *env, int posix, int envoverride, enum ShinMode mode);
-void imprules(struct SufRules *rules, int posix, enum ShinMode mode);
+void imprules(struct SufRules *rules, enum ShinMode mode);
 int imppatrules(struct PatRules *rules, enum ShinMode mode);
-int collectsufrule(struct SufRules *rules, const struct RuleNode *rule);
+int collectsufrule(struct SufRules *rules, const struct RuleNode *rule, int builtin);
 int instsufrule(const struct SufRules *rules,
                 const struct Graph *graph,
                 struct Target *t,
-                struct EvalCtx *ctx);
+                struct EvalCtx *ctx,
+                int allow_builtin);
 int issufrule(const struct RuleNode *rule);
 void addsufs(struct SuffixList *list, const struct StrList *sufs);
 void clearsufs(struct SuffixList *list);

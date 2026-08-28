@@ -304,7 +304,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	ctx.env = &gs.env;
 	ctx.export_all = ruleset->export_all;
 	ctx.mode = mode;
-	imprules(&gs.sufs, ruleset->posix, mode);
+	imprules(&gs.sufs, mode);
 
 	for (i = 0; i < ruleset->nvars; i++)
 		evalassign(&ctx, &ruleset->vars[i]);
@@ -332,7 +332,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 
 		if (issufrule(&gs.rules[i]))
 			continue;
-		if (collectsufrule(&gs.sufs, &gs.rules[i]))
+		if (collectsufrule(&gs.sufs, &gs.rules[i], 0))
 			continue;
 		/* pattern rules (%.o: %.c) are a gnu extension */
 		if (gs.mode == MODE_GNU)
@@ -405,19 +405,24 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 				targetctx.mode = gs.mode;
 				targetenv(&gs, &targetctx, &t->env, t->name);
 				/* rule precedence in GNU mode:
-				 * 1) user defined pattern rules
-				 * 2) suffix rules 
-				 * 3) builtin pattern rules
+				 * 1) user-defined pattern rules
+				 * 2) user-defined suffix rules
+				 * 3) built-in pattern rules
+				 * 4) built-in suffix rules
 				 *
-				 * we make sure local suffix compile recipes dont get overshadowed
-				 * by GNU builtins like %.o: %.c (dropbear fails without this). */
+				 * this makes sure we keep local suffix compile recipes ahead of GNU builtins,
+				 * while allowing builtins such as %: %.o to beat the built-in .c
+				 * link rule when we are interpreting a GNU makefile which matches what gmake does. */
 				if (gs.mode == MODE_GNU)
 					instpatrule(&gs.patterns, graph, t, &targetctx, 0);
 				matched = t->recipes.n > 0;
 				if (!matched) {
-					instsufrule(&gs.sufs, graph, t, &targetctx);
-					if (gs.mode == MODE_GNU && t->recipes.n == 0)
+					instsufrule(&gs.sufs, graph, t, &targetctx, 0);
+					if (gs.mode == MODE_GNU && t->recipes.n == 0) {
 						instpatrule(&gs.patterns, graph, t, &targetctx, 1);
+					}
+					if (t->recipes.n == 0)
+						instsufrule(&gs.sufs, graph, t, &targetctx, 1);
 					if (t->recipes.n == 0)
 						instdefaultrule(&gs, t, &targetctx);
 				}

@@ -19,11 +19,11 @@ seeddefaults(struct Env *env, const struct DefaultVar *vars)
 	size_t i;
 
 	for (i = 0; vars[i].name; i++)
-		envsetvar(env, vars[i].name, xstrdup(vars[i].val), 1, ORIGIN_DEFAULT, 0);
+		envsetvar(env, vars[i].name, xstrdup(vars[i].val), 0, ORIGIN_DEFAULT, 0);
 }
 
-/* rules shared by all dialects except the .c.o rule, which differs */
-#define IMPRULES_COMMON \
+/* posix default inference rules in both 08 and 24 */
+#define IMPRULES_POSIX_COMMON \
 	".c:\n" \
 	"\t$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<\n" \
 	".sh:\n" \
@@ -49,7 +49,7 @@ seeddefaults(struct Env *env, const struct DefaultVar *vars)
 /* posix 2008 includes fortran; posix 2024 dropped it */
 #define IMPRULES_POSIX_2008 \
 	".SUFFIXES: .o .c .f .y .l .sh\n" \
-	IMPRULES_COMMON \
+	IMPRULES_POSIX_COMMON \
 	".f:\n" \
 	"\t$(FC) $(FFLAGS) $(LDFLAGS) -o $@ $<\n" \
 	".c.o:\n" \
@@ -59,73 +59,92 @@ seeddefaults(struct Env *env, const struct DefaultVar *vars)
 
 #define IMPRULES_POSIX_2024 \
 	".SUFFIXES: .o .c .y .l .sh\n" \
-	IMPRULES_COMMON \
+	IMPRULES_POSIX_COMMON \
 	".c.o:\n" \
 	"\t$(CC) $(CFLAGS) -c $<\n"
 
 #define IMPRULES_GNU \
 	".SUFFIXES: .o .c .f .y .l .sh\n" \
-	IMPRULES_COMMON \
+	".c:\n" \
+	"\t$(LINK.c) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	".sh:\n" \
+	"\tcp $< $@\n" \
+	"\tchmod a+x $@\n" \
+	".y.o:\n" \
+	"\t$(YACC.y) $<\n" \
+	"\t$(COMPILE.c) y.tab.c\n" \
+	"\trm -f y.tab.c\n" \
+	"\tmv y.tab.o $@\n" \
+	".l.o:\n" \
+	"\t$(LEX.l) $<\n" \
+	"\t$(COMPILE.c) lex.yy.c\n" \
+	"\trm -f lex.yy.c\n" \
+	"\tmv lex.yy.o $@\n" \
+	".y.c:\n" \
+	"\t$(YACC.y) $<\n" \
+	"\tmv y.tab.c $@\n" \
+	".l.c:\n" \
+	"\t$(LEX.l) $< > $@\n" \
 	".f:\n" \
-	"\t$(FC) $(FFLAGS) $(LDFLAGS) -o $@ $<\n" \
+	"\t$(LINK.f) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	".c.o:\n" \
-	"\t$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<\n" \
+	"\t$(COMPILE.c) $(OUTPUT_OPTION) $<\n" \
 	".f.o:\n" \
-	"\t$(FC) $(FFLAGS) -c -o $@ $<\n"
+	"\t$(COMPILE.f) $(OUTPUT_OPTION) $<\n"
 
 #define IMPPATRULES_GNU \
 	"%: %.o\n" \
-	"\t$(CC) $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"\t$(LINK.o) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	"%: %.c\n" \
-	"\t$(CC) $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"\t$(LINK.c) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	"%.o: %.c\n" \
-	"\t$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<\n" \
+	"\t$(COMPILE.c) $(OUTPUT_OPTION) $<\n" \
 	"%: %.cc\n" \
-	"\t$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"\t$(LINK.cc) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	"%.o: %.cc\n" \
-	"\t$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<\n" \
+	"\t$(COMPILE.cc) $(OUTPUT_OPTION) $<\n" \
 	"%: %.C\n" \
-	"\t$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"\t$(LINK.C) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	"%.o: %.C\n" \
-	"\t$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<\n" \
+	"\t$(COMPILE.C) $(OUTPUT_OPTION) $<\n" \
 	"%: %.cpp\n" \
-	"\t$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"\t$(LINK.cpp) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	"%.o: %.cpp\n" \
-	"\t$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<\n" \
+	"\t$(COMPILE.cpp) $(OUTPUT_OPTION) $<\n" \
 	"%: %.p\n" \
-	"\t$(FC) $(FFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"\t$(LINK.p) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	"%.o: %.p\n" \
-	"\t$(FC) $(FFLAGS) -c -o $@ $<\n" \
+	"\t$(COMPILE.p) $(OUTPUT_OPTION) $<\n" \
 	"%: %.f\n" \
-	"\t$(FC) $(FFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"\t$(LINK.f) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	"%.o: %.f\n" \
-	"\t$(FC) $(FFLAGS) -c -o $@ $<\n" \
+	"\t$(COMPILE.f) $(OUTPUT_OPTION) $<\n" \
 	"%: %.F\n" \
-	"\t$(FC) $(FFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"\t$(LINK.F) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	"%.o: %.F\n" \
-	"\t$(FC) $(CPPFLAGS) $(FFLAGS) -c -o $@ $<\n" \
+	"\t$(COMPILE.F) $(OUTPUT_OPTION) $<\n" \
 	"%.f: %.F\n" \
-	"\t$(FC) $(CPPFLAGS) $(FFLAGS) -o $@ -c $<\n" \
+	"\t$(PREPROCESS.F) $(OUTPUT_OPTION) $<\n" \
 	"%: %.m\n" \
-	"\t$(OBJC) $(OBJCFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"\t$(LINK.m) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	"%.o: %.m\n" \
-	"\t$(OBJC) $(CPPFLAGS) $(OBJCFLAGS) -c -o $@ $<\n" \
+	"\t$(COMPILE.m) $(OUTPUT_OPTION) $<\n" \
 	"%: %.r\n" \
-	"\t$(FC) $(FFLAGS) $(RFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"\t$(LINK.r) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	"%.o: %.r\n" \
-	"\t$(FC) $(FFLAGS) $(RFLAGS) -c -o $@ $<\n" \
+	"\t$(COMPILE.r) $(OUTPUT_OPTION) $<\n" \
 	"%.f: %.r\n" \
-	"\t$(FC) $(FFLAGS) $(RFLAGS) -F $< > $@\n" \
+	"\t$(PREPROCESS.r) $(OUTPUT_OPTION) $<\n" \
 	"%: %.s\n" \
-	"\t$(AS) $(ASFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"\t$(LINK.s) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	"%.o: %.s\n" \
-	"\t$(AS) $(ASFLAGS) -o $@ $<\n" \
+	"\t$(COMPILE.s) -o $@ $<\n" \
 	"%: %.S\n" \
-	"\t$(CC) $(ASFLAGS) $(CPPFLAGS) $(LDFLAGS) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
+	"\t$(LINK.S) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	"%.o: %.S\n" \
-	"\t$(CC) $(ASFLAGS) $(CPPFLAGS) -c -o $@ $<\n" \
+	"\t$(COMPILE.S) -o $@ $<\n" \
 	"%.s: %.S\n" \
-	"\t$(CC) $(ASFLAGS) $(CPPFLAGS) -E $< > $@\n"
+	"\t$(PREPROCESS.S) $< > $@\n"
 
 static int
 loadimprules(struct SufRules *rules, const char *src)
@@ -146,7 +165,7 @@ loadimprules(struct SufRules *rules, const char *src)
 			addsufs(&rules->active, &node->data.rule.prereqs);
 			continue;
 		}
-		(void)collectsufrule(rules, &node->data.rule);
+		(void)collectsufrule(rules, &node->data.rule, 1);
 	}
 	freeast(&ast);
 	return 0;
@@ -208,6 +227,8 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 		{"CPP", "$(CC) -E"},
 		{"FC", "fort77"},
 		{"FFLAGS", ""},
+		{"PC", "pc"},
+		{"OBJC", "cc"},
 		{"AR", "ar"},
 		{"ARFLAGS", "-rv"},
 		{"RANLIB", "ranlib"},
@@ -216,6 +237,35 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 		{"GFLAGS", ""},
 		{"LD", "ld"},
 		{"LDFLAGS", ""},
+		{"OUTPUT_OPTION", "-o $@"},
+		{"COMPILE.c", "$(CC) $(CFLAGS) $(CPPFLAGS) $(TARGET_ARCH) -c"},
+		{"LINK.c", "$(CC) $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) $(TARGET_ARCH)"},
+		{"COMPILE.cc", "$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(TARGET_ARCH) -c"},
+		{"LINK.cc", "$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(LDFLAGS) $(TARGET_ARCH)"},
+		{"COMPILE.C", "$(COMPILE.cc)"},
+		{"LINK.C", "$(LINK.cc)"},
+		{"COMPILE.cpp", "$(COMPILE.cc)"},
+		{"LINK.cpp", "$(LINK.cc)"},
+		{"COMPILE.p", "$(PC) $(PFLAGS) $(CPPFLAGS) $(TARGET_ARCH) -c"},
+		{"LINK.p", "$(PC) $(PFLAGS) $(CPPFLAGS) $(LDFLAGS) $(TARGET_ARCH)"},
+		{"COMPILE.f", "$(FC) $(FFLAGS) $(TARGET_ARCH) -c"},
+		{"LINK.f", "$(FC) $(FFLAGS) $(LDFLAGS) $(TARGET_ARCH)"},
+		{"COMPILE.F", "$(FC) $(FFLAGS) $(CPPFLAGS) $(TARGET_ARCH) -c"},
+		{"LINK.F", "$(FC) $(FFLAGS) $(CPPFLAGS) $(LDFLAGS) $(TARGET_ARCH)"},
+		{"PREPROCESS.F", "$(FC) $(FFLAGS) $(CPPFLAGS) $(TARGET_ARCH) -F"},
+		{"COMPILE.m", "$(OBJC) $(OBJCFLAGS) $(CPPFLAGS) $(TARGET_ARCH) -c"},
+		{"LINK.m", "$(OBJC) $(OBJCFLAGS) $(CPPFLAGS) $(LDFLAGS) $(TARGET_ARCH)"},
+		{"COMPILE.r", "$(FC) $(FFLAGS) $(RFLAGS) $(TARGET_ARCH) -c"},
+		{"LINK.r", "$(FC) $(FFLAGS) $(RFLAGS) $(LDFLAGS) $(TARGET_ARCH)"},
+		{"PREPROCESS.r", "$(FC) $(FFLAGS) $(RFLAGS) $(TARGET_ARCH) -F"},
+		{"COMPILE.s", "$(AS) $(ASFLAGS) $(TARGET_MACH)"},
+		{"LINK.s", "$(CC) $(ASFLAGS) $(LDFLAGS) $(TARGET_MACH)"},
+		{"COMPILE.S", "$(CC) $(ASFLAGS) $(CPPFLAGS) $(TARGET_MACH) -c"},
+		{"LINK.S", "$(CC) $(ASFLAGS) $(CPPFLAGS) $(LDFLAGS) $(TARGET_MACH)"},
+		{"PREPROCESS.S", "$(CPP) $(CPPFLAGS)"},
+		{"LINK.o", "$(CC) $(LDFLAGS) $(TARGET_ARCH)"},
+		{"LEX.l", "$(LEX) $(LFLAGS) -t"},
+		{"YACC.y", "$(YACC) $(YFLAGS)"},
 		{"LEX", "lex"},
 		{"LFLAGS", ""},
 		{"SCCSFLAGS", ""},
@@ -235,11 +285,18 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 	if (mode == MODE_POSIX_2024) {
 		seeddefaults(env, posix);
 		seeddefaults(env, posix2024);
-	} else if (mode == MODE_POSIX_2008 || isposix) {
+	} else if (mode == MODE_POSIX_2008) {
 		seeddefaults(env, posix);
 		seeddefaults(env, posix2008);
 	} else {
 		seeddefaults(env, gnu);
+		if (isposix) {
+			/* GNU make keeps the whole gnu variable set under .POSIX
+			 * then replaces only defaults for variables specifically specified
+			 * by posix */
+			seeddefaults(env, posix);
+			seeddefaults(env, posix2008);
+		}
 		cwd = getcwddup();
 		/*TODO: do this properly, this only expands at evaluation time,
 		 * unsure about behaviour under directory change condition or
@@ -265,13 +322,13 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 }
 
 void
-imprules(struct SufRules *rules, int posix, enum ShinMode mode)
+imprules(struct SufRules *rules, enum ShinMode mode)
 {
 	const char *src;
 
 	if (mode == MODE_POSIX_2024)
 		src = IMPRULES_POSIX_2024;
-	else if (mode == MODE_POSIX_2008 || posix)
+	else if (mode == MODE_POSIX_2008)
 		src = IMPRULES_POSIX_2008;
 	else
 		src = IMPRULES_GNU;

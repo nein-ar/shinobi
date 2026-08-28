@@ -1,0 +1,9 @@
+OBJ_DIR = ./obj
+
+all: $(OBJ_DIR)/x.o
+
+$(OBJ_DIR):
+	mkdir -p $@
+
+$(OBJ_DIR)/%.o: %.c | $(OBJ_DIR)
+	cp $< $@

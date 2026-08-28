@@ -1,0 +1,2 @@
+mkdir -p ./obj
+cp x.c ./obj/x.o

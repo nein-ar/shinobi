@@ -1,0 +1,7 @@
+COMPILE.c = custom-compile
+OUTPUT_OPTION = custom-output
+LINK.o = custom-link
+LOADLIBES = custom-loadlibs
+LDLIBS = custom-ldlibs
+
+program: program.o
