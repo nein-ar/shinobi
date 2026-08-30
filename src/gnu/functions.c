@@ -1279,7 +1279,13 @@ fncall(struct EvalCtx *ctx, const char *args)
 
 	v = findvar(ctx->env, name);
 	if (v) {
-		val = expandstr(ctx, v->val);
+		char *body;
+
+		/* The function body may use $(eval ...) to replace its own variable,
+		 * so we make a private copy before expanding */
+		body = xstrdup(v->val);
+		val = expandstr(ctx, body);
+		free(body);
 	} else {
 		size_t need, pos;
 		char *inv;

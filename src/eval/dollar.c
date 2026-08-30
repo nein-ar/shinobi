@@ -371,7 +371,11 @@ expandvarref(struct EvalCtx *ctx, const char *s, size_t n)
 		return xstrdup("");
 	if (v->simple)
 		return xstrdup(v->val);
-	val = expandstr(ctx, v->val);
+	/* expansion could be $(eval ...) and replace this var, freeing its
+	 * current value so keep the input alive for the whole expansion */
+	raw = xstrdup(v->val);
+	val = expandstr(ctx, raw);
+	free(raw);
 	return val;
 }
 
@@ -400,7 +404,11 @@ expandsubstref(struct EvalCtx *ctx, const char *s, size_t colon, size_t eq, size
 	base = 0;
 	auto_name = 0;
 	if (v) {
-		base = expandstr(ctx, v->val);
+		char *rawval;
+
+		rawval = xstrdup(v->val);
+		base = expandstr(ctx, rawval);
+		free(rawval);
 	} else if (name[0] && name[1] == 0) {
 		/* we handle some substitution refs on automatic vars like $(@:.o=.c). */
 		switch (name[0]) {

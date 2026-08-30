@@ -103,7 +103,8 @@ exportenv(const struct Target *t)
 		quoted = shellquote(t->env.v[i].val);
 		nname = strlen(t->env.v[i].name);
 		nquoted = strlen(quoted);
-		need = len + nname + nquoted + 10;
+		/* "export " + name + '=' + value + "; " + nul. */
+		need = len + 7 + nname + 1 + nquoted + 2 + 1;
 		if (need > cap) {
 			while (cap < need)
 				cap *= 2;

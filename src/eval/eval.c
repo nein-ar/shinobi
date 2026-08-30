@@ -645,15 +645,31 @@ int
 evalsnippet(struct EvalCtx *ctx, const char *path, const char *src)
 {
 	struct Ast ast;
+	struct RuleSet scratch;
 	const char *saved_path;
+	struct RuleSet *saved_out;
 	int rc;
 
 	if (parse(path, src, &ast, ctx->mode) < 0)
 		return -1;
+	/* recipe and graph expansion contexts do have an env but no mutable
+	 * ruleset because the graph has already been constructed by then.
+	 * give late evals a termporary ruleset for any new statements produced but 
+	 * still apply assignments immediately */
+	saved_out = ctx->out;
+	if (!ctx->out) {
+		memset(&scratch, 0, sizeof(scratch));
+		scratch.export_all = ctx->export_all;
+		ctx->out = &scratch;
+	}
 	saved_path = ctx->cur_path;
 	ctx->cur_path = path;
 	rc = evalnodes((const struct NodeList *)&ast, ctx->out, ctx);
 	ctx->cur_path = saved_path;
+	if (!saved_out) {
+		freeruleset(&scratch);
+		ctx->out = 0;
+	}
 	freeast(&ast);
 	return rc;
 }
