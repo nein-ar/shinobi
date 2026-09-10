@@ -108,6 +108,7 @@ char *fnvalue(struct EvalCtx *ctx, const char *args);
 char *fnnotdir(const char *names);
 char *fndir(const char *names);
 char *fnbasename(const char *names);
+char *fnsuffix(const char *names);
 char *fnsubst(const char *from, const char *to, const char *text);
 char *fnpatsubst(const char *pattern, const char *replacement, const char *text);
 char *fnif(const char *cond, const char *then, const char *otherwise);

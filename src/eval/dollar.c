@@ -541,6 +541,7 @@ static const struct func funcs[] = {
     {"notdir",     FNEXP1, {.f1 = fnnotdir}},
     {"dir",        FNEXP1, {.f1 = fndir}},
     {"basename",   FNEXP1, {.f1 = fnbasename}},
+    {"suffix",     FNEXP1, {.f1 = fnsuffix}},
     {"filter-out", FNEXP2, {.f2 = fnfilterout}},
     {"filter",     FNEXP2, {.f2 = fnfilter}},
     {"findstring", FNEXP2, {.f2 = fnfindstring}},

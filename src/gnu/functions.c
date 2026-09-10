@@ -754,6 +754,42 @@ fndir(const char *names)
 	return out;
 }
 
+/* the extension of each word, dot included; a word with none gives nothing */
+char *
+fnsuffix(const char *names)
+{
+	size_t i, j, k, len;
+	const char *dot;
+	char *out;
+
+	out = xmalloc(strlen(names) + 1);
+	len = 0;
+	for (i = 0; names[i];) {
+		while (names[i] && isspace((unsigned char)names[i]))
+			i++;
+		if (!names[i])
+			break;
+		for (j = i; names[j] && !isspace((unsigned char)names[j]); j++)
+			;
+		dot = 0;
+		for (k = i; k < j; k++) {
+			if (names[k] == '/')
+				dot = 0;
+			else if (names[k] == '.')
+				dot = names + k;
+		}
+		if (dot) {
+			if (len)
+				out[len++] = ' ';
+			memcpy(out + len, dot, (size_t)(names + j - dot));
+			len += (size_t)(names + j - dot);
+		}
+		i = j;
+	}
+	out[len] = 0;
+	return out;
+}
+
 char *
 fnbasename(const char *names)
 {
