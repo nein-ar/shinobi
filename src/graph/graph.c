@@ -50,7 +50,7 @@ seedsufs(struct SufRules *rules, const struct RuleNode *rule)
 		free(from);
 		return;
 	}
-	if (!issuf(rule->targets.v[0], &from, &to))
+	if (!issuf(0, rule->targets.v[0], &from, &to))
 		return;
 	{
 		char *tmp[2];

@@ -379,7 +379,7 @@ issufruletargets(const struct RuleNode *rule)
 			free(a);
 			continue;
 		}
-		if (issuf(rule->targets.v[i], &a, &b)) {
+		if (issuf(0, rule->targets.v[i], &a, &b)) {
 			free(a);
 			free(b);
 			continue;
