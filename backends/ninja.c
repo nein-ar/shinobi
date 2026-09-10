@@ -230,42 +230,6 @@ wanteddefault(const struct Graph *graph, const char *prefix)
 }
 
 static int
-emitgraphsub(const struct Graph *graph, size_t idx)
-{
-	size_t i;
-	int saw_conflict, saw_wanted;
-
-	saw_conflict = 0;
-	saw_wanted = 0;
-	for (i = 0; i < graph->nsubs; i++) {
-		if (i == idx)
-			continue;
-		if (strcmp(graph->subs[i].prefix, graph->subs[idx].prefix) != 0)
-			continue;
-		saw_conflict = 1;
-		if (graph->subs[i].wanted)
-			saw_wanted = 1;
-	}
-	if (!saw_conflict)
-		return 1;
-	if (graph->subs[idx].wanted) {
-		for (i = 0; i < idx; i++) {
-			if (strcmp(graph->subs[i].prefix, graph->subs[idx].prefix) == 0 &&
-			    graph->subs[i].wanted)
-				return 0;
-		}
-		return 1;
-	}
-	if (saw_wanted)
-		return 0;
-	for (i = 0; i < idx; i++) {
-		if (strcmp(graph->subs[i].prefix, graph->subs[idx].prefix) == 0)
-			return 0;
-	}
-	return 1;
-}
-
-static int
 genninjafile(const struct Graph *graph, const char *path, const char *prefix, int root)
 {
 	FILE *fp;
@@ -276,7 +240,7 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	char *escaped;
 
 	for (i = 0; i < graph->nsubs; i++) {
-		if (!emitgraphsub(graph, i))
+		if (!usesub(graph, i))
 			continue;
 		char *childpath;
 
@@ -298,12 +262,12 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	rules = 0;
 	nrules = 0;
 	for (i = 0; i < graph->nsubs; i++) {
-		if (!emitgraphsub(graph, i))
+		if (!usesub(graph, i))
 			continue;
 		fprintf(fp, "subninja %s/build.ninja\n", graph->subs[i].prefix);
 	}
 	for (i = 0; i < graph->nsubs; i++) {
-		if (emitgraphsub(graph, i)) {
+		if (usesub(graph, i)) {
 			fputc('\n', fp);
 			break;
 		}

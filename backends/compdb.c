@@ -50,7 +50,7 @@ static int
 issource(const char *path)
 {
 	static const char *const exts[] = {
-	    ".c", ".cc", ".cpp", ".cxx", ".c++", ".m", ".mm", 0};
+	    ".c", ".cc", ".C", ".cpp", ".cxx", ".c++", ".m", ".mm", 0};
 	size_t i;
 
 	for (i = 0; exts[i]; i++) {
@@ -61,61 +61,150 @@ issource(const char *path)
 }
 
 static int
-iscompile(const struct Target *t)
+argboundary(char c)
 {
-	const char *src;
+	return c == 0 || c == ' ' || c == '\t' || c == '\n' || c == ';' || c == '&' || c == '|' ||
+	       c == '(' || c == ')' || c == '\'' || c == '"';
+}
 
-	if (t->recipes.n != 1 || totalprereqs(t) != 1)
-		return 0;
-	src = firstprereq(t);
-	if (!src || !issource(src))
-		return 0;
-	if (strstr(t->recipes.v[0].body, " -c ") || strstr(t->recipes.v[0].body, "\t-c ") ||
-	    strstr(t->recipes.v[0].body, " -c\t") || hassuffix(t->recipes.v[0].body, " -c"))
-		return 1;
-	return strstr(t->recipes.v[0].body, "$<") != 0;
+static int
+hasarg(const char *command, const char *arg)
+{
+	size_t n;
+	const char *p;
+
+	n = strlen(arg);
+	for (p = command; (p = strstr(p, arg)) != 0; p++) {
+		if ((p == command || argboundary(p[-1])) && argboundary(p[n]))
+			return 1;
+	}
+	return 0;
+}
+
+static int
+findcompile(const struct Target *t, const char **source, const char **command)
+{
+	size_t i, j, nowner, nprereqs;
+
+	for (i = 0; i < t->recipes.n; i++) {
+		const char *body, *fallback;
+
+		body = t->recipes.v[i].body;
+		if (!hasarg(body, "-c"))
+			continue;
+		fallback = 0;
+		nowner = t->owner ? strlen(t->owner) : 0;
+		nprereqs = t->impprereqs.n + t->prereqs.n;
+		for (j = 0; j < nprereqs; j++) {
+			const char *p, *local;
+
+			p = j < t->impprereqs.n ? t->impprereqs.v[j] :
+			                                 t->prereqs.v[j - t->impprereqs.n];
+			if (!issource(p))
+				continue;
+			if (!fallback)
+				fallback = p;
+			local = nowner && strncmp(p, t->owner, nowner) == 0 && p[nowner] == '/'
+			            ? p + nowner + 1 : p;
+			if (hasarg(body, local)) {
+				fallback = p;
+				break;
+			}
+		}
+		if (fallback) {
+			*source = fallback;
+			*command = body;
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static char *
+fullpath(const char *cwd, const char *path)
+{
+	char *joined, *normalized;
+
+	joined = joinpath(cwd, path);
+	normalized = normpath(joined);
+	free(joined);
+	return normalized;
+}
+
+static void
+emitgraph(FILE *fp, const struct Graph *graph, const char *prefix, const char *cwd, int *first)
+{
+	size_t i;
+
+	for (i = 0; i < graph->n; i++) {
+		const struct Target *t;
+		const char *command, *source;
+		char *directory, *file, *output;
+		size_t nowner;
+
+		t = &graph->v[i];
+		if (!targetownedby(t, prefix))
+			continue;
+		if (!findcompile(t, &source, &command))
+			continue;
+		directory = fullpath(cwd, t->owner ? t->owner : "");
+		file = fullpath(cwd, source);
+		output = fullpath(cwd, t->name);
+		nowner = t->owner ? strlen(t->owner) : 0;
+		if (nowner && strncmp(command, "cd ", 3) == 0 &&
+		    strncmp(command + 3, t->owner, nowner) == 0 &&
+		    strncmp(command + 3 + nowner, " && ", 4) == 0)
+			command += 3 + nowner + 4;
+		if (!*first)
+			fprintf(fp, ",\n");
+		*first = 0;
+		fprintf(fp, "  {\n");
+		fprintf(fp, "    \"directory\": \"");
+		emitjson(fp, directory);
+		fprintf(fp, "\",\n");
+		fprintf(fp, "    \"command\": \"");
+		emitjson(fp, command);
+		fprintf(fp, "\",\n");
+		fprintf(fp, "    \"file\": \"");
+		emitjson(fp, file);
+		fprintf(fp, "\",\n");
+		fprintf(fp, "    \"output\": \"");
+		emitjson(fp, output);
+		fprintf(fp, "\"\n");
+		fprintf(fp, "  }");
+		free(directory);
+		free(file);
+		free(output);
+	}
+	for (i = 0; i < graph->nsubs; i++) {
+		if (usesub(graph, i))
+			emitgraph(fp, &graph->subs[i].graph, graph->subs[i].prefix, cwd, first);
+	}
 }
 
 int
 gencompdb(const struct Graph *graph, const char *path)
 {
 	FILE *fp;
-	size_t i;
-	int first;
-	char cwd[4096];
+	int first, failed;
+	char *cwd;
 
 	fp = fopen(path, "w");
 	if (!fp)
 		return -1;
-	if (!getcwd(cwd, sizeof(cwd))) {
+	cwd = getcwddup();
+	if (!cwd) {
 		fclose(fp);
 		return -1;
 	}
 
 	fprintf(fp, "[\n");
 	first = 1;
-	for (i = 0; i < graph->n; i++) {
-		if (!iscompile(&graph->v[i]))
-			continue;
-		if (!first)
-			fprintf(fp, ",\n");
-		first = 0;
-		fprintf(fp, "  {\n");
-		fprintf(fp, "    \"directory\": \"");
-		emitjson(fp, cwd);
-		fprintf(fp, "\",\n");
-		fprintf(fp, "    \"command\": \"");
-		emitjson(fp, graph->v[i].recipes.v[0].body);
-		fprintf(fp, "\",\n");
-		fprintf(fp, "    \"file\": \"");
-		emitjson(fp, firstprereq(&graph->v[i]));
-		fprintf(fp, "\",\n");
-		fprintf(fp, "    \"output\": \"");
-		emitjson(fp, graph->v[i].name);
-		fprintf(fp, "\"\n");
-		fprintf(fp, "  }");
-	}
+	emitgraph(fp, graph, 0, cwd, &first);
 	fprintf(fp, "\n]\n");
-	fclose(fp);
-	return 0;
+	failed = ferror(fp);
+	free(cwd);
+	if (fclose(fp) != 0)
+		failed = 1;
+	return failed ? -1 : 0;
 }

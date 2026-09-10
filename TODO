@@ -31,3 +31,4 @@ special vars
 other
  performance, performance, performance. less string ops, better memory model
  write more tests, observe behaviour other suites don't
+ there are some auto var differences between posix08/24/gnu and we also arent handling $? correctly

@@ -513,6 +513,36 @@ targetownedby(const struct Target *t, const char *owner)
 	return t->owner && strcmp(t->owner, owner) == 0;
 }
 
+int
+usesub(const struct Graph *graph, size_t idx)
+{
+	size_t i;
+	int conflict, wanted;
+
+	conflict = wanted = 0;
+	for (i = 0; i < graph->nsubs; i++) {
+		if (i == idx || strcmp(graph->subs[i].prefix, graph->subs[idx].prefix) != 0)
+			continue;
+		conflict = 1;
+		wanted |= graph->subs[i].wanted;
+	}
+	if (!conflict)
+		return 1;
+	if (graph->subs[idx].wanted) {
+		for (i = 0; i < idx; i++)
+			if (strcmp(graph->subs[i].prefix, graph->subs[idx].prefix) == 0 &&
+			    graph->subs[i].wanted)
+				return 0;
+		return 1;
+	}
+	if (wanted)
+		return 0;
+	for (i = 0; i < idx; i++)
+		if (strcmp(graph->subs[i].prefix, graph->subs[idx].prefix) == 0)
+			return 0;
+	return 1;
+}
+
 const struct Target *
 defaulttarget(const struct Graph *graph, const char *owner)
 {

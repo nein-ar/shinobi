@@ -57,6 +57,7 @@ char *joinstrs(const struct StrList *list, const char *sep);
 void addstr(struct StrList *list, const char *s);
 int hasword(const struct StrList *list, const char *word);
 int targetownedby(const struct Target *t, const char *owner);
+int usesub(const struct Graph *graph, size_t idx);
 const struct Target *defaulttarget(const struct Graph *graph, const char *owner);
 void addnode(struct NodeList *list, struct Node node);
 void splitwords(struct StrList *out, const char *s, size_t n);
