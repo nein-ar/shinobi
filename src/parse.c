@@ -90,7 +90,7 @@ parseerr(const struct PreLine *line, const char *msg, const char *detail)
 
 
 static const char *const unsupported_kws[] = {
-    "vpath", "private", "load", 0};
+    "private", "load", 0};
 
 static char *
 trimdup(const char *s, size_t n)
@@ -1140,6 +1140,15 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 	    haskw(trim, "ifdef") || haskw(trim, "ifndef") ||
 	    haskw(trim, "else") || haskw(trim, "endif")) {
 		state = parsecond(line, trim);
+		free(trim);
+		return state;
+	}
+	if (haskw(trim, "vpath")) {
+		memset(&state, 0, sizeof(state));
+		state.kind = NODE_VPATH;
+		state.loc.line0 = line->line0;
+		state.loc.line1 = line->line1;
+		state.data.raw.text = astdup(trim + 5, strlen(trim + 5));
 		free(trim);
 		return state;
 	}

@@ -11,9 +11,17 @@ struct PatRule {
 	int builtin;
 };
 
+/* a vpath directive: names matching pattern are looked for in dirs when they are not here */
+struct VPath {
+	char *pattern;
+	struct StrList dirs;
+};
+
 struct PatRules {
 	struct PatRule *v;
 	size_t n;
+	struct VPath *vpath;
+	size_t nvpath;
 };
 
 int ispat(const char *s);
@@ -24,5 +32,8 @@ char *patexpandstem(const char *s, const char *stem);
 void collectpat(struct PatRules *rules, const struct RuleNode *rule, int builtin);
 int instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct EvalCtx *ctx, int allow_builtin);
 void freepatrule(struct PatRules *rules);
+void addvpaths(struct PatRules *rules, const struct StrList *directives);
+/* name as it is found through vpath, else name itself; the result is the caller's */
+char *vpathfind(const struct PatRules *rules, const char *name);
 
 #endif

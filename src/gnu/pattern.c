@@ -126,12 +126,89 @@ collectpat(struct PatRules *rules, const struct RuleNode *rule, int builtin)
 	}
 }
 
+/* "pattern dir:dir", "pattern" to forget its dirs, nothing to forget all */
+void
+addvpaths(struct PatRules *rules, const struct StrList *directives)
+{
+	size_t i, j, k;
+
+	for (i = 0; i < directives->n; i++) {
+		struct StrList words;
+		struct VPath *vp;
+		char *line;
+
+		memset(&words, 0, sizeof(words));
+		line = xstrdup(directives->v[i]);
+		for (j = 0; line[j]; j++)
+			if (line[j] == ':')
+				line[j] = ' ';
+		splitwords(&words, line, strlen(line));
+		free(line);
+		if (words.n == 0) {
+			for (j = 0; j < rules->nvpath; j++) {
+				free(rules->vpath[j].pattern);
+				freestrs(&rules->vpath[j].dirs);
+			}
+			rules->nvpath = 0;
+		} else if (words.n == 1) {
+			for (j = 0; j < rules->nvpath; j++) {
+				if (strcmp(rules->vpath[j].pattern, words.v[0]))
+					continue;
+				free(rules->vpath[j].pattern);
+				freestrs(&rules->vpath[j].dirs);
+				memmove(rules->vpath + j, rules->vpath + j + 1,
+				        (rules->nvpath - j - 1) * sizeof(rules->vpath[0]));
+				rules->nvpath--;
+				j--;
+			}
+		} else {
+			rules->vpath = xrealloc(rules->vpath, (rules->nvpath + 1) * sizeof(rules->vpath[0]));
+			vp = &rules->vpath[rules->nvpath++];
+			memset(vp, 0, sizeof(*vp));
+			vp->pattern = xstrdup(words.v[0]);
+			for (k = 1; k < words.n; k++)
+				addstr(&vp->dirs, words.v[k]);
+		}
+		freestrs(&words);
+	}
+}
+
+/* a name that exists here is used as it is, as make does: vpath is for what is not */
+char *
+vpathfind(const struct PatRules *rules, const char *name)
+{
+	size_t i, j;
+
+	if (!rules || !rules->nvpath || access(name, F_OK) == 0)
+		return xstrdup(name);
+	for (i = 0; i < rules->nvpath; i++) {
+		const struct VPath *vp = &rules->vpath[i];
+
+		if (strcmp(vp->pattern, name) && !patmatches(vp->pattern, name))
+			continue;
+		for (j = 0; j < vp->dirs.n; j++) {
+			char *path;
+
+			path = cat3(vp->dirs.v[j], "/", name);
+			if (access(path, F_OK) == 0)
+				return path;
+			free(path);
+		}
+	}
+	return xstrdup(name);
+}
+
 static int
-pattargetexists(const struct Graph *graph, const char *name)
+pattargetexists(const struct PatRules *rules, const struct Graph *graph, const char *name)
 {
 	const struct Target *t;
+	char *found;
+	int there;
 
-	if (access(name, F_OK) == 0)
+	found = vpathfind(rules, name);
+	there = access(found, F_OK) == 0;
+	free(found);
+	if (there)
 		return 1;
 	t = findctarget(graph, name);
 	if (!t)
@@ -140,7 +217,7 @@ pattargetexists(const struct Graph *graph, const char *name)
 }
 
 static int
-patruleviable(const struct PatRule *rule, const struct Graph *graph,
+patruleviable(const struct PatRules *rules, const struct PatRule *rule, const struct Graph *graph,
               const struct Target *target, const char *stem)
 {
 	size_t i;
@@ -150,7 +227,7 @@ patruleviable(const struct PatRule *rule, const struct Graph *graph,
 		int ok;
 
 		s = patapplystem(rule->prereqs.v[i], stem);
-		ok = pattargetexists(graph, s) || hasword(&target->prereqs, s) ||
+		ok = pattargetexists(rules, graph, s) || hasword(&target->prereqs, s) ||
 		     hasword(&target->order_only, s);
 		free(s);
 		if (!ok)
@@ -172,7 +249,7 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 		stem = patmatchstem(rules->v[i].target, t->name);
 		if (!stem)
 			continue;
-		if (!patruleviable(&rules->v[i], graph, t, stem)) {
+		if (!patruleviable(rules, &rules->v[i], graph, t, stem)) {
 			free(stem);
 			continue;
 		}
@@ -184,7 +261,12 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 			memmove(t->impprereqs.v + np, t->impprereqs.v,
 			        t->impprereqs.n * sizeof(t->impprereqs.v[0]));
 			for (j = 0; j < np; j++)
-				t->impprereqs.v[j] = patapplystem(rules->v[i].prereqs.v[j], stem);
+			{
+				char *want = patapplystem(rules->v[i].prereqs.v[j], stem);
+
+				t->impprereqs.v[j] = vpathfind(rules, want);
+				free(want);
+			}
 			t->impprereqs.n += np;
 		}
 		for (j = 0; j < rules->v[i].order_only.n; j++) {
@@ -234,4 +316,11 @@ freepatrule(struct PatRules *rules)
 	free(rules->v);
 	rules->v = 0;
 	rules->n = 0;
+	for (i = 0; i < rules->nvpath; i++) {
+		free(rules->vpath[i].pattern);
+		freestrs(&rules->vpath[i].dirs);
+	}
+	free(rules->vpath);
+	rules->vpath = 0;
+	rules->nvpath = 0;
 }

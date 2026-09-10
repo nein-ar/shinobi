@@ -560,6 +560,14 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 		}
 		case NODE_COMMENT:
 			break;
+		case NODE_VPATH: {
+			char *exp;
+
+			exp = expandstr(ctx, src->data.raw.text);
+			addstr(&out->vpaths, exp);
+			free(exp);
+			break;
+		}
 		case NODE_INCLUDE:
 			if (evalinclude(ctx, &src->data.include) < 0)
 				return -1;
@@ -776,6 +784,7 @@ freeruleset(struct RuleSet *ruleset)
 	freerules(ruleset->rules, ruleset->nrules);
 	freerecipes(&ruleset->defaultrule);
 	freestrs(&ruleset->phony);
+	freestrs(&ruleset->vpaths);
 	memset(ruleset, 0, sizeof(*ruleset));
 }
 
@@ -792,6 +801,7 @@ freenodes(struct NodeList *list)
 		switch (list->v[i].kind) {
 		case NODE_COMMENT:
 		case NODE_RAW:
+		case NODE_VPATH:
 		case NODE_INCLUDE:
 			break;
 		case NODE_EXPORT:

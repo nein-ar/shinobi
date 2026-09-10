@@ -342,6 +342,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 				addrule(&gs, gs.rules[i].targets.v[k], &gs.rules[i]);
 		}
 	}
+	addvpaths(&gs.patterns, &ruleset->vpaths);
 	if (imppatrules(&gs.patterns, gs.mode) < 0) {
 		free(gs.tas);
 		freepatrule(&gs.patterns);
