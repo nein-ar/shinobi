@@ -304,7 +304,8 @@ testcond(struct EvalCtx *ctx, const struct CondNode *cond)
 	if (cond->kind == COND_IFDEF || cond->kind == COND_IFNDEF) {
 		name = expandstr(ctx, cond->arg1);
 		v = findvar(ctx->env, name);
-		ok = v != 0;
+		/* defined means a value that is not empty, as it stands: nothing is expanded */
+		ok = v && v->val && *v->val;
 		free(name);
 		if (cond->kind == COND_IFNDEF)
 			ok = !ok;
