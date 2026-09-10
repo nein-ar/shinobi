@@ -103,6 +103,8 @@ char *fnjoin(const char *list1, const char *list2);
 char *fnstrip(const char *text);
 char *fnsort(const char *text);
 char *fninfo(struct EvalCtx *ctx, const char *args);
+char *fnwarning(struct EvalCtx *ctx, const char *args);
+char *fnerror(struct EvalCtx *ctx, const char *args);
 char *fnorigin(struct EvalCtx *ctx, const char *args);
 char *fnvalue(struct EvalCtx *ctx, const char *args);
 char *fnnotdir(const char *names);

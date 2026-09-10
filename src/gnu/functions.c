@@ -575,6 +575,34 @@ fninfo(struct EvalCtx *ctx, const char *args)
 	return xstrdup("");
 }
 
+/* the text goes to stderr, with where it came from, and the make goes on */
+char *
+fnwarning(struct EvalCtx *ctx, const char *args)
+{
+	char *text;
+
+	text = expandstr(ctx, args);
+	if (ctx->cur_path)
+		fprintf(stderr, "%s:%d: %s\n", ctx->cur_path, ctx->cur_line, text);
+	else
+		fprintf(stderr, "%s\n", text);
+	free(text);
+	return xstrdup("");
+}
+
+/* the text stops the make: an error is the point of the call */
+char *
+fnerror(struct EvalCtx *ctx, const char *args)
+{
+	char *text;
+
+	text = expandstr(ctx, args);
+	dielikemake(ctx->cur_path, ctx->cur_line, text, 0);
+	ctx->errors++;
+	free(text);
+	return xstrdup("");
+}
+
 char *
 fnorigin(struct EvalCtx *ctx, const char *args)
 {
