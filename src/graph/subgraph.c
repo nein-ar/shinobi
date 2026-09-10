@@ -584,6 +584,78 @@ mergechildgraph(struct SubGraph *parent,
 	return 0;
 }
 
+/* make builds a target's prerequisites before it runs the recipe, so what a
+ * submake in that recipe builds waits on them, except what they need
+ * themselves. a file no recipe makes runs nothing to order */
+static void
+orderafter(struct Graph *graph, const struct StrList *before, const struct StrList *goals)
+{
+	unsigned char *early, *late;
+	size_t i, j, n;
+
+	n = graph->n;
+	if (!before->n || !n)
+		return;
+	early = xmalloc(n);
+	late = xmalloc(n);
+	memset(early, 0, n);
+	memset(late, 0, n);
+	for (i = 0; i < before->n; i++)
+		markreachable(graph, before->v[i], early);
+	for (i = 0; i < goals->n; i++)
+		markreachable(graph, goals->v[i], late);
+	for (i = 0; i < n; i++) {
+		struct Target *t = &graph->v[i];
+
+		if (!late[i] || early[i] || !t->recipes.n)
+			continue;
+		for (j = 0; j < before->n; j++) {
+			if (!hasword(&t->order_only, before->v[j]))
+				addstr(&t->order_only, before->v[j]);
+		}
+	}
+	free(early);
+	free(late);
+}
+
+/* a make of the same makefile in the same directory, automake's
+ * "all: $(BUILT_SOURCES) config.h; $(MAKE) all-am", is its goals in this
+ * graph, ordered as make would. returns 0 when the goals are not all in the
+ * graph or one leads back */
+static int
+inlinesubmake(struct Graph *graph, size_t ti, const char *prefix, const struct StrList *goals)
+{
+	struct StrList names, before;
+	size_t i;
+	int ok;
+
+	memset(&names, 0, sizeof(names));
+	memset(&before, 0, sizeof(before));
+	ok = goals->n > 0;
+	for (i = 0; ok && i < goals->n; i++) {
+		char *name;
+
+		name = rebaseword(prefix, goals->v[i]);
+		addstr(&names, name);
+		free(name);
+		ok = findctarget(graph, names.v[i]) != 0 &&
+		     !goalreaches(graph, names.v[i], graph->v[ti].name);
+	}
+	if (!ok) {
+		freestrs(&names);
+		return 0;
+	}
+	addwords(&before, &graph->v[ti].prereqs);
+	orderafter(graph, &before, &names);
+	for (i = 0; i < names.n; i++) {
+		if (!hasword(&graph->v[ti].prereqs, names.v[i]))
+			addstr(&graph->v[ti].prereqs, names.v[i]);
+	}
+	freestrs(&before);
+	freestrs(&names);
+	return 1;
+}
+
 static int buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack);
 
 static int
@@ -656,8 +728,15 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			addwords(&child.goals, &r->sm.goals);
 			if (strcmp(child.cwd, sg->cwd) == 0 &&
 			    (!child.makefile || strcmp(child.makefile, sg->makefile) == 0)) {
+				int inl;
+
+				inl = !child.assigns.n && !child.envassigns.n && !child.flags.n &&
+				      inlinesubmake(&sg->graph, i, sg->prefix, &child.goals);
 				freesubgraph(&child);
-				k++;
+				if (inl)
+					removerecipe(&sg->graph.v[i].recipes, k);
+				else
+					k++;
 				continue;
 			}
 			rc = buildsubgraph0(&child, stack);
@@ -701,12 +780,21 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 				return -1;
 			}
 			subgraphorder(&child.graph, child.prefix, &prevgoals);
-			if (mergechildgraph(sg, tname, &child, &goals) < 0) {
-				freesubgraph(&child);
-				freestrs(&goals);
-				freestrs(&prevgoals);
-				free(reachable);
-				return -1;
+			{
+				struct StrList before;
+
+				memset(&before, 0, sizeof(before));
+				addwords(&before, &sg->graph.v[i].prereqs);
+				if (mergechildgraph(sg, tname, &child, &goals) < 0) {
+					freestrs(&before);
+					freesubgraph(&child);
+					freestrs(&goals);
+					freestrs(&prevgoals);
+					free(reachable);
+					return -1;
+				}
+				orderafter(&sg->graph, &before, &goals);
+				freestrs(&before);
 			}
 			freestrs(&prevgoals);
 			prevgoals = goals;
