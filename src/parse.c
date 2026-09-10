@@ -90,7 +90,7 @@ parseerr(const struct PreLine *line, const char *msg, const char *detail)
 
 
 static const char *const unsupported_kws[] = {
-    "undefine", "vpath", "private", "load", 0};
+    "vpath", "private", "load", 0};
 
 static char *
 trimdup(const char *s, size_t n)
@@ -923,6 +923,16 @@ parseexport(const struct PreLine *line, const char *s, int exported)
 	return state;
 }
 
+static struct Node
+parseundefine(const struct PreLine *line, const char *s)
+{
+	struct Node state;
+
+	state = parseexport(line, s, 0);
+	state.data.export.undefine = 1;
+	return state;
+}
+
 /* unclassified line, treat as unsupported syntax */
 static struct Node
 parseraw(const struct PreLine *line, const char *s, char recipeprefix)
@@ -1130,6 +1140,15 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 	    haskw(trim, "ifdef") || haskw(trim, "ifndef") ||
 	    haskw(trim, "else") || haskw(trim, "endif")) {
 		state = parsecond(line, trim);
+		free(trim);
+		return state;
+	}
+	if (haskw(trim, "undefine")) {
+		char *rest;
+
+		rest = trimdup(trim + 8, strlen(trim + 8));
+		state = parseundefine(line, rest);
+		free(rest);
 		free(trim);
 		return state;
 	}

@@ -146,6 +146,7 @@ struct RawNode {
 struct ExportNode {
 	int all;
 	int exported;
+	int undefine; /* "undefine NAMES": the names are variables to drop, not to export */
 	struct StrList names;
 };
 

@@ -210,6 +210,34 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 	free(lhs);
 }
 
+/* a dropped variable is empty: ifdef, $(origin) and $(value) all read it as not there */
+static void
+evalundefine(struct EvalCtx *ctx, const struct ExportNode *exp)
+{
+	size_t i, j;
+
+	for (i = 0; i < exp->names.n; i++) {
+		struct StrList names;
+		char *s;
+
+		memset(&names, 0, sizeof(names));
+		s = expandstr(ctx, exp->names.v[i]);
+		splitwords(&names, s, strlen(s));
+		free(s);
+		for (j = 0; j < names.n; j++) {
+			struct Var *v = findvar(ctx->env, names.v[j]);
+
+			if (!v)
+				continue;
+			free(v->val);
+			v->val = xstrdup("");
+			v->simple = 1;
+			v->origin = ORIGIN_DEFAULT;
+		}
+		freestrs(&names);
+	}
+}
+
 static void
 evalexport(struct EvalCtx *ctx, const struct ExportNode *exp)
 {
@@ -574,7 +602,10 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 				ctx->errors++;
 				break;
 			}
-			evalexport(ctx, &src->data.export);
+			if (src->data.export.undefine)
+				evalundefine(ctx, &src->data.export);
+			else
+				evalexport(ctx, &src->data.export);
 			break;
 		case NODE_RULE: {
 			struct StrList exptargets;
