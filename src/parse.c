@@ -90,7 +90,7 @@ parseerr(const struct PreLine *line, const char *msg, const char *detail)
 
 
 static const char *const unsupported_kws[] = {
-    "undefine", "vpath", "private", "load", 0};
+    "private", "load", 0};
 
 static char *
 trimdup(const char *s, size_t n)
@@ -923,6 +923,16 @@ parseexport(const struct PreLine *line, const char *s, int exported)
 	return state;
 }
 
+static struct Node
+parseundefine(const struct PreLine *line, const char *s)
+{
+	struct Node state;
+
+	state = parseexport(line, s, 0);
+	state.data.export.undefine = 1;
+	return state;
+}
+
 /* unclassified line, treat as unsupported syntax */
 static struct Node
 parseraw(const struct PreLine *line, const char *s, char recipeprefix)
@@ -1133,6 +1143,24 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 		free(trim);
 		return state;
 	}
+	if (haskw(trim, "vpath")) {
+		memset(&state, 0, sizeof(state));
+		state.kind = NODE_VPATH;
+		state.loc.line0 = line->line0;
+		state.loc.line1 = line->line1;
+		state.data.raw.text = astdup(trim + 5, strlen(trim + 5));
+		free(trim);
+		return state;
+	}
+	if (haskw(trim, "undefine")) {
+		char *rest;
+
+		rest = trimdup(trim + 8, strlen(trim + 8));
+		state = parseundefine(line, rest);
+		free(rest);
+		free(trim);
+		return state;
+	}
 	if (haskw(trim, "include") || haskw(trim, "-include") || haskw(trim, "sinclude")) {
 		state = parseinclude(line, trim, mode);
 		free(trim);
@@ -1233,6 +1261,8 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 	while (*i < pre->n) {
 		struct PreLine *line;
 		char *trim;
+		size_t kept_idx = 0;
+		int kept = 0;
 
 		line = &pre->v[*i];
 		if (line->isrecipe) {
@@ -1339,11 +1369,17 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 			return -1;
 		if (state.kind == NODE_ASSIGN)
 			updatespecialassign(targets, state.data.assign.lhs, state.data.assign.rhs);
+		// addnode may move out->v, which last_rule points into
+		kept = last_rule && ruleinlist(out, last_rule);
+		if (kept)
+			kept_idx = (size_t)(last_rule - out->v);
 		addnode(out, state);
 		if (state.kind == NODE_RULE)
 			last_rule = &out->v[out->n - 1];
 		else if (state.kind != NODE_BLANK && state.kind != NODE_COMMENT)
 			last_rule = 0;
+		else if (kept)
+			last_rule = &out->v[kept_idx];
 		(*i)++;
 	}
 	if (last_rulep)

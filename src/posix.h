@@ -38,7 +38,7 @@ struct SufRules {
 struct PatRules;
 
 int issinglesuf(const char *s, char **from);
-int issuf(const char *s, char **from, char **to);
+int issuf(const struct SuffixList *list, const char *s, char **from, char **to);
 void seedenv(struct Env *env, int posix, int envoverride, enum ShinMode mode);
 void imprules(struct SufRules *rules, enum ShinMode mode);
 int imppatrules(struct PatRules *rules, enum ShinMode mode);

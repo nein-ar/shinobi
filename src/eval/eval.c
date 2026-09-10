@@ -210,6 +210,34 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 	free(lhs);
 }
 
+/* a dropped variable is empty: ifdef, $(origin) and $(value) all read it as not there */
+static void
+evalundefine(struct EvalCtx *ctx, const struct ExportNode *exp)
+{
+	size_t i, j;
+
+	for (i = 0; i < exp->names.n; i++) {
+		struct StrList names;
+		char *s;
+
+		memset(&names, 0, sizeof(names));
+		s = expandstr(ctx, exp->names.v[i]);
+		splitwords(&names, s, strlen(s));
+		free(s);
+		for (j = 0; j < names.n; j++) {
+			struct Var *v = findvar(ctx->env, names.v[j]);
+
+			if (!v)
+				continue;
+			free(v->val);
+			v->val = xstrdup("");
+			v->simple = 1;
+			v->origin = ORIGIN_DEFAULT;
+		}
+		freestrs(&names);
+	}
+}
+
 static void
 evalexport(struct EvalCtx *ctx, const struct ExportNode *exp)
 {
@@ -276,7 +304,8 @@ testcond(struct EvalCtx *ctx, const struct CondNode *cond)
 	if (cond->kind == COND_IFDEF || cond->kind == COND_IFNDEF) {
 		name = expandstr(ctx, cond->arg1);
 		v = findvar(ctx->env, name);
-		ok = v != 0;
+		/* defined means a value that is not empty, as it stands: nothing is expanded */
+		ok = v && v->val && *v->val;
 		free(name);
 		if (cond->kind == COND_IFNDEF)
 			ok = !ok;
@@ -350,7 +379,7 @@ issufruletargets(const struct RuleNode *rule)
 			free(a);
 			continue;
 		}
-		if (issuf(rule->targets.v[i], &a, &b)) {
+		if (issuf(0, rule->targets.v[i], &a, &b)) {
 			free(a);
 			free(b);
 			continue;
@@ -531,6 +560,14 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 		}
 		case NODE_COMMENT:
 			break;
+		case NODE_VPATH: {
+			char *exp;
+
+			exp = expandstr(ctx, src->data.raw.text);
+			addstr(&out->vpaths, exp);
+			free(exp);
+			break;
+		}
 		case NODE_INCLUDE:
 			if (evalinclude(ctx, &src->data.include) < 0)
 				return -1;
@@ -574,7 +611,10 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 				ctx->errors++;
 				break;
 			}
-			evalexport(ctx, &src->data.export);
+			if (src->data.export.undefine)
+				evalundefine(ctx, &src->data.export);
+			else
+				evalexport(ctx, &src->data.export);
 			break;
 		case NODE_RULE: {
 			struct StrList exptargets;
@@ -744,6 +784,7 @@ freeruleset(struct RuleSet *ruleset)
 	freerules(ruleset->rules, ruleset->nrules);
 	freerecipes(&ruleset->defaultrule);
 	freestrs(&ruleset->phony);
+	freestrs(&ruleset->vpaths);
 	memset(ruleset, 0, sizeof(*ruleset));
 }
 
@@ -760,6 +801,7 @@ freenodes(struct NodeList *list)
 		switch (list->v[i].kind) {
 		case NODE_COMMENT:
 		case NODE_RAW:
+		case NODE_VPATH:
 		case NODE_INCLUDE:
 			break;
 		case NODE_EXPORT:

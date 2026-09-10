@@ -537,10 +537,13 @@ static const struct func funcs[] = {
     {"shell",      FNEXP1, {.f1 = fnshell}},
     {"sort",       FNEXP1, {.f1 = fnsort}},
     {"info",       FNCTX,  {.ctx = fninfo}},
+    {"warning",    FNCTX,  {.ctx = fnwarning}},
+    {"error",      FNCTX,  {.ctx = fnerror}},
     {"origin",     FNCTX,  {.ctx = fnorigin}},
     {"notdir",     FNEXP1, {.f1 = fnnotdir}},
     {"dir",        FNEXP1, {.f1 = fndir}},
     {"basename",   FNEXP1, {.f1 = fnbasename}},
+    {"suffix",     FNEXP1, {.f1 = fnsuffix}},
     {"filter-out", FNEXP2, {.f2 = fnfilterout}},
     {"filter",     FNEXP2, {.f2 = fnfilter}},
     {"findstring", FNEXP2, {.f2 = fnfindstring}},
@@ -578,7 +581,8 @@ funcref(struct EvalCtx *ctx, const char *s, size_t n)
 	for (i = 0; funcs[i].name; i++) {
 		f = &funcs[i];
 		namelen = strlen(f->name);
-		if (n < namelen || memcmp(s, f->name, namelen) != 0)
+		if (n <= namelen || memcmp(s, f->name, namelen) != 0 ||
+		    !isspace((unsigned char)s[namelen]))
 			continue;
 		start = namelen;
 		while (start < n && isspace((unsigned char)s[start]))

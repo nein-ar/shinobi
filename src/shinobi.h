@@ -33,6 +33,7 @@ enum NodeKind {
 	NODE_INCLUDE,
 	NODE_COND,
 	NODE_EXPORT,
+	NODE_VPATH,
 	NODE_RAW,
 };
 
@@ -146,6 +147,7 @@ struct RawNode {
 struct ExportNode {
 	int all;
 	int exported;
+	int undefine; /* "undefine NAMES": the names are variables to drop, not to export */
 	struct StrList names;
 };
 
@@ -195,6 +197,7 @@ struct RuleSet {
 	size_t nrules;
 	struct RecipeList defaultrule;
 	struct StrList phony;
+	struct StrList vpaths; /* each vpath directive as it was written, in order */
 	int export_all;
 	int posix;
 	int envoverride;

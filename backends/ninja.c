@@ -229,6 +229,57 @@ wanteddefault(const struct Graph *graph, const char *prefix)
 	return 0;
 }
 
+/* a sub-makefile may name its parent or a sibling again, as libiconv does,
+ * and samu rejects the same file read twice. emit each one once, root first */
+static char **emitted;
+static size_t nemitted;
+
+static int
+claimsub(const char *prefix)
+{
+	char *norm;
+	size_t i;
+
+	norm = normpath(prefix);
+	for (i = 0; i < nemitted; i++) {
+		if (strcmp(emitted[i], norm) == 0) {
+			free(norm);
+			return 0;
+		}
+	}
+	emitted = xrealloc(emitted, (nemitted + 1) * sizeof(emitted[0]));
+	emitted[nemitted++] = norm;
+	return 1;
+}
+
+/* -lname as a prerequisite is a link flag for the recipe, not a file to build first */
+static int
+isliblink(const char *name)
+{
+	const char *base = strrchr(name, '/');
+
+	base = base ? base + 1 : name;
+	return base[0] == '-' && base[1] == 'l' && base[2];
+}
+
+/* a target is declared once across every build.ninja: the file written first (a sub make) wins */
+static char **declared;
+static size_t ndeclared;
+
+static int
+claimtarget(const char *name)
+{
+	size_t i;
+
+	for (i = 0; i < ndeclared; i++) {
+		if (strcmp(declared[i], name) == 0)
+			return 0;
+	}
+	declared = xrealloc(declared, (ndeclared + 1) * sizeof(declared[0]));
+	declared[ndeclared++] = xstrdup(name);
+	return 1;
+}
+
 static int
 genninjafile(const struct Graph *graph, const char *path, const char *prefix, int root)
 {
@@ -238,9 +289,18 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	struct Rule *rules;
 	size_t nrules;
 	char *escaped;
+	char *skip;
 
+	if (root)
+		claimsub(prefix ? prefix : ".");
+	skip = xmalloc(graph->nsubs + 1);
+	memset(skip, 0, graph->nsubs + 1);
 	for (i = 0; i < graph->nsubs; i++) {
-		if (!usesub(graph, i))
+		if (usesub(graph, i) && !claimsub(graph->subs[i].prefix))
+			skip[i] = 1;
+	}
+	for (i = 0; i < graph->nsubs; i++) {
+		if (!usesub(graph, i) || skip[i])
 			continue;
 		char *childpath;
 
@@ -262,18 +322,20 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	rules = 0;
 	nrules = 0;
 	for (i = 0; i < graph->nsubs; i++) {
-		if (!usesub(graph, i))
+		if (!usesub(graph, i) || skip[i])
 			continue;
 		fprintf(fp, "subninja %s/build.ninja\n", graph->subs[i].prefix);
 	}
 	for (i = 0; i < graph->nsubs; i++) {
-		if (usesub(graph, i)) {
+		if (usesub(graph, i) && !skip[i]) {
 			fputc('\n', fp);
 			break;
 		}
 	}
 	for (i = 0; i < graph->n; i++) {
 		if (!targetownedby(&graph->v[i], prefix))
+			continue;
+		if (!claimtarget(graph->v[i].name))
 			continue;
 		if (graph->v[i].recipes.n > 0) {
 			char *cmd;
@@ -299,11 +361,15 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			if (graph->v[i].phony)
 				fprintf(fp, " __shin_always_build__");
 			for (j = 0; j < graph->v[i].impprereqs.n; j++) {
+				if (isliblink(graph->v[i].impprereqs.v[j]))
+					continue;
 				escaped = escapeninja(graph->v[i].impprereqs.v[j], 1);
 				fprintf(fp, " %s", escaped);
 				free(escaped);
 			}
 			for (j = 0; j < graph->v[i].prereqs.n; j++) {
+				if (isliblink(graph->v[i].prereqs.v[j]))
+					continue;
 				escaped = escapeninja(graph->v[i].prereqs.v[j], 1);
 				fprintf(fp, " %s", escaped);
 				free(escaped);
@@ -331,11 +397,15 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			if (graph->v[i].phony)
 				fprintf(fp, " __shin_always_build__");
 			for (j = 0; j < graph->v[i].impprereqs.n; j++) {
+				if (isliblink(graph->v[i].impprereqs.v[j]))
+					continue;
 				escaped = escapeninja(graph->v[i].impprereqs.v[j], 1);
 				fprintf(fp, " %s", escaped);
 				free(escaped);
 			}
 			for (j = 0; j < graph->v[i].prereqs.n; j++) {
+				if (isliblink(graph->v[i].prereqs.v[j]))
+					continue;
 				escaped = escapeninja(graph->v[i].prereqs.v[j], 1);
 				fprintf(fp, " %s", escaped);
 				free(escaped);
@@ -361,6 +431,7 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	for (i = 0; i < nrules; i++)
 		free(rules[i].cmd);
 	free(rules);
+	free(skip);
 	return 0;
 }
 

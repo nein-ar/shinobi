@@ -1,0 +1,3 @@
+.SUFFIXES: .opt.o .cc
+all: foo.opt.o
+.cc.opt.o: ; @echo compile $< to $@

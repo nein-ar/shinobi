@@ -50,7 +50,7 @@ seedsufs(struct SufRules *rules, const struct RuleNode *rule)
 		free(from);
 		return;
 	}
-	if (!issuf(rule->targets.v[0], &from, &to))
+	if (!issuf(0, rule->targets.v[0], &from, &to))
 		return;
 	{
 		char *tmp[2];
@@ -342,6 +342,28 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 				addrule(&gs, gs.rules[i].targets.v[k], &gs.rules[i]);
 		}
 	}
+	/* the VPATH variable is "vpath % dirs", before any directive */
+	if (gs.mode == MODE_GNU) {
+		struct Var *vp = findvar(&gs.env, "VPATH");
+
+		if (vp && vp->val && *vp->val) {
+			struct StrList all;
+			char *dir;
+
+			memset(&all, 0, sizeof(all));
+			dir = cat3("% ", vp->val, "");
+			addstr(&all, dir);
+			free(dir);
+			for (i = 0; i < ruleset->vpaths.n; i++)
+				addstr(&all, ruleset->vpaths.v[i]);
+			addvpaths(&gs.patterns, &all);
+			freestrs(&all);
+		} else {
+			addvpaths(&gs.patterns, &ruleset->vpaths);
+		}
+	} else {
+		addvpaths(&gs.patterns, &ruleset->vpaths);
+	}
 	if (imppatrules(&gs.patterns, gs.mode) < 0) {
 		free(gs.tas);
 		freepatrule(&gs.patterns);
@@ -389,6 +411,17 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 			size_t nprereqs;
 			size_t old_graph_n, old_recipes_n, old_impprereqs_n;
 
+			/* a prerequisite not here but on a vpath is that file, as in make */
+			for (j = 0; j < t->prereqs.n; j++) {
+				char *found = vpathfind(&gs.patterns, t->prereqs.v[j]);
+
+				if (strcmp(found, t->prereqs.v[j]) == 0) {
+					free(found);
+					continue;
+				}
+				free(t->prereqs.v[j]);
+				t->prereqs.v[j] = found;
+			}
 			old_graph_n = graph->n;
 			old_recipes_n = t->recipes.n;
 			old_impprereqs_n = t->impprereqs.n;

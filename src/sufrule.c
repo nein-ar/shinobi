@@ -101,13 +101,26 @@ sufbuildable(const struct SufRules *rules, const struct Graph *graph, const char
 	return 0;
 }
 
+/* a rule named by two of the listed suffixes, as make splits it: either may
+ * hold a dot of its own, .cc.opt.o. with no list, or none that fits, the two
+ * are single extensions */
 int
-issuf(const char *s, char **from, char **to)
+issuf(const struct SuffixList *list, const char *s, char **from, char **to)
 {
 	const char *mid;
 
 	if (!s || s[0] != '.' || strchr(s, '/'))
 		return 0;
+	for (mid = list ? strchr(s + 1, '.') : 0; mid; mid = strchr(mid + 1, '.')) {
+		char *head = xstrndup(s, (size_t)(mid - s));
+
+		if (sufactive(list, head) && sufactive(list, mid)) {
+			*from = head;
+			*to = xstrdup(mid);
+			return 1;
+		}
+		free(head);
+	}
 	mid = strchr(s + 1, '.');
 	if (!mid || mid == s + 1 || !mid[1] || strchr(mid + 1, '.'))
 		return 0;
@@ -261,7 +274,7 @@ collectsufrule(struct SufRules *rules, const struct RuleNode *rule, int builtin)
 			free(from);
 			continue;
 		}
-		if (issuf(rule->targets.v[i], &from, &to)) {
+		if (issuf(&rules->active, rule->targets.v[i], &from, &to)) {
 			free(from);
 			free(to);
 			continue;
@@ -294,7 +307,7 @@ collectsufrule(struct SufRules *rules, const struct RuleNode *rule, int builtin)
 			sr->builtin = builtin;
 			continue;
 		}
-		issuf(rule->targets.v[i], &from, &to);
+		issuf(&rules->active, rule->targets.v[i], &from, &to);
 
 		for (k = 0; k < rules->nsufs; k++) {
 			if (strcmp(rules->sufs[k].from, from) == 0 &&
