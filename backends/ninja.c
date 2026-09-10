@@ -229,6 +229,29 @@ wanteddefault(const struct Graph *graph, const char *prefix)
 	return 0;
 }
 
+/* a sub-makefile may name its parent or a sibling again, as libiconv does,
+ * and samu rejects the same file read twice. emit each one once, root first */
+static char **emitted;
+static size_t nemitted;
+
+static int
+claimsub(const char *prefix)
+{
+	char *norm;
+	size_t i;
+
+	norm = normpath(prefix);
+	for (i = 0; i < nemitted; i++) {
+		if (strcmp(emitted[i], norm) == 0) {
+			free(norm);
+			return 0;
+		}
+	}
+	emitted = xrealloc(emitted, (nemitted + 1) * sizeof(emitted[0]));
+	emitted[nemitted++] = norm;
+	return 1;
+}
+
 static int
 genninjafile(const struct Graph *graph, const char *path, const char *prefix, int root)
 {
@@ -238,9 +261,18 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	struct Rule *rules;
 	size_t nrules;
 	char *escaped;
+	char *skip;
 
+	if (root)
+		claimsub(prefix ? prefix : ".");
+	skip = xmalloc(graph->nsubs + 1);
+	memset(skip, 0, graph->nsubs + 1);
 	for (i = 0; i < graph->nsubs; i++) {
-		if (!usesub(graph, i))
+		if (usesub(graph, i) && !claimsub(graph->subs[i].prefix))
+			skip[i] = 1;
+	}
+	for (i = 0; i < graph->nsubs; i++) {
+		if (!usesub(graph, i) || skip[i])
 			continue;
 		char *childpath;
 
@@ -262,12 +294,12 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	rules = 0;
 	nrules = 0;
 	for (i = 0; i < graph->nsubs; i++) {
-		if (!usesub(graph, i))
+		if (!usesub(graph, i) || skip[i])
 			continue;
 		fprintf(fp, "subninja %s/build.ninja\n", graph->subs[i].prefix);
 	}
 	for (i = 0; i < graph->nsubs; i++) {
-		if (usesub(graph, i)) {
+		if (usesub(graph, i) && !skip[i]) {
 			fputc('\n', fp);
 			break;
 		}
@@ -361,6 +393,7 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	for (i = 0; i < nrules; i++)
 		free(rules[i].cmd);
 	free(rules);
+	free(skip);
 	return 0;
 }
 
