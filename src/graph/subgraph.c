@@ -67,6 +67,36 @@ addenvassign(struct StrList *list, const char *name, const char *val)
 	list->v[list->n++] = s;
 }
 
+/* an exported variable goes down as its value here, as make does: a recursive one is
+ * expanded in this directory, and its dollars are doubled for the child's parse */
+static void
+addexported(struct StrList *list, struct Env *env, enum ShinMode mode, const struct Var *v)
+{
+	struct EvalCtx ctx;
+	char *val, *out;
+	size_t i, n;
+
+	if (v->simple || !strchr(v->val, '$')) {
+		addenvassign(list, v->name, v->val);
+		return;
+	}
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.env = env;
+	ctx.mode = mode;
+	val = expandstr(&ctx, v->val);
+	out = xmalloc(2 * strlen(val) + 1);
+	n = 0;
+	for (i = 0; val[i]; i++) {
+		if (val[i] == '$')
+			out[n++] = '$';
+		out[n++] = val[i];
+	}
+	out[n] = 0;
+	addenvassign(list, v->name, out);
+	free(out);
+	free(val);
+}
+
 static char *
 joinprefix(const char *parent, const char *child)
 {
@@ -720,7 +750,7 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 
 					if (!v->exported)
 						continue;
-					addenvassign(&child.envassigns, v->name, v->val);
+					addexported(&child.envassigns, &sg->graph.v[i].env, sg->mode, v);
 				}
 			}
 			addwords(&child.assigns, &r->sm.assigns);
