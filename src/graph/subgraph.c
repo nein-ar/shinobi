@@ -920,7 +920,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	rc = parse(path, src, &ast, sg->mode);
 	if (rc < 0)
 		goto out;
-	rc = eval(path, &ast, sg->assigns.n ? &pre : 0, envoverride, sg->mode, &rs);
+	rc = eval(path, &ast, sg->assigns.n || sg->envassigns.n ? &pre : 0, envoverride, sg->mode, &rs);
 	if (rc < 0)
 		goto out;
 	rc = buildgraph(&rs, sg->wanted ? &sg->goals : 0, &sg->graph, sg->mode);
