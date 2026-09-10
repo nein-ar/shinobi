@@ -579,7 +579,8 @@ funcref(struct EvalCtx *ctx, const char *s, size_t n)
 	for (i = 0; funcs[i].name; i++) {
 		f = &funcs[i];
 		namelen = strlen(f->name);
-		if (n < namelen || memcmp(s, f->name, namelen) != 0)
+		if (n <= namelen || memcmp(s, f->name, namelen) != 0 ||
+		    !isspace((unsigned char)s[namelen]))
 			continue;
 		start = namelen;
 		while (start < n && isspace((unsigned char)s[start]))
