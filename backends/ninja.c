@@ -252,6 +252,24 @@ claimsub(const char *prefix)
 	return 1;
 }
 
+/* a target is declared once across every build.ninja: the file written first (a sub make) wins */
+static char **declared;
+static size_t ndeclared;
+
+static int
+claimtarget(const char *name)
+{
+	size_t i;
+
+	for (i = 0; i < ndeclared; i++) {
+		if (strcmp(declared[i], name) == 0)
+			return 0;
+	}
+	declared = xrealloc(declared, (ndeclared + 1) * sizeof(declared[0]));
+	declared[ndeclared++] = xstrdup(name);
+	return 1;
+}
+
 static int
 genninjafile(const struct Graph *graph, const char *path, const char *prefix, int root)
 {
@@ -306,6 +324,8 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 	}
 	for (i = 0; i < graph->n; i++) {
 		if (!targetownedby(&graph->v[i], prefix))
+			continue;
+		if (!claimtarget(graph->v[i].name))
 			continue;
 		if (graph->v[i].recipes.n > 0) {
 			char *cmd;
