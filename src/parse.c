@@ -1233,6 +1233,8 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 	while (*i < pre->n) {
 		struct PreLine *line;
 		char *trim;
+		size_t kept_idx = 0;
+		int kept = 0;
 
 		line = &pre->v[*i];
 		if (line->isrecipe) {
@@ -1339,11 +1341,17 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 			return -1;
 		if (state.kind == NODE_ASSIGN)
 			updatespecialassign(targets, state.data.assign.lhs, state.data.assign.rhs);
+		// addnode may move out->v, which last_rule points into
+		kept = last_rule && ruleinlist(out, last_rule);
+		if (kept)
+			kept_idx = (size_t)(last_rule - out->v);
 		addnode(out, state);
 		if (state.kind == NODE_RULE)
 			last_rule = &out->v[out->n - 1];
 		else if (state.kind != NODE_BLANK && state.kind != NODE_COMMENT)
 			last_rule = 0;
+		else if (kept)
+			last_rule = &out->v[kept_idx];
 		(*i)++;
 	}
 	if (last_rulep)
