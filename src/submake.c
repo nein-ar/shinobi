@@ -122,6 +122,21 @@ flagsarg(const char *s)
 	return 0;
 }
 
+/* what changes only what a make prints: not a reason to run one */
+static int
+outputflag(const char *s)
+{
+	static const char *const flags[] = {
+	    "--no-print-directory", "--print-directory", "-w", "-s", "--silent", "--quiet", 0};
+	size_t i;
+
+	for (i = 0; flags[i]; i++) {
+		if (strcmp(s, flags[i]) == 0)
+			return 1;
+	}
+	return 0;
+}
+
 static void
 addtok(struct StrList *out, const char *s, size_t n)
 {
@@ -299,6 +314,10 @@ parsesubmake(struct SubMake *dst, const char *cmd)
 		if (flagsarg(ntok) && i + 1 < toks.n) {
 			addstr(&dst->flags, ntok);
 			i++;
+			free(ntok);
+			continue;
+		}
+		if (outputflag(ntok)) {
 			free(ntok);
 			continue;
 		}
