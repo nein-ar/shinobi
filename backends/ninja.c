@@ -256,7 +256,10 @@ claimsub(const char *prefix)
 static int
 isliblink(const char *name)
 {
-	return name[0] == '-' && name[1] == 'l' && name[2];
+	const char *base = strrchr(name, '/');
+
+	base = base ? base + 1 : name;
+	return base[0] == '-' && base[1] == 'l' && base[2];
 }
 
 /* a target is declared once across every build.ninja: the file written first (a sub make) wins */
