@@ -252,6 +252,13 @@ claimsub(const char *prefix)
 	return 1;
 }
 
+/* -lname as a prerequisite is a link flag for the recipe, not a file to build first */
+static int
+isliblink(const char *name)
+{
+	return name[0] == '-' && name[1] == 'l' && name[2];
+}
+
 /* a target is declared once across every build.ninja: the file written first (a sub make) wins */
 static char **declared;
 static size_t ndeclared;
@@ -351,11 +358,15 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			if (graph->v[i].phony)
 				fprintf(fp, " __shin_always_build__");
 			for (j = 0; j < graph->v[i].impprereqs.n; j++) {
+				if (isliblink(graph->v[i].impprereqs.v[j]))
+					continue;
 				escaped = escapeninja(graph->v[i].impprereqs.v[j], 1);
 				fprintf(fp, " %s", escaped);
 				free(escaped);
 			}
 			for (j = 0; j < graph->v[i].prereqs.n; j++) {
+				if (isliblink(graph->v[i].prereqs.v[j]))
+					continue;
 				escaped = escapeninja(graph->v[i].prereqs.v[j], 1);
 				fprintf(fp, " %s", escaped);
 				free(escaped);
@@ -383,11 +394,15 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			if (graph->v[i].phony)
 				fprintf(fp, " __shin_always_build__");
 			for (j = 0; j < graph->v[i].impprereqs.n; j++) {
+				if (isliblink(graph->v[i].impprereqs.v[j]))
+					continue;
 				escaped = escapeninja(graph->v[i].impprereqs.v[j], 1);
 				fprintf(fp, " %s", escaped);
 				free(escaped);
 			}
 			for (j = 0; j < graph->v[i].prereqs.n; j++) {
+				if (isliblink(graph->v[i].prereqs.v[j]))
+					continue;
 				escaped = escapeninja(graph->v[i].prereqs.v[j], 1);
 				fprintf(fp, " %s", escaped);
 				free(escaped);
