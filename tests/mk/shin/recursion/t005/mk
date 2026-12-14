@@ -1,0 +1,6 @@
+all: check
+lib.a: FORCE
+	@$(MAKE) -C lib
+check: lib.a
+	@cat extra.o
+FORCE:

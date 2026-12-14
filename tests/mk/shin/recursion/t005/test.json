@@ -1,0 +1,24 @@
+{
+  "case": "t005",
+  "category": "recursion",
+  "compare_output": true,
+  "description": "a submake that makes the target running it also makes what its goal wants beside that target",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 0,
+      "path": "lib/Makefile",
+      "content": "all: ../lib.a ../extra.o\n../lib.a:\n\t@echo lib > $@\n../extra.o:\n\t@echo extra > $@\n"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

@@ -547,6 +547,27 @@ mergesubmeta(struct SubGraph *dst, struct SubGraph *src)
 	memset(src, 0, sizeof(*src));
 }
 
+/* a goal that leads back to the target whose recipe runs the submake cannot be
+ * required by it. what the goal wants beside that target still is: make builds
+ * it in the submake, so it must not be left with nothing that asks for it */
+static void
+requirebeside(const struct Graph *sub, const char *name, const char *tname, struct Target *t)
+{
+	const struct Target *g;
+	size_t i;
+
+	if (strcmp(name, tname) == 0)
+		return;
+	if (!goalreaches(sub, name, tname)) {
+		if (!hasword(&t->order_only, name))
+			addstr(&t->order_only, name);
+		return;
+	}
+	g = findctarget(sub, name);
+	for (i = 0; g && i < g->prereqs.n; i++)
+		requirebeside(sub, g->prereqs.v[i], tname, t);
+}
+
 static int
 mergechildgraph(struct SubGraph *parent,
                 const char *tname,
@@ -588,8 +609,10 @@ mergechildgraph(struct SubGraph *parent,
 		/* the child graph might have a default goal like "lib/all" to build
 		 * the parent. if we add that goal back as a prerequisite of
 		 * the parent target would create a synthetic cycle; dont do that. */
-		if (goalreaches(&child->graph, goals->v[i], tname))
+		if (goalreaches(&child->graph, goals->v[i], tname)) {
+			requirebeside(&child->graph, goals->v[i], tname, t);
 			continue;
+		}
 		if (!hasword(&t->prereqs, goals->v[i]))
 			addstr(&t->prereqs, goals->v[i]);
 	}
