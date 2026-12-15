@@ -1,0 +1,25 @@
+{
+  "case": "t001",
+  "category": "features/empty_recipe",
+  "compare_output": true,
+  "description": "an empty recipe is a recipe: no implicit rule is searched for",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "makefile_name": "Makefile",
+  "options": [],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "path": "x.o",
+      "content": ""
+    }
+  ],
+  "source_script": "",
+  "stdin": "",
+  "suite": "gnu",
+  "timeout_seconds": 60
+}

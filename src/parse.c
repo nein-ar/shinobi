@@ -871,6 +871,7 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon, int
 			addrecipe_ast(&state.data.rule.recipes, recipe);
 			free(recipe);
 		} else {
+			state.data.rule.empty = 1;
 			free(recipe);
 		}
 		rhsn = semi;

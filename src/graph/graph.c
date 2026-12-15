@@ -205,6 +205,8 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	}
 	t->defined = 1;
 	t->dcolon = rule->dcolon;
+	if (rule->empty)
+		t->norule = 1;
 	if (hasword(gs->phony, name))
 		t->phony = 1;
 	for (i = 0; i < rule->prereqs.n; i++) {
@@ -428,7 +430,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 			/* for targets with no recipe, try a pattern rule or
 			 * suffix rule. existing prereqs dont block this,
 			 * the rule may still supply the recipe */
-			if (t->recipes.n == 0) {
+			if (t->recipes.n == 0 && !t->norule) {
 				int matched;
 				struct Env env;
 				struct EvalCtx targetctx;

@@ -398,6 +398,7 @@ addrulesetrule(struct RuleSet *out, const struct RuleNode *src, struct EvalCtx *
 	dst = &out->rules[out->nrules++];
 	memset(dst, 0, sizeof(*dst));
 	dst->dcolon = src->dcolon;
+	dst->empty = src->empty;
 	copywords(&dst->targets, &src->targets, ctx);
 	if (src->target_pattern)
 		dst->target_pattern = expandstr(ctx, src->target_pattern);

@@ -131,6 +131,7 @@ struct RuleNode {
 	struct StrList prereqs;
 	struct StrList order_only;
 	struct RecipeList recipes;
+	int empty; /* a ; with nothing after it */
 	int dcolon;
 };
 
@@ -234,6 +235,7 @@ struct Target {
 	int defined;
 	int phony;
 	int wanted;
+	int norule; /* given an empty recipe: none is searched for */
 };
 
 struct SubGraph;
