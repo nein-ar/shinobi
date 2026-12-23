@@ -1,0 +1,6 @@
+all: sub/../a.h b
+a.h:
+	@echo make a.h
+sub/../a.h: ;
+b: a.h
+	@echo b

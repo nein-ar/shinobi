@@ -131,6 +131,7 @@ struct RuleNode {
 	struct StrList prereqs;
 	struct StrList order_only;
 	struct RecipeList recipes;
+	int empty; /* a ; with nothing after it */
 	int dcolon;
 };
 
@@ -199,6 +200,7 @@ struct RuleSet {
 	struct StrList phony;
 	struct StrList vpaths; /* each vpath directive as it was written, in order */
 	int export_all;
+	int secondary;
 	int posix;
 	int envoverride;
 };
@@ -209,6 +211,7 @@ struct Var {
 	int simple;
 	enum Origin origin;
 	int exported;
+	int busy; /* being expanded, catches self reference */
 };
 
 struct EnvIndexEnt;
@@ -234,6 +237,7 @@ struct Target {
 	int defined;
 	int phony;
 	int wanted;
+	int norule; /* given an empty recipe: none is searched for */
 };
 
 struct SubGraph;
@@ -247,6 +251,7 @@ struct Graph {
 	size_t cap_targetindex;
 	struct SubGraph *subs;
 	size_t nsubs;
+	int secondary;
 };
 
 struct SubGraph {

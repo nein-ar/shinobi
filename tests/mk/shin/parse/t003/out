@@ -1,0 +1,1 @@
+cc a.c a.c extra -o a.o

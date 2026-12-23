@@ -1,0 +1,2 @@
+all:
+	@for d in one two; do $(MAKE) --no-print-directory -C $$d || exit $$?; done

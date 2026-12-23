@@ -1,0 +1,11 @@
+all: prog
+prog: a.o
+	@echo link prog
+a.o: $(firstword $(MAKEFILE_LIST))
+	@echo cc a.o
+.PHONY: all dist pre
+pre:
+	@echo pre
+dist:
+	$(MAKE) pre
+	$(MAKE) prog

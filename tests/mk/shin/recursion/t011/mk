@@ -1,0 +1,8 @@
+top:
+	@$(MAKE) -f t011.mk -j4 all
+
+all: x
+	@echo built
+
+x:
+	@echo made x

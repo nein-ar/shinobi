@@ -1,0 +1,4 @@
+%-release: %
+	@echo release $*
+x:
+	@echo build x

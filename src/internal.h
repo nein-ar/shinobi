@@ -32,6 +32,7 @@ struct SpecialTargets {
 	struct StrList phony;
 	char recipeprefix;
 	int export_all;
+	int secondary; /* .SECONDARY */
 };
 
 void *xmalloc(size_t n);
@@ -71,6 +72,7 @@ void freerecipes(struct RecipeList *list);
 void freesubmake(struct SubMake *sm);
 void copysubmake(struct SubMake *dst, const struct SubMake *src);
 int parsesubmake(struct SubMake *dst, const char *cmd);
+int unrollfor(struct StrList *cmds, const char *body);
 void envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin origin,
                int exported);
 void envdelvar(struct Env *env, const char *name);
@@ -113,7 +115,8 @@ char *fnbasename(const char *names);
 char *fnsuffix(const char *names);
 char *fnsubst(const char *from, const char *to, const char *text);
 char *fnpatsubst(const char *pattern, const char *replacement, const char *text);
-char *fnif(const char *cond, const char *then, const char *otherwise);
+char *fnif(struct EvalCtx *ctx, const char *args);
+char *fnand(struct EvalCtx *ctx, const char *args);
 char *fnor(struct EvalCtx *ctx, const char *args);
 char *fnwords(const char *text);
 char *fnword(const char *n, const char *list);

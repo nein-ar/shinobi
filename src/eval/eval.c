@@ -187,7 +187,7 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 		if ((int)o < (int)v->origin)
 			break;
 		rhs = v->simple ? expandstr(ctx, in->rhs) : xstrdup(in->rhs);
-		joined = cat3(v->val, " ", rhs);
+		joined = v->val[0] ? cat3(v->val, " ", rhs) : xstrdup(rhs);
 		free(rhs);
 		free(v->val);
 		v->val = joined;
@@ -366,6 +366,24 @@ addrulesetassign(struct AssignNode **vec, size_t *n, const struct Node *src, str
 	copywords(&dst->targets, &src->data.assign.targets, ctx);
 }
 
+/* directives are not suffix rules */
+static int
+isspecialname(const char *s)
+{
+	static const char *const names[] = {
+		".PRECIOUS", ".SECONDARY", ".INTERMEDIATE", ".NOTINTERMEDIATE", ".SECONDEXPANSION",
+		".DELETE_ON_ERROR", ".ONESHELL", ".LOW_RESOLUTION_TIME", ".NOTPARALLEL", ".SILENT",
+		".IGNORE", ".PHONY", ".SUFFIXES", ".POSIX", ".EXPORT_ALL_VARIABLES", 0
+	};
+	size_t i;
+
+	for (i = 0; names[i]; i++) {
+		if (strcmp(s, names[i]) == 0)
+			return 1;
+	}
+	return 0;
+}
+
 static int
 issufruletargets(const struct RuleNode *rule)
 {
@@ -375,6 +393,8 @@ issufruletargets(const struct RuleNode *rule)
 	if (rule->targets.n == 0)
 		return 0;
 	for (i = 0; i < rule->targets.n; i++) {
+		if (isspecialname(rule->targets.v[i]))
+			return 0;
 		if (issinglesuf(rule->targets.v[i], &a)) {
 			free(a);
 			continue;
@@ -398,6 +418,7 @@ addrulesetrule(struct RuleSet *out, const struct RuleNode *src, struct EvalCtx *
 	dst = &out->rules[out->nrules++];
 	memset(dst, 0, sizeof(*dst));
 	dst->dcolon = src->dcolon;
+	dst->empty = src->empty;
 	copywords(&dst->targets, &src->targets, ctx);
 	if (src->target_pattern)
 		dst->target_pattern = expandstr(ctx, src->target_pattern);
@@ -414,6 +435,18 @@ hasglobmeta(const char *s)
 			return 1;
 	}
 	return 0;
+}
+
+static int
+listmakefile(struct EvalCtx *ctx, const char *path, int plain)
+{
+	char *line;
+	int rc;
+
+	line = cat3(plain ? "MAKEFILE_LIST := " : "MAKEFILE_LIST += ", path, "\n");
+	rc = evalsnippet(ctx, "*eval*", line);
+	free(line);
+	return rc;
 }
 
 static int
@@ -500,7 +533,7 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 					        ctx->cur_path, ctx->cur_line, path);
 				continue;
 			}
-			if (evalsnippet(ctx, path, src) < 0) {
+			if (listmakefile(ctx, path, 0) < 0 || evalsnippet(ctx, path, src) < 0) {
 				free(src);
 				if (single)
 					free(single);
@@ -675,6 +708,8 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 		addwords(&out->phony, &targets.phony);
 	if (out)
 		out->export_all = ctx->export_all || targets.export_all;
+	if (out && targets.secondary)
+		out->secondary = 1;
 	if (out)
 		out->posix = targets.posix;
 	freestrs(&targets.phony);
@@ -736,6 +771,10 @@ eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envover
 			freeenv(&env);
 			return rc;
 		}
+	}
+	if (listmakefile(&ctx, path, 1) < 0) {
+		freeenv(&env);
+		return -1;
 	}
 	rc = evalnodes((const struct NodeList *)ast, out, &ctx);
 	freeenv(&env);

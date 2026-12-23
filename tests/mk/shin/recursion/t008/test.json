@@ -1,0 +1,16 @@
+{
+  "case": "t008",
+  "category": "recursion",
+  "compare_output": true,
+  "description": "makes in a recipe no goal reaches do not order what the goals reach",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

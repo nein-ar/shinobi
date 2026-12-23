@@ -1,0 +1,16 @@
+{
+  "case": "t012",
+  "category": "recursion",
+  "compare_output": true,
+  "description": "targets that call make of this makefile with a variable that grows do not make reading it go on",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

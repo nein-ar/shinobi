@@ -1,0 +1,10 @@
+.PHONY: lib.a
+ifndef BUILD
+lib.a:
+	@+$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) $@ BUILD=obj FLAGS="-Da -Db"
+else
+lib.a: $(BUILD)/x
+	@echo lib.a from $< with $(FLAGS)
+$(BUILD)/x:
+	@echo making $@
+endif

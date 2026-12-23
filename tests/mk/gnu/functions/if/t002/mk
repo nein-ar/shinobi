@@ -1,0 +1,10 @@
+T = t
+E =
+
+all:
+	@echo 1 $(if $T,then,$(info untaken else))
+	@echo 2 $(if $E,$(info untaken then),else)
+	@echo 3 $(if   ,$(error untaken error),else)
+	@echo 4 $(and $E,$(info after an empty one))
+	@echo 5 $(and a,b)
+	@echo 6 $(if $T,then)

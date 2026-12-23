@@ -1,0 +1,24 @@
+{
+  "case": "t013",
+  "category": "recursion",
+  "compare_output": true,
+  "description": "a submake below that comes back to the top with -C finds its default target",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 0,
+      "path": "a/b/Makefile",
+      "content": "up:\n\t@$(MAKE) -C ../.. -f t013.mk V=1\n"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

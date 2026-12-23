@@ -1,0 +1,2 @@
+cc [-DP -O3 ]
+link [-DP -O3 ]

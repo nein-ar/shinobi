@@ -1,0 +1,12 @@
+{
+  "case": "t014",
+  "category": "recursion",
+  "compare_output": true,
+  "description": "a make inside a pattern rule is not followed before the pattern has its stem",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact"
+}

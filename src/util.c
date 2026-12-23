@@ -508,7 +508,8 @@ targetownedby(const struct Target *t, const char *owner)
 {
 	if (!t)
 		return 0;
-	if (!owner || !owner[0])
+	/* the top is also named by the dot, as when -C ../.. comes back to it from two below, and owns the same targets */
+	if (!owner || !owner[0] || strcmp(owner, ".") == 0)
 		return !t->owner || !t->owner[0];
 	return t->owner && strcmp(t->owner, owner) == 0;
 }
@@ -546,21 +547,9 @@ usesub(const struct Graph *graph, size_t idx)
 const struct Target *
 defaulttarget(const struct Graph *graph, const char *owner)
 {
-	const struct Target *all;
 	const char *base;
-	char *ownedall;
 	size_t i;
 
-	ownedall = 0;
-	if (owner && owner[0]) {
-		ownedall = cat3(owner, "/", "all");
-		all = findctarget(graph, ownedall);
-		free(ownedall);
-	} else {
-		all = findctarget(graph, "all");
-	}
-	if (targetownedby(all, owner))
-		return all;
 	for (i = 0; i < graph->n; i++) {
 		if (!targetownedby(&graph->v[i], owner))
 			continue;
@@ -568,11 +557,12 @@ defaulttarget(const struct Graph *graph, const char *owner)
 		base = base ? base + 1 : graph->v[i].name;
 		if (base[0] == '.')
 			continue;
-		if (strcmp(base, "_PHONY") == 0)
+		/* &: is a grouped target */
+		if (strcmp(base, "_PHONY") == 0 || strcmp(base, "&") == 0)
 			continue;
 		if (graph->v[i].name == intern("clean") || graph->v[i].name == intern("fmt"))
 			continue;
-		if (graph->v[i].recipes.n > 0 || graph->v[i].prereqs.n > 0 ||
+		if (graph->v[i].defined || graph->v[i].recipes.n > 0 || graph->v[i].prereqs.n > 0 ||
 		    graph->v[i].impprereqs.n > 0 || graph->v[i].order_only.n > 0)
 			return &graph->v[i];
 	}
@@ -983,6 +973,7 @@ envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin 
 	env->v[env->n].simple = simple;
 	env->v[env->n].origin = origin;
 	env->v[env->n].exported = exported;
+	env->v[env->n].busy = 0;
 	envindexput(env, iname, env->n);
 	env->n++;
 }

@@ -1,0 +1,9 @@
+T = $(or $(CROSS),native)
+ifneq ($(T),native)
+$(if $(DEF-$T),,$(error unknown target: $T))
+endif
+all: one
+one: ; @echo ok
+%-tool: FORCE
+	@$(MAKE) --no-print-directory $@ CROSS=$*
+FORCE:

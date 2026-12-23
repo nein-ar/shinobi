@@ -175,7 +175,7 @@ issubstref(const char *s, size_t n, size_t *colon, size_t *eq)
 	for (i = *colon + 1; i < n; i++) {
 		if (s[i] == '=') {
 			*eq = i;
-			return i > *colon + 1;
+			return 1;
 		}
 	}
 	return 0;
@@ -189,6 +189,10 @@ findargcomma(const char *s, size_t n)
 	depth = 0;
 	rawdepth = 0;
 	for (i = 0; i < n; i++) {
+		if (s[i] == '$' && i + 1 < n && s[i + 1] == '$') {
+			i++;
+			continue;
+		}
 		if (s[i] == '$' && i + 1 < n && (s[i + 1] == '(' || s[i + 1] == '{')) {
 			depth++;
 			i++;
@@ -222,6 +226,10 @@ findclose(const char *s, size_t i, size_t n, char close)
 	inner = 1;
 	open = close == ')' ? '(' : '{';
 	while (j < n && inner) {
+		if (s[j] == '$' && j + 1 < n && s[j + 1] == '$') {
+			j += 2;
+			continue;
+		}
 		if (s[j] == '$' && j + 1 < n && (s[j + 1] == '(' || s[j + 1] == '{')) {
 			inner++;
 			j += 2;
@@ -366,16 +374,34 @@ expandvarref(struct EvalCtx *ctx, const char *s, size_t n)
 	}
 
 	v = findvar(ctx->env, name);
-	free(name);
-	if (!v)
+	if (!v) {
+		free(name);
 		return xstrdup("");
-	if (v->simple)
+	}
+	if (v->simple) {
+		free(name);
 		return xstrdup(v->val);
+	}
 	/* expansion could be $(eval ...) and replace this var, freeing its
 	 * current value so keep the input alive for the whole expansion */
+	if (v->busy) {
+		char *msg = xmalloc(strlen(name) + 64);
+
+		sprintf(msg, "Recursive variable \"%s\" references itself (eventually)", name);
+		dielikemake(ctx->cur_path, ctx->cur_line, msg, 0);
+		free(msg);
+		free(name);
+		ctx->errors++;
+		return xstrdup("");
+	}
+	v->busy = 1;
 	raw = xstrdup(v->val);
 	val = expandstr(ctx, raw);
 	free(raw);
+	v = findvar(ctx->env, name);
+	if (v)
+		v->busy = 0;
+	free(name);
 	return val;
 }
 
@@ -403,7 +429,15 @@ expandsubstref(struct EvalCtx *ctx, const char *s, size_t colon, size_t eq, size
 	}
 	base = 0;
 	auto_name = 0;
-	if (v) {
+	if (ctx->call && name[0] && name[strspn(name, "0123456789")] == 0) {
+		unsigned long idx;
+
+		idx = strtoul(name, 0, 10);
+		if (idx < ctx->call->nargs)
+			base = expandstr(ctx, ctx->call->args[idx]);
+	}
+	if (base) {
+	} else if (v) {
 		char *rawval;
 
 		rawval = xstrdup(v->val);
@@ -553,7 +587,8 @@ static const struct func funcs[] = {
     {"strip",      FNEXP1, {.f1 = fnstrip}},
     {"subst",      FNEXP3, {.f3 = fnsubst}},
     {"patsubst",   FNEXP3, {.f3 = fnpatsubst}},
-    {"if",         FNEXP3, {.f3 = fnif}},
+    {"if",         FNCTX,  {.ctx = fnif}},
+    {"and",        FNCTX,  {.ctx = fnand}},
     {"or",         FNCTX,  {.ctx = fnor}},
     {"call",       FNCTX,  {.ctx = fncall}},
     {"foreach",    FNCTX,  {.ctx = fnforeach}},

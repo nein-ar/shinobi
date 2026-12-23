@@ -1,0 +1,3 @@
+stamp
+CC obj/c/a.o from lib/common/a.c
+link obj/c/prog obj/c/a.o

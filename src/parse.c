@@ -559,6 +559,14 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 	dir = dirpart(path);
 	p = src;
 	lineno = 1;
+	/* main file is added in eval, it would come before .POSIX */
+	if (inc->n > 1) {
+		memset(&line, 0, sizeof(line));
+		line.path = xstrdup(path);
+		line.text = cat3("MAKEFILE_LIST += ", path, "");
+		pre->v = xrealloc(pre->v, (pre->n + 1) * sizeof(pre->v[0]));
+		pre->v[pre->n++] = line;
+	}
 	while (readline(&p, &lineno, &line, targets->recipeprefix)) {
 		line.path = xstrdup(path);
 		if (!line.isrecipe) {
@@ -871,6 +879,7 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon, int
 			addrecipe_ast(&state.data.rule.recipes, recipe);
 			free(recipe);
 		} else {
+			state.data.rule.empty = 1;
 			free(recipe);
 		}
 		rhsn = semi;
@@ -989,6 +998,10 @@ branchrule(struct NodeList *out, const struct Node *src, const struct PreLine *l
 	if (src->data.rule.target_pattern)
 		state.data.rule.target_pattern = astdup(src->data.rule.target_pattern,
 		                                        strlen(src->data.rule.target_pattern));
+	if (src->data.rule.target_pattern || strchr(src->data.rule.targets.v[0], '%')) {
+		addwords_ast(&state.data.rule.prereqs, &src->data.rule.prereqs);
+		addwords_ast(&state.data.rule.order_only, &src->data.rule.order_only);
+	}
 	addnode(out, state);
 	return &out->v[out->n - 1];
 }

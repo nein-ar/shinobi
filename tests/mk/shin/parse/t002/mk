@@ -1,0 +1,5 @@
+all:
+	$(if $(X),\
+    @echo yes,\
+    @echo no)
+	@echo done

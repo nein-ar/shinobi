@@ -1,0 +1,18 @@
+{
+  "case": "t002",
+  "category": "patternrules",
+  "compare_output": true,
+  "description": "a goal that only a pattern rule makes",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": [
+    "x-release"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

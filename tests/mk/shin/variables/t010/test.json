@@ -1,0 +1,20 @@
+{
+  "case": "t010",
+  "category": "variables",
+  "compare_output": true,
+  "description": "+= on an environment variable keeps its references unexpanded, so a target variable still reaches them",
+  "details": "",
+  "env": {
+    "CFLAGS": "-x"
+  },
+  "expected_exit": 0,
+  "options": [
+    "x.a-release"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

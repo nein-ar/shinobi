@@ -105,6 +105,56 @@ patmatches(const char *pat, const char *name)
 	return 1;
 }
 
+static void
+freepat(struct PatRule *p)
+{
+	free(p->target);
+	freestrs(&p->prereqs);
+	freestrs(&p->order_only);
+	freerecipes(&p->recipes);
+}
+
+static int
+samewords(const struct StrList *have, const struct StrList *words)
+{
+	size_t i;
+
+	if (have->n != words->n)
+		return 0;
+	for (i = 0; i < words->n; i++)
+		if (strcmp(have->v[i], words->v[i]))
+			return 0;
+	return 1;
+}
+
+/* a pattern rule with no recipe cancels the one with its target and prerequisites, and is kept so that a
+ * built-in one, which is read later, is cancelled too */
+static int
+cancelled(struct PatRules *rules, const char *target, const struct StrList *prereqs)
+{
+	size_t i;
+
+	for (i = 0; i < rules->n; i++)
+		if (!rules->v[i].recipes.n && !strcmp(rules->v[i].target, target) && samewords(&rules->v[i].prereqs, prereqs))
+			return 1;
+	return 0;
+}
+
+static void
+droppat(struct PatRules *rules, const char *target, const struct StrList *prereqs)
+{
+	size_t i, n;
+
+	for (i = n = 0; i < rules->n; i++) {
+		if (!strcmp(rules->v[i].target, target) && samewords(&rules->v[i].prereqs, prereqs)) {
+			freepat(&rules->v[i]);
+			continue;
+		}
+		rules->v[n++] = rules->v[i];
+	}
+	rules->n = n;
+}
+
 void
 collectpat(struct PatRules *rules, const struct RuleNode *rule, int builtin)
 {
@@ -115,6 +165,10 @@ collectpat(struct PatRules *rules, const struct RuleNode *rule, int builtin)
 
 		if (!ispat(rule->targets.v[i]))
 			continue;
+		if (builtin && cancelled(rules, rule->targets.v[i], &rule->prereqs))
+			continue;
+		if (!rule->recipes.n)
+			droppat(rules, rule->targets.v[i], &rule->prereqs);
 		rules->v = xrealloc(rules->v, (rules->n + 1) * sizeof(rules->v[0]));
 		p = &rules->v[rules->n++];
 		memset(p, 0, sizeof(*p));
@@ -213,12 +267,43 @@ pattargetexists(const struct PatRules *rules, const struct Graph *graph, const c
 	t = findctarget(graph, name);
 	if (!t)
 		return 0;
-	return t->recipes.n > 0;
+	return t->recipes.n > 0 || t->defined;
+}
+
+#define PATCHAINMAX 8
+
+static int patruleviable(const struct PatRules *rules, const struct PatRule *rule,
+                         const struct Graph *graph, const struct Target *target,
+                         const char *stem, size_t depth, int chain);
+
+/* the chain has to end in a file that exists */
+static int
+patbuildable(const struct PatRules *rules, const struct Graph *graph, const char *name, size_t depth)
+{
+	size_t i;
+
+	if (depth >= PATCHAINMAX)
+		return 0;
+	for (i = 0; i < rules->n; i++) {
+		char *stem;
+		int ok;
+
+		if (!rules->v[i].recipes.n || !rules->v[i].prereqs.n || strcmp(rules->v[i].target, "%") == 0)
+			continue;
+		stem = patmatchstem(rules->v[i].target, name);
+		if (!stem)
+			continue;
+		ok = patruleviable(rules, &rules->v[i], graph, 0, stem, depth + 1, 1);
+		free(stem);
+		if (ok)
+			return 1;
+	}
+	return 0;
 }
 
 static int
 patruleviable(const struct PatRules *rules, const struct PatRule *rule, const struct Graph *graph,
-              const struct Target *target, const char *stem)
+              const struct Target *target, const char *stem, size_t depth, int chain)
 {
 	size_t i;
 
@@ -227,8 +312,9 @@ patruleviable(const struct PatRules *rules, const struct PatRule *rule, const st
 		int ok;
 
 		s = patapplystem(rule->prereqs.v[i], stem);
-		ok = pattargetexists(rules, graph, s) || hasword(&target->prereqs, s) ||
-		     hasword(&target->order_only, s);
+		ok = pattargetexists(rules, graph, s) ||
+		     (target && (hasword(&target->prereqs, s) || hasword(&target->order_only, s))) ||
+		     (chain && patbuildable(rules, graph, s, depth));
 		free(s);
 		if (!ok)
 			return 0;
@@ -240,16 +326,19 @@ int
 instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct EvalCtx *ctx, int allow_builtin)
 {
 	size_t i, j;
+	int chain;
 
+	/* prefer rules whose prerequisites exist */
+	for (chain = 0; chain < 2; chain++)
 	for (i = 0; i < rules->n; i++) {
 		char *stem;
 
-		if (rules->v[i].builtin && !allow_builtin)
+		if (!rules->v[i].recipes.n || (rules->v[i].builtin && !allow_builtin))
 			continue;
 		stem = patmatchstem(rules->v[i].target, t->name);
 		if (!stem)
 			continue;
-		if (!patruleviable(rules, &rules->v[i], graph, t, stem)) {
+		if (!patruleviable(rules, &rules->v[i], graph, t, stem, 0, chain)) {
 			free(stem);
 			continue;
 		}
@@ -307,12 +396,8 @@ freepatrule(struct PatRules *rules)
 {
 	size_t i;
 
-	for (i = 0; i < rules->n; i++) {
-		free(rules->v[i].target);
-		freestrs(&rules->v[i].prereqs);
-		freestrs(&rules->v[i].order_only);
-		freerecipes(&rules->v[i].recipes);
-	}
+	for (i = 0; i < rules->n; i++)
+		freepat(&rules->v[i]);
 	free(rules->v);
 	rules->v = 0;
 	rules->n = 0;

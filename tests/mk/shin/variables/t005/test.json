@@ -1,0 +1,24 @@
+{
+  "case": "t005",
+  "category": "variables",
+  "compare_output": true,
+  "description": "MAKEFILE_LIST names the makefile and each file it includes",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "HERE := $(dir $(realpath $(lastword $(MAKEFILE_LIST))))\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 0,
+      "path": "inc.mk"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

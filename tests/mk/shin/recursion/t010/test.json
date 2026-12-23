@@ -1,0 +1,16 @@
+{
+  "case": "t010",
+  "category": "recursion",
+  "compare_output": true,
+  "description": "a make that changes a variable with its own value does not make the target that ran it again",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

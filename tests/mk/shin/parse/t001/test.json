@@ -1,0 +1,16 @@
+{
+  "case": "t001",
+  "category": "parse",
+  "compare_output": true,
+  "description": "a recipe after enough comments to grow the node list still belongs to its rule",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

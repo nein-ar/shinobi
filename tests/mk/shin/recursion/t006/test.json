@@ -1,0 +1,18 @@
+{
+  "case": "t006",
+  "category": "recursion",
+  "compare_output": true,
+  "description": "a target that runs make for itself with other variables is made by the rules those variables give it",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": [
+    "lib.a"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

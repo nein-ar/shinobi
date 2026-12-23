@@ -982,16 +982,6 @@ fnpatsubst(const char *pattern, const char *replacement, const char *text)
 }
 
 char *
-fnif(const char *cond, const char *then, const char *otherwise)
-{
-	const char *p;
-
-	for (p = cond; *p && isspace((unsigned char)*p); p++)
-		;
-	return xstrdup(*p ? then : otherwise);
-}
-
-char *
 fnwords(const char *text)
 {
 	size_t n;
@@ -1293,6 +1283,23 @@ fnabspath(const char *names)
 	return out;
 }
 
+/* a condition of if, and, or is trimmed as written, then expanded */
+static char *
+expandcond(struct EvalCtx *ctx, const char *raw)
+{
+	char *trimmed, *val;
+	size_t n;
+
+	while (isspace((unsigned char)*raw))
+		raw++;
+	for (n = strlen(raw); n > 0 && isspace((unsigned char)raw[n - 1]); n--)
+		;
+	trimmed = xstrndup(raw, n);
+	val = expandstr(ctx, trimmed);
+	free(trimmed);
+	return val;
+}
+
 char *
 fnor(struct EvalCtx *ctx, const char *args)
 {
@@ -1302,7 +1309,7 @@ fnor(struct EvalCtx *ctx, const char *args)
 
 	raw = splitargsraw(args, &argc);
 	for (i = 0; i < argc; i++) {
-		val = expandstr(ctx, raw[i]);
+		val = expandcond(ctx, raw[i]);
 		if (val[0]) {
 			freeargsraw(raw, argc);
 			return val;
@@ -1311,6 +1318,60 @@ fnor(struct EvalCtx *ctx, const char *args)
 	}
 	freeargsraw(raw, argc);
 	return xstrdup("");
+}
+
+/* only the branch taken is expanded: the other may hold $(error), $(shell) or $(eval) */
+char *
+fnif(struct EvalCtx *ctx, const char *args)
+{
+	char **raw;
+	char *cond, *branch, *joined, *val;
+	size_t argc, i;
+
+	raw = splitargsraw(args, &argc);
+	if (argc < 2) {
+		freeargsraw(raw, argc);
+		dielikemake(ctx->cur_path, ctx->cur_line, "malformed function arguments", "$(if)");
+		ctx->errors++;
+		return xstrdup("");
+	}
+	cond = expandcond(ctx, raw[0]);
+	if (cond[0]) {
+		val = expandstr(ctx, raw[1]);
+	} else {
+		/* the commas of the last branch are its own text */
+		branch = xstrdup(argc > 2 ? raw[2] : "");
+		for (i = 3; i < argc; i++) {
+			joined = cat3(branch, ",", raw[i]);
+			free(branch);
+			branch = joined;
+		}
+		val = expandstr(ctx, branch);
+		free(branch);
+	}
+	free(cond);
+	freeargsraw(raw, argc);
+	return val;
+}
+
+/* the last value, or nothing from the first empty one on, which the rest are not expanded after */
+char *
+fnand(struct EvalCtx *ctx, const char *args)
+{
+	char **raw;
+	char *val;
+	size_t argc, i;
+
+	raw = splitargsraw(args, &argc);
+	val = xstrdup("");
+	for (i = 0; i < argc; i++) {
+		free(val);
+		val = expandcond(ctx, raw[i]);
+		if (!val[0])
+			break;
+	}
+	freeargsraw(raw, argc);
+	return val;
 }
 
 char *

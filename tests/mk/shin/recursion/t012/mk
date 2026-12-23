@@ -1,0 +1,11 @@
+all:
+	@echo built
+
+debug:
+	$(MAKE) -f t012.mk EXTRA='${EXTRA} -g'
+
+asan:
+	$(MAKE) -f t012.mk EXTRA='${EXTRA} -fsanitize=address'
+
+coverage:
+	$(MAKE) -f t012.mk EXTRA='${EXTRA} --coverage'

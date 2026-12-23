@@ -1,0 +1,14 @@
+all: a.o
+
+%.o: %.c extra
+ifdef NO
+	@echo no
+else
+	@echo cc $< $^ -o $@
+endif
+
+extra:
+	@touch extra
+
+a.c:
+	@touch a.c

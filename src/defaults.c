@@ -222,7 +222,6 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 	};
 	static const struct DefaultVar gnu[] = {
 		{"CC", "cc"},
-		{"CFLAGS", ""},
 		{"CXX", "c++"},
 		{"CPP", "$(CC) -E"},
 		{"FC", "fort77"},
@@ -315,7 +314,8 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 			free(name);
 			continue;
 		}
-		envsetvar(env, name, xstrdup(eq + 1), 1,
+		/* env vars are recursive */
+		envsetvar(env, name, xstrdup(eq + 1), 0,
 		          envoverride ? ORIGIN_ENV_OVERRIDE : ORIGIN_ENV, 0);
 		free(name);
 	}

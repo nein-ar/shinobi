@@ -1,0 +1,31 @@
+{
+  "case": "t007",
+  "category": "recursion",
+  "compare_output": true,
+  "description": "a shell loop of makes is a make for each of its words",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "all:\n\t@echo in $(notdir $(CURDIR))\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 0,
+      "path": "one/Makefile"
+    },
+    {
+      "content": "all:\n\t@echo in $(notdir $(CURDIR))\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 0,
+      "path": "two/Makefile"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

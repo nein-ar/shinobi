@@ -1,0 +1,16 @@
+{
+  "case": "t002",
+  "category": "ninja",
+  "compare_output": true,
+  "description": "a target named through a/../ is the file ninja names without it",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

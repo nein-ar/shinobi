@@ -1,0 +1,11 @@
+ifndef B
+real:
+	@+$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) real B=x$(C)
+else
+real:
+	@echo real $(B)
+endif
+pgo:
+	@+$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) pgo2 C=$(C)y
+pgo2:
+	@+$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) real C=$(C)z

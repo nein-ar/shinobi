@@ -1,0 +1,12 @@
+B = obj/c
+vpath %.c lib/common
+all: $(B)/prog
+OBJ = $(addprefix $(B)/,a.o)
+$(B)/prog: $(OBJ)
+	@echo link $@ $^
+$(B)/%.o : %.c $(B)/%.d | stamp
+	@echo CC $@ from $<
+stamp: ; @echo stamp
+DEP = $(OBJ:.o=.d)
+$(DEP):
+include $(wildcard $(DEP))

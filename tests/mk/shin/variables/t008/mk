@@ -1,0 +1,12 @@
+DEBUG = -Wall
+CFLAGS = -O3 $(DEBUG)
+default: top
+.PHONY: default top other
+default: DEBUG=
+top: shared.o
+	@echo top
+shared.o: $(firstword $(MAKEFILE_LIST))
+	@echo cc $@ [$(CFLAGS)]
+other: CFLAGS += -DOTHER
+other: shared.o
+	@echo other

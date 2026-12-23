@@ -1,0 +1,3 @@
+dir c/h/stamp
+compile a.c into c/h/a.o
+link c/h/lib from c/h/a.o

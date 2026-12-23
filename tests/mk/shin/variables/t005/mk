@@ -1,0 +1,3 @@
+include inc.mk
+all:
+	@test -f $(HERE)inc.mk && echo found $(words $(MAKEFILE_LIST)) $(notdir $(lastword $(MAKEFILE_LIST)))

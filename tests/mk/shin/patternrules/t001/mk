@@ -1,0 +1,8 @@
+D = c
+all: $(D)/h/lib
+$(D)/%/lib: $(D)/%/a.o
+	@echo link $@ from $<
+$(D)/%/a.o: a.c | $(D)/%/stamp
+	@echo compile $< into $@
+$(D)/%/stamp:
+	@echo dir $@

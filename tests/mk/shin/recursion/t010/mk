@@ -1,0 +1,6 @@
+all:
+	@echo built $(X)
+debug: clean
+	@$(MAKE) X='$(X) debug'
+clean:
+	@:

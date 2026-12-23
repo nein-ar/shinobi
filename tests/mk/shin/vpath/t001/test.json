@@ -1,0 +1,24 @@
+{
+  "case": "t001",
+  "category": "vpath",
+  "compare_output": true,
+  "description": "a prerequisite that is not here is the file VPATH finds",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "x\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 0,
+      "path": "src/libx.a"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

@@ -1,0 +1,13 @@
+DEBUGFLAGS = -Wall
+CFLAGS ?= -O2
+CFLAGS += $(DEBUGFLAGS)
+ifndef BUILD_DIR
+x.a:
+	@+$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) x.a BUILD_DIR=o CFLAGS="$(CFLAGS)"
+else
+x.a:
+	@echo build [$(strip $(CFLAGS))]
+endif
+%-release : DEBUGFLAGS :=
+%-release : %
+	@echo release done

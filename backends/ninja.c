@@ -2,6 +2,7 @@
 #include "internal.h"
 
 #include <stdio.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -63,8 +64,12 @@ static char *
 escapeninja(const char *s, int path)
 {
 	size_t i, n, nescc, j;
-	char *out;
+	char *out, *norm;
 
+	/* a/../b and b are the same file to ninja */
+	norm = path ? normpath(s) : 0;
+	if (norm)
+		s = norm;
 	n = strlen(s);
 	nescc = 0;
 	for (i = 0; i < n; i++) {
@@ -79,6 +84,7 @@ escapeninja(const char *s, int path)
 		out[j++] = s[i];
 	}
 	out[j] = 0;
+	free(norm);
 	return out;
 }
 
@@ -270,14 +276,30 @@ static int
 claimtarget(const char *name)
 {
 	size_t i;
+	char *norm;
 
+	norm = normpath(name);
 	for (i = 0; i < ndeclared; i++) {
-		if (strcmp(declared[i], name) == 0)
+		if (strcmp(declared[i], norm) == 0) {
+			free(norm);
 			return 0;
+		}
 	}
 	declared = xrealloc(declared, (ndeclared + 1) * sizeof(declared[0]));
-	declared[ndeclared++] = xstrdup(name);
+	declared[ndeclared++] = norm;
 	return 1;
+}
+
+/* .SECONDARY: a missing file made by nothing is not newer */
+static int
+fileless(const struct Graph *graph, const char *prefix, const char *name)
+{
+	const struct Target *t;
+
+	if (!graph->secondary || (prefix && prefix[0]))
+		return 0;
+	t = findctarget(graph, name);
+	return t && !t->phony && t->recipes.n > 0 && access(name, F_OK) != 0;
 }
 
 static int
@@ -285,7 +307,8 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 {
 	FILE *fp;
 	size_t i, j;
-	int ruleid;
+	int ruleid, pass;
+	size_t nlate;
 	struct Rule *rules;
 	size_t nrules;
 	char *escaped;
@@ -332,7 +355,11 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			break;
 		}
 	}
+	/* targets with recipes first */
+	for (pass = 0; pass < 2; pass++)
 	for (i = 0; i < graph->n; i++) {
+		if ((graph->v[i].recipes.n > 0) != (pass == 0))
+			continue;
 		if (!targetownedby(&graph->v[i], prefix))
 			continue;
 		if (!claimtarget(graph->v[i].name))
@@ -360,9 +387,14 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			free(escaped);
 			if (graph->v[i].phony)
 				fprintf(fp, " __shin_always_build__");
+			nlate = 0;
 			for (j = 0; j < graph->v[i].impprereqs.n; j++) {
 				if (isliblink(graph->v[i].impprereqs.v[j]))
 					continue;
+				if (fileless(graph, prefix, graph->v[i].impprereqs.v[j])) {
+					nlate++;
+					continue;
+				}
 				escaped = escapeninja(graph->v[i].impprereqs.v[j], 1);
 				fprintf(fp, " %s", escaped);
 				free(escaped);
@@ -370,14 +402,34 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			for (j = 0; j < graph->v[i].prereqs.n; j++) {
 				if (isliblink(graph->v[i].prereqs.v[j]))
 					continue;
+				if (fileless(graph, prefix, graph->v[i].prereqs.v[j])) {
+					nlate++;
+					continue;
+				}
 				escaped = escapeninja(graph->v[i].prereqs.v[j], 1);
 				fprintf(fp, " %s", escaped);
 				free(escaped);
 			}
-			if (graph->v[i].order_only.n) {
+			if (graph->v[i].order_only.n || nlate) {
 				fprintf(fp, " ||");
 				for (j = 0; j < graph->v[i].order_only.n; j++) {
 					escaped = escapeninja(graph->v[i].order_only.v[j], 1);
+					fprintf(fp, " %s", escaped);
+					free(escaped);
+				}
+				for (j = 0; nlate && j < graph->v[i].impprereqs.n; j++) {
+					if (isliblink(graph->v[i].impprereqs.v[j]) ||
+					    !fileless(graph, prefix, graph->v[i].impprereqs.v[j]))
+						continue;
+					escaped = escapeninja(graph->v[i].impprereqs.v[j], 1);
+					fprintf(fp, " %s", escaped);
+					free(escaped);
+				}
+				for (j = 0; nlate && j < graph->v[i].prereqs.n; j++) {
+					if (isliblink(graph->v[i].prereqs.v[j]) ||
+					    !fileless(graph, prefix, graph->v[i].prereqs.v[j]))
+						continue;
+					escaped = escapeninja(graph->v[i].prereqs.v[j], 1);
 					fprintf(fp, " %s", escaped);
 					free(escaped);
 				}

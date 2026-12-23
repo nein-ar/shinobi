@@ -1,0 +1,16 @@
+{
+  "case": "t011",
+  "category": "recursion",
+  "compare_output": true,
+  "description": "a make of the same makefile with -f and -j is its goals in this graph",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

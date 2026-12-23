@@ -1,0 +1,2 @@
+cc shared.o [-O3 ]
+top

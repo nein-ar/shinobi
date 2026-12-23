@@ -1,0 +1,16 @@
+{
+  "case": "t007",
+  "category": "variables",
+  "compare_output": true,
+  "description": "a target variable of a goal reaches what its prerequisites chain through pattern rules, and += on an empty variable adds no space",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

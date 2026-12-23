@@ -1,0 +1,24 @@
+{
+  "case": "t003",
+  "category": "patternrules",
+  "compare_output": true,
+  "description": "a prerequisite that only an empty rule names is a file the pattern rule may have, and the source is found through vpath",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "int x;\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 0,
+      "path": "lib/common/a.c"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

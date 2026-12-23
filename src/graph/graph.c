@@ -111,6 +111,16 @@ targetenv(struct GraphState *gs, struct EvalCtx *ctx, const struct Env *base, co
 	applytassigns(gs, ctx, name);
 }
 
+/* dont apply target assigns twice */
+static void
+ownenv(struct GraphState *gs, struct EvalCtx *ctx, const struct Target *t)
+{
+	if (t->env.n)
+		copyenv(ctx->env, &t->env);
+	else
+		targetenv(gs, ctx, 0, t->name);
+}
+
 static int
 hasglobmeta(const char *s)
 {
@@ -205,6 +215,8 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	}
 	t->defined = 1;
 	t->dcolon = rule->dcolon;
+	if (rule->empty)
+		t->norule = 1;
 	if (hasword(gs->phony, name))
 		t->phony = 1;
 	for (i = 0; i < rule->prereqs.n; i++) {
@@ -223,7 +235,7 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	}
 	addwords(&t->prereqs, &prereqs);
 	addwords(&t->order_only, &order_only);
-	targetenv(gs, &ctx, t->env.n ? &t->env : 0, name);
+	ownenv(gs, &ctx, t);
 	if (stem) {
 		for (i = 0; i < rule->recipes.n; i++)
 			addstaticpatrecipe(t, &rule->recipes.v[i], stem);
@@ -284,6 +296,38 @@ instdefaultrule(const struct GraphState *gs, struct Target *t, struct EvalCtx *c
  * get the env and target specific assignments,
  * then expand placeholder targets until all prereqs
  * we can find are in the graph. */
+/* target vars come from the first goal that reaches it */
+static void
+inheritenv(struct GraphState *gs, struct Graph *graph, char *seen, const struct Target *t)
+{
+	const struct StrList *lists[3];
+	size_t i, j;
+
+	lists[0] = &t->prereqs;
+	lists[1] = &t->impprereqs;
+	lists[2] = &t->order_only;
+	for (i = 0; i < 3; i++) {
+		for (j = 0; j < lists[i]->n; j++) {
+			struct Target *p;
+			struct EvalCtx pctx;
+			struct Env penv;
+
+			p = findtarget(graph, lists[i]->v[j]);
+			if (!p || seen[p - graph->v])
+				continue;
+			seen[p - graph->v] = 1;
+			memset(&penv, 0, sizeof(penv));
+			memset(&pctx, 0, sizeof(pctx));
+			pctx.env = &penv;
+			targetenv(gs, &pctx, &t->env, p->name);
+			freeenv(&p->env);
+			copyenv(&p->env, pctx.env);
+			freeenv(&penv);
+			inheritenv(gs, graph, seen, p);
+		}
+	}
+}
+
 int
 buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Graph *graph, enum ShinMode mode)
 {
@@ -303,6 +347,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	gs.mode = mode;
 	ctx.env = &gs.env;
 	ctx.export_all = ruleset->export_all;
+	graph->secondary = ruleset->secondary;
 	ctx.mode = mode;
 	imprules(&gs.sufs, mode);
 
@@ -382,20 +427,6 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 			t = findtarget(graph, goals->v[i]);
 			if (t)
 				continue;
-			if (ruleset->defaultrule.n == 0) {
-				/* if there is no default rule but a target that doesn't exist
-				 * is requested, die */
-				char *detail;
-
-				detail = cat3("'", goals->v[i], "'");
-				dielikemake(0, 0, "No rule to make target", detail);
-				free(detail);
-				freepatrule(&gs.patterns);
-				freesufrules(&gs.sufs);
-				freeenv(&gs.env);
-				free(gs.tas);
-				return -1;
-			}
 			t = gettarget(graph, goals->v[i], 0);
 			if (hasword(gs.phony, t->name))
 				t->phony = 1;
@@ -428,7 +459,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 			/* for targets with no recipe, try a pattern rule or
 			 * suffix rule. existing prereqs dont block this,
 			 * the rule may still supply the recipe */
-			if (t->recipes.n == 0) {
+			if (t->recipes.n == 0 && !t->norule) {
 				int matched;
 				struct Env env;
 				struct EvalCtx targetctx;
@@ -436,7 +467,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 				memset(&targetctx, 0, sizeof(targetctx));
 				targetctx.env = &env;
 				targetctx.mode = gs.mode;
-				targetenv(&gs, &targetctx, &t->env, t->name);
+				ownenv(&gs, &targetctx, t);
 				/* rule precedence in GNU mode:
 				 * 1) user-defined pattern rules
 				 * 2) user-defined suffix rules
@@ -467,13 +498,15 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 			    t->impprereqs.n != old_impprereqs_n)
 				changed = 1;
 			nprereqs = totalprereqs(t);
-			for (j = 0; j < nprereqs; j++) {
+			for (j = 0; j < nprereqs + t->order_only.n; j++) {
 				const char *prereq;
 
 				if (j < t->impprereqs.n)
 					prereq = t->impprereqs.v[j];
-				else
+				else if (j < nprereqs)
 					prereq = t->prereqs.v[j - t->impprereqs.n];
+				else
+					prereq = t->order_only.v[j - nprereqs];
 
 				if (!findtarget(graph, prereq)) {
 					struct Target *nt;
@@ -483,11 +516,59 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 						nt->phony = 1;
 					changed = 1;
 					t = &graph->v[i];
+					if (t->env.n) {
+						struct Env penv;
+						struct EvalCtx pctx;
+
+						memset(&penv, 0, sizeof(penv));
+						memset(&pctx, 0, sizeof(pctx));
+						pctx.env = &penv;
+						pctx.mode = gs.mode;
+						targetenv(&gs, &pctx, &t->env, nt->name);
+						freeenv(&nt->env);
+						copyenv(&nt->env, pctx.env);
+						freeenv(&penv);
+					}
 				}
 			}
 		}
 		if (!changed)
 			break;
+	}
+
+	for (i = 0; goals && ruleset->defaultrule.n == 0 && i < goals->n; i++) {
+		const struct Target *t;
+		char *detail;
+
+		t = findctarget(graph, goals->v[i]);
+		if (t && (t->defined || t->recipes.n > 0 || totalprereqs(t) > 0))
+			continue;
+		detail = cat3("'", goals->v[i], "'");
+		dielikemake(0, 0, "No rule to make target", detail);
+		free(detail);
+		ctx.errors++;
+		break;
+	}
+
+	if (graph->n) {
+		char *seen;
+		const struct Target *g;
+
+		seen = xmalloc(graph->n);
+		memset(seen, 0, graph->n);
+		if (goals && goals->n) {
+			for (i = 0; i < goals->n; i++) {
+				g = findtarget(graph, goals->v[i]);
+				if (g && !seen[g - graph->v]) {
+					seen[g - graph->v] = 1;
+					inheritenv(&gs, graph, seen, g);
+				}
+			}
+		} else if ((g = defaulttarget(graph, 0))) {
+			seen[g - graph->v] = 1;
+			inheritenv(&gs, graph, seen, g);
+		}
+		free(seen);
 	}
 
 	for (i = 0; i < gs.ntas; i++) {
@@ -536,6 +617,7 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 
 			for (k = 0; k < t->recipes.n; k++) {
 				struct Recipe *r = &t->recipes.v[k];
+				struct StrList loop;
 				char *exp;
 
 			freestrs(&side_effects);
@@ -544,6 +626,8 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 			 * introduced by variable expansion, eg something like Q_CC = @echo ... */
 			{
 				const char *s = exp;
+				while (*s == ' ' || *s == '\t')
+					s++;
 				while (*s == '@' || *s == '-' || *s == '+') {
 					if (*s == '@')
 						r->silent = 1;
@@ -572,7 +656,26 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 				nr->silent = r->silent;
 				nr->ignore = r->ignore;
 			}
-			if (exp[0]) {
+			memset(&loop, 0, sizeof(loop));
+			if (exp[0] && unrollfor(&loop, exp)) {
+				for (j = 0; j < loop.n; j++) {
+					struct Recipe *nr;
+
+					new_recipes.v = xrealloc(new_recipes.v,
+					                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
+					nr = &new_recipes.v[new_recipes.n++];
+					*nr = *r;
+					memset(&nr->sm, 0, sizeof(nr->sm));
+					nr->body = loop.v[j];
+					nr->submake = parsesubmake(&nr->sm, nr->body);
+				}
+				free(loop.v);
+				free(exp);
+				free(r->body);
+				r->body = 0;
+				freesubmake(&r->sm);
+				memset(&r->sm, 0, sizeof(r->sm));
+			} else if (exp[0]) {
 				struct Recipe *nr;
 
 				new_recipes.v = xrealloc(new_recipes.v,

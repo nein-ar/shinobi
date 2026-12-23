@@ -1,0 +1,10 @@
+x := $(shell touch -d 2001-01-01 in; touch out)
+all: out
+	@echo done
+out: in dirs
+	@echo out is remade
+in:
+	@echo in is made
+dirs:
+	@:
+.SECONDARY:

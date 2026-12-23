@@ -1,0 +1,12 @@
+CFLAGS ?= -O3
+DEBUG = -Wall
+CFLAGS += $(DEBUG)
+.PHONY: default prog
+default: DEBUG=
+default: prog
+prog: CPPFLAGS += -DP
+prog: out/h/prog
+out/%/prog: out/%/a.o
+	@echo link [$(CPPFLAGS) $(CFLAGS)]
+out/%/a.o: $(firstword $(MAKEFILE_LIST))
+	@echo cc [$(CPPFLAGS) $(CFLAGS)]
