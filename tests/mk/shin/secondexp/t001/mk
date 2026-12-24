@@ -1,0 +1,7 @@
+.SECONDEXPANSION:
+all: foo
+foo: $$@.dep $$(deps)
+	@echo "$^"
+foo.dep: ;
+deps := a b
+a b: ;

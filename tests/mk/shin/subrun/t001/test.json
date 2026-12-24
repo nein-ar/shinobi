@@ -1,0 +1,24 @@
+{
+  "case": "t001",
+  "category": "subrun",
+  "compare_output": true,
+  "description": "a sub-make run of a file the parent links is not part of all",
+  "details": "all must link the binary and must not run the sub-make recipe that shares its name",
+  "env": {},
+  "expected_exit": 0,
+  "options": "all",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 0,
+      "path": "t/Makefile",
+      "content": "unit-tests: bin/a\nbin/a:\n\t@echo run $@\n"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

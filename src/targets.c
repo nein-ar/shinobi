@@ -11,6 +11,8 @@ initspecialtargets(struct SpecialTargets *targets)
 	targets->recipeprefix = '\t';
 	targets->export_all = 0;
 	targets->secondary = 0;
+	targets->oneshell = 0;
+	targets->secondexp = 0;
 }
 
 void
@@ -44,6 +46,14 @@ handlespecialrule(struct SpecialTargets *targets, const struct RuleNode *rule)
 	}
 	if (rule->targets.n == 1 && strcmp(rule->targets.v[0], ".SECONDARY") == 0 && rule->prereqs.n == 0) {
 		targets->secondary = 1;
+		return 1;
+	}
+	if (rule->targets.n == 1 && strcmp(rule->targets.v[0], ".SECONDEXPANSION") == 0 && rule->prereqs.n == 0) {
+		targets->secondexp = 1;
+		return 1;
+	}
+	if (rule->targets.n == 1 && strcmp(rule->targets.v[0], ".ONESHELL") == 0 && rule->prereqs.n == 0) {
+		targets->oneshell = 1;
 		return 1;
 	}
 	if (rule->targets.n == 1 && strcmp(rule->targets.v[0], ".EXPORT_ALL_VARIABLES") == 0) {

@@ -1,0 +1,18 @@
+{
+  "case": "t001",
+  "category": "shellflags",
+  "compare_output": true,
+  "description": "the shell of a recipe is the makefile's, not SHELL from the environment",
+  "details": "make never takes SHELL from the environment, so the recipe runs under /bin/sh",
+  "env": {
+    "SHELL": "/usr/bin/perl"
+  },
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

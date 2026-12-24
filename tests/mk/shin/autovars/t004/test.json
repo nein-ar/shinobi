@@ -1,0 +1,20 @@
+{
+  "case": "t004",
+  "category": "autovars",
+  "compare_output": true,
+  "description": "$? in a suffix rule lists only the newer prerequisites",
+  "details": "the suffix rule's prerequisite out.y is newer than out.x, the explicit old one is not.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {"kind": "file", "mode": "", "mtime": 1000, "path": "old", "content": "", "target": ""},
+    {"kind": "file", "mode": "", "mtime": 2000, "path": "out.x", "content": "", "target": ""},
+    {"kind": "file", "mode": "", "mtime": 3000, "path": "out.y", "content": "", "target": ""}
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

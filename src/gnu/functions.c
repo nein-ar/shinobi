@@ -1,6 +1,7 @@
 #include "internal.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <glob.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -597,8 +598,7 @@ fnerror(struct EvalCtx *ctx, const char *args)
 	char *text;
 
 	text = expandstr(ctx, args);
-	dielikemake(ctx->cur_path, ctx->cur_line, text, 0);
-	ctx->errors++;
+	evalerr(ctx, text, 0);
 	free(text);
 	return xstrdup("");
 }
@@ -1552,5 +1552,105 @@ fneval(struct EvalCtx *ctx, const char *args)
 	if (evalsnippet(ctx, "*eval*", exp) < 0)
 		ctx->errors++;
 	free(exp);
+	return xstrdup("");
+}
+
+/* the file is read or written while make runs, so a recipe can hand a long list to a tool through a file */
+char *
+fnfile(struct EvalCtx *ctx, const char *args)
+{
+	char **raw;
+	char *spec, *op, *name, *text, *body, *cooked;
+	const char *mode;
+	size_t argc, i;
+	FILE *fp;
+	int ok;
+
+	raw = splitargsraw(args, &argc);
+	if (argc < 1) {
+		freeargsraw(raw, argc);
+		dielikemake(ctx->cur_path, ctx->cur_line, "file: invalid file operation", "");
+		ctx->errors++;
+		return xstrdup("");
+	}
+	spec = expandstr(ctx, raw[0]);
+	op = trimspacesdup(spec);
+	free(spec);
+	if (op[0] == '<') {
+		mode = "r";
+		name = trimspacesdup(op + 1);
+	} else if (op[0] == '>' && op[1] == '>') {
+		mode = "a";
+		name = trimspacesdup(op + 2);
+	} else if (op[0] == '>') {
+		mode = "w";
+		name = trimspacesdup(op + 1);
+	} else {
+		dielikemake(ctx->cur_path, ctx->cur_line, "file: invalid file operation", op);
+		ctx->errors++;
+		free(op);
+		freeargsraw(raw, argc);
+		return xstrdup("");
+	}
+	free(op);
+	if (!name[0]) {
+		dielikemake(ctx->cur_path, ctx->cur_line, "file: missing filename", "");
+		ctx->errors++;
+		free(name);
+		freeargsraw(raw, argc);
+		return xstrdup("");
+	}
+	if (mode[0] == 'r') {
+		if (argc > 1) {
+			dielikemake(ctx->cur_path, ctx->cur_line, "file: too many arguments", name);
+			ctx->errors++;
+			free(name);
+			freeargsraw(raw, argc);
+			return xstrdup("");
+		}
+		text = readfile(name);
+		free(name);
+		freeargsraw(raw, argc);
+		if (!text) {
+			dielikemake(ctx->cur_path, ctx->cur_line, "file: cannot read", "");
+			ctx->errors++;
+			return xstrdup("");
+		}
+		i = strlen(text);
+		if (i && text[i - 1] == '\n')
+			text[i - 1] = 0;
+		return text;
+	}
+
+	/* the commas after the name belong to the text, as in $(if) */
+	body = xstrdup(argc > 1 ? raw[1] : "");
+	for (i = 2; i < argc; i++) {
+		cooked = cat3(body, ",", raw[i]);
+		free(body);
+		body = cooked;
+	}
+	freeargsraw(raw, argc);
+	text = argc > 1 ? expandstr(ctx, body) : xstrdup("");
+	free(body);
+
+	fp = fopen(name, mode);
+	if (!fp) {
+		dielikemake(ctx->cur_path, ctx->cur_line, "file: cannot open", name);
+		ctx->errors++;
+		free(name);
+		free(text);
+		return xstrdup("");
+	}
+	ok = fputs(text, fp) >= 0;
+	if (argc > 1)
+		ok = ok && fputc('\n', fp) != EOF;
+	if (fclose(fp) != 0)
+		ok = 0;
+	if (!ok) {
+		dielikemake(ctx->cur_path, ctx->cur_line, "file: cannot write", name);
+		ctx->errors++;
+	}
+	free(name);
+	free(text);
 	return xstrdup("");
 }

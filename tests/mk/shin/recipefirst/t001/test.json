@@ -1,0 +1,31 @@
+{
+  "case": "t001",
+  "category": "recipefirst",
+  "compare_output": true,
+  "description": "$< is the first prerequisite of the rule that gives the recipe, not of the target",
+  "details": "help.o has an explicit rule with other.h and a static pattern rule with help.c; make runs the pattern recipe with help.c first",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707187,
+      "path": "help.c"
+    },
+    {
+      "content": "\n",
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1778707187,
+      "path": "other.h"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

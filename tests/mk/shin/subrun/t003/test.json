@@ -1,0 +1,24 @@
+{
+  "case": "t003",
+  "category": "subrun",
+  "compare_output": true,
+  "description": "a sub-make command continued over lines names its goal, not the continuation",
+  "details": "the backslash newline is removed by the shell, so the sub-make goal is hello alone; a continued word would make the ninja file invalid",
+  "env": {},
+  "expected_exit": 0,
+  "options": "all",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 0,
+      "path": "t/Makefile",
+      "content": "hello:\n\t@echo sub $@\n"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

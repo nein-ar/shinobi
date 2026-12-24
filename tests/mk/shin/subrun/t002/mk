@@ -1,0 +1,6 @@
+all: t/bin/a
+unit-tests: all
+	@$(MAKE) -C t unit-tests
+t/bin/a:
+	@echo link $@
+	@mkdir -p t/bin && echo x > $@

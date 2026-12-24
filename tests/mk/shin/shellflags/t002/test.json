@@ -1,0 +1,16 @@
+{
+  "case": "t002",
+  "category": "shellflags",
+  "compare_output": true,
+  "description": "a .ONESHELL recipe runs as one script under SHELL and .SHELLFLAGS",
+  "details": "the perl lines keep their semicolons, which a shell-style join would lose",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

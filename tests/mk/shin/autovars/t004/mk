@@ -1,0 +1,4 @@
+.SUFFIXES: .y .x
+.y.x:
+	@echo "$?"
+out.x: old

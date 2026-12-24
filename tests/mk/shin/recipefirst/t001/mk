@@ -1,0 +1,5 @@
+OBJS = help.o
+all: help.o
+help.o: other.h
+$(OBJS): %.o: %.c
+	@echo "first=$<"

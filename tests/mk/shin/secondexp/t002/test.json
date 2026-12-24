@@ -1,0 +1,16 @@
+{
+  "case": "t002",
+  "category": "secondexp",
+  "compare_output": true,
+  "description": "a second expansion that yields blanks splits them into words",
+  "details": "the words are split after the second expansion, as make does",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

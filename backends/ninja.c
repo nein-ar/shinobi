@@ -89,7 +89,7 @@ escapeninja(const char *s, int path)
 }
 
 static char *
-exportenv(const struct Target *t)
+exportenv(const struct Env *env)
 {
 	size_t i, len, cap;
 	char *out;
@@ -98,16 +98,16 @@ exportenv(const struct Target *t)
 	len = 0;
 	out = xmalloc(cap);
 	out[0] = 0;
-	for (i = 0; i < t->env.n; i++) {
+	for (i = 0; i < env->n; i++) {
 		char *quoted;
 		size_t need, nname, nquoted;
 
-		if (!t->env.v[i].exported)
+		if (!env->v[i].exported)
 			continue;
-		if (!isvarname(t->env.v[i].name))
+		if (!isvarname(env->v[i].name))
 			continue;
-		quoted = shellquote(t->env.v[i].val);
-		nname = strlen(t->env.v[i].name);
+		quoted = shellquote(env->v[i].val);
+		nname = strlen(env->v[i].name);
 		nquoted = strlen(quoted);
 		/* "export " + name + '=' + value + "; " + nul. */
 		need = len + 7 + nname + 1 + nquoted + 2 + 1;
@@ -118,7 +118,7 @@ exportenv(const struct Target *t)
 		}
 		memcpy(out + len, "export ", 7);
 		len += 7;
-		memcpy(out + len, t->env.v[i].name, nname);
+		memcpy(out + len, env->v[i].name, nname);
 		len += nname;
 		out[len++] = '=';
 		memcpy(out + len, quoted, nquoted);
@@ -127,6 +127,27 @@ exportenv(const struct Target *t)
 		out[len++] = ' ';
 		out[len] = 0;
 		free(quoted);
+	}
+	return out;
+}
+
+/* a variable named by unexport may still come from the process environment, which the
+ * recipe shell inherits, so it is unset in the recipe */
+static char *
+unsetenv_cmds(const struct Env *env)
+{
+	size_t i;
+	char *out, *piece, *next;
+
+	out = xstrdup("");
+	for (i = 0; i < env->n; i++) {
+		if (!env->v[i].unexported || !isvarname(env->v[i].name))
+			continue;
+		piece = cat3("unset ", env->v[i].name, "; ");
+		next = cat3(out, piece, "");
+		free(out);
+		free(piece);
+		out = next;
 	}
 	return out;
 }
@@ -160,29 +181,100 @@ normalizebody(const char *s)
 	return out;
 }
 
+/* the shell line of a recipe, as make runs it: SHELL, then .SHELLFLAGS, then the line as one argument */
 static char *
-joinrecipes(const struct Target *t)
+shellspec(const struct Graph *graph)
+{
+	return cat3(graph->shell, " ", graph->shellflags);
+}
+
+/* a recipe line with its trailing blanks removed, its own text otherwise */
+static char *
+trimright(const char *s)
+{
+	size_t n;
+	char *out;
+
+	n = strlen(s);
+	while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t'))
+		n--;
+	out = xmalloc(n + 1);
+	memcpy(out, s, n);
+	out[n] = 0;
+	return out;
+}
+
+/* the text of a script passed to the shell as one argument. a backslash and a newline are written as escapes
+ * that printf %b reads back, so the shell sees the script as it was written, with its lines and quoting */
+static char *
+shellscript(const struct Graph *graph, const char *script)
+{
+	size_t i, n;
+	char *escaped, *quoted, *spec, *head, *out;
+
+	escaped = xmalloc(2 * strlen(script) + 1);
+	n = 0;
+	for (i = 0; script[i]; i++) {
+		if (script[i] == '\\') {
+			escaped[n++] = '\\';
+			escaped[n++] = '\\';
+		} else if (script[i] == '\n') {
+			escaped[n++] = '\\';
+			escaped[n++] = 'n';
+		} else {
+			escaped[n++] = script[i];
+		}
+	}
+	escaped[n] = 0;
+	quoted = shellquote(escaped);
+	free(escaped);
+	spec = shellspec(graph);
+	head = cat3(spec, " \"$(printf '%b' ", quoted);
+	free(spec);
+	free(quoted);
+	out = cat3(head, ")\"", "");
+	free(head);
+	return out;
+}
+
+static char *
+joinrecipes(const struct Graph *graph, const struct Target *t)
 {
 	size_t i;
 	struct StrList bodies;
-	char *s;
+	char *s, *spec;
+	int wrap;
 
 	memset(&bodies, 0, sizeof(bodies));
+	spec = shellspec(graph);
+	wrap = t->recipes.n > 1 || strcmp(graph->shell, SHELL_DEFAULT) != 0 ||
+	       strcmp(graph->shellflags, SHELLFLAGS_DEFAULT) != 0;
 	for (i = 0; i < t->recipes.n; i++) {
-		char *normalized, *body;
+		const char *raw = t->recipes.v[i].body;
+		char *body;
 
-		normalized = normalizebody(t->recipes.v[i].body);
-		if (t->recipes.n > 1) {
-			char *quoted = shellquote(normalized);
-			body = cat3("sh -c ", quoted, "");
-			free(quoted);
-			free(normalized);
+		if (strchr(raw, '\n')) {
+			char *line = trimright(raw);
+
+			body = shellscript(graph, line);
+			free(line);
 		} else {
-			body = normalized;
+			char *normalized = normalizebody(raw);
+
+			if (wrap) {
+				char *quoted = shellquote(normalized);
+
+				body = cat3(spec, " ", quoted);
+				free(quoted);
+				free(normalized);
+			} else {
+				body = normalized;
+			}
 		}
 		bodies.v = xrealloc(bodies.v, (bodies.n + 1) * sizeof(bodies.v[0]));
 		bodies.v[bodies.n++] = body;
 	}
+	free(spec);
 	s = joinstrs(&bodies, " && ");
 	for (i = 0; i < bodies.n; i++)
 		free(bodies.v[i]);
@@ -190,16 +282,49 @@ joinrecipes(const struct Target *t)
 	return s;
 }
 
+/* .ONESHELL: the whole recipe is one script for one shell, so a variable or a cd holds from one line to the
+ * next and the flags of the shell, such as -e, decide how a failing line ends it */
 static char *
-rulecmd(const struct Target *t)
+joinscript(const struct Graph *graph, const struct Target *t)
 {
-	char *cmd, *env, *full, *escaped;
+	size_t i;
+	struct StrList lines;
+	char *joined, *script;
 
-	cmd = joinrecipes(t);
-	env = exportenv(t);
-	full = cat3(env, cmd, "");
+	memset(&lines, 0, sizeof(lines));
+	for (i = 0; i < t->recipes.n; i++) {
+		const struct Recipe *r = &t->recipes.v[i];
+		char *text = trimright(r->body);
+		char *line = text;
+
+		/* the prefixes of a later line are script, they were only read off so the expansion would not */
+		if (i > 0 && r->prefix && r->prefix[0]) {
+			line = cat3(r->prefix, text, "");
+			free(text);
+		}
+		if (line[0])
+			addstr(&lines, line);
+		free(line);
+	}
+	joined = joinstrs(&lines, "\n");
+	freestrs(&lines);
+	script = shellscript(graph, joined);
+	free(joined);
+	return script;
+}
+
+static char *
+rulecmd(const struct Graph *graph, const struct Target *t)
+{
+	char *cmd, *env, *unset, *full, *escaped;
+
+	cmd = graph->oneshell ? joinscript(graph, t) : joinrecipes(graph, t);
+	env = exportenv(graphtargetenv(graph, t));
+	unset = unsetenv_cmds(graphtargetenv(graph, t));
+	full = cat3(unset, env, cmd);
 	escaped = escapeninja(full, 0);
 	free(full);
+	free(unset);
 	free(env);
 	free(cmd);
 	return escaped;
@@ -290,16 +415,34 @@ claimtarget(const char *name)
 	return 1;
 }
 
-/* .SECONDARY: a missing file made by nothing is not newer */
+/* a missing file made by nothing is not newer: a rule with commands does not make it newer unless
+ * .SECONDARY says so, and an intermediate file of a pattern with no commands and no prerequisites never is */
 static int
 fileless(const struct Graph *graph, const char *prefix, const char *name)
 {
 	const struct Target *t;
 
-	if (!graph->secondary || (prefix && prefix[0]))
+	if (prefix && prefix[0])
 		return 0;
 	t = findctarget(graph, name);
-	return t && !t->phony && t->recipes.n > 0 && access(name, F_OK) != 0;
+	if (!t || t->phony || access(name, F_OK) == 0)
+		return 0;
+	if (t->recipes.n > 0)
+		return graph->secondary;
+	return t->implicit && t->norule && !t->prereqs.n && !t->impprereqs.n;
+}
+
+/* the top file emits its own recipes, with the recipes of a sub-make for the same target merged in, so a
+ * sub-make skips that name: its copy would claim the name first and drop the recipes of the top */
+static const struct Graph *topgraph;
+
+static int
+toprecipe(const char *name)
+{
+	const struct Target *t;
+
+	t = topgraph ? findctarget(topgraph, name) : 0;
+	return t && t->recipes.n > 0 && targetownedby(t, 0);
 }
 
 static int
@@ -362,13 +505,15 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			continue;
 		if (!targetownedby(&graph->v[i], prefix))
 			continue;
+		if (prefix && prefix[0] && graph->v[i].recipes.n > 0 && toprecipe(graph->v[i].name))
+			continue;
 		if (!claimtarget(graph->v[i].name))
 			continue;
 		if (graph->v[i].recipes.n > 0) {
 			char *cmd;
 			int id;
 
-			cmd = rulecmd(&graph->v[i]);
+			cmd = rulecmd(graph, &graph->v[i]);
 			id = findrule(rules, nrules, cmd);
 			if (!id) {
 				id = ++ruleid;
@@ -435,11 +580,14 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 				}
 			}
 			fprintf(fp, "\n");
+			/* a target name can hold a $, which ninja reads as a variable */
+			escaped = escapeninja(graph->v[i].name, 0);
 			if (prefix && prefix[0])
-				fprintf(fp, "  description = [%s] build %s\n\n", prefix, graph->v[i].name);
+				fprintf(fp, "  description = [%s] build %s\n\n", prefix, escaped);
 			else
-				fprintf(fp, "  description = build %s\n\n", graph->v[i].name);
-		} else if (graph->v[i].defined || graph->v[i].prereqs.n > 0 ||
+				fprintf(fp, "  description = build %s\n\n", escaped);
+			free(escaped);
+		} else if (graph->v[i].defined || graph->v[i].phony || graph->v[i].prereqs.n > 0 ||
 		           graph->v[i].impprereqs.n > 0 || graph->v[i].order_only.n > 0) {
 			escaped = escapeninja(graph->v[i].name, 1);
 			fputs("build ", fp);
@@ -490,5 +638,6 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 int
 genninja(const struct Graph *graph, const char *path)
 {
+	topgraph = graph;
 	return genninjafile(graph, path, 0, 1);
 }

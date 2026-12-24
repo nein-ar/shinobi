@@ -159,7 +159,7 @@ matchsuf(const char *suf, const char *name, char **stem)
  *   $<  first prereq
  *   $^  all prereqs
  *   $+  all prereqs
- *   $?  all prereqs, let ninja decide
+ *   $?  left for expandgraph, the shell has to pick the newer prereqs
  *   $*  stem
  *   $$  literal $
  *
@@ -179,7 +179,24 @@ expandauto(const char *s, const struct Target *t, const char *stem)
 		if (s[i] == '$' && i + 1 < n) {
 			const char *val;
 			int mustfree;
+			size_t rlen;
+			char kind;
 
+			kind = stemref(s + i, &rlen);
+			if (kind) {
+				char *part = autopart(stem ? stem : "", kind);
+				size_t plen = strlen(part);
+
+				if (len + plen + (n - i) + 1 > cap) {
+					cap = len + plen + (n - i) + 1;
+					out = xrealloc(out, cap);
+				}
+				memcpy(out + len, part, plen);
+				len += plen;
+				free(part);
+				i += rlen - 1;
+				continue;
+			}
 			val = 0;
 			mustfree = 0;
 			if (s[i + 1] == '$') {
@@ -198,7 +215,7 @@ expandauto(const char *s, const struct Target *t, const char *stem)
 				val = firstprereq(t);
 				if (!val)
 					val = "";
-			} else if (s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') {
+			} else if (s[i + 1] == '^' || s[i + 1] == '+') {
 				val = joinallprereqs(t, " ");
 				mustfree = 1;
 			} else if (s[i + 1] == '*') {
@@ -387,6 +404,7 @@ instsufrule(const struct SufRules *rules,
 					}
 					t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
 					t->recipes.v[t->recipes.n].body = exp;
+					t->recipes.v[t->recipes.n].prefix = 0;
 					t->recipes.v[t->recipes.n].silent = rules->sufs[r].recipes.v[k].silent;
 					t->recipes.v[t->recipes.n].ignore = rules->sufs[r].recipes.v[k].ignore;
 					t->recipes.v[t->recipes.n].recursive = rules->sufs[r].recipes.v[k].recursive;
@@ -440,6 +458,7 @@ instsufrule(const struct SufRules *rules,
 				}
 				t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
 				t->recipes.v[t->recipes.n].body = exp;
+				t->recipes.v[t->recipes.n].prefix = 0;
 				t->recipes.v[t->recipes.n].silent = rules->singlesuf[j].recipes.v[k].silent;
 				t->recipes.v[t->recipes.n].ignore = rules->singlesuf[j].recipes.v[k].ignore;
 				t->recipes.v[t->recipes.n].recursive = rules->singlesuf[j].recipes.v[k].recursive;

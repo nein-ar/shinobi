@@ -149,7 +149,7 @@ prefixrecipe(const char *prefix, const char *body)
 }
 
 static int
-resolvegoals(const struct SubGraph *sg, struct StrList *out)
+resolvegoals(const struct SubGraph *sg, const char *prefix, struct StrList *out)
 {
 	const struct Target *t;
 
@@ -160,13 +160,13 @@ resolvegoals(const struct SubGraph *sg, struct StrList *out)
 		for (i = 0; i < sg->goals.n; i++) {
 			char *name;
 
-			name = rebaseword(sg->prefix, sg->goals.v[i]);
+			name = rebaseword(prefix, sg->goals.v[i]);
 			addstr(out, name);
 			free(name);
 		}
 		return 0;
 	}
-	t = defaulttarget(&sg->graph, sg->prefix);
+	t = defaulttarget(&sg->graph, prefix);
 	if (t) {
 		addstr(out, t->name);
 		return 0;
@@ -380,7 +380,8 @@ mergetarget(struct Graph *graph, const struct Target *src)
 		dst = gettarget(graph, src->name, 0);
 		if (src->owner)
 			dst->owner = xstrdup(src->owner);
-	} else if (!dst->owner && src->owner) {
+	} else if (!dst->owner && src->owner && !dst->defined && !dst->recipes.n) {
+		/* a target this graph defines with recipes stays here; the sub-make only adds its own */
 		dst->owner = xstrdup(src->owner);
 	} else if (dst->owner && src->owner && !sameprefix(dst->owner, src->owner)) {
 		/*
@@ -492,7 +493,7 @@ haswantedclash(const struct Graph *graph, const struct SubGraph *want)
 }
 
 static void
-markwanted(struct SubGraph *sg)
+markwanted(struct SubGraph *sg, const char *prefix)
 {
 	struct StrList roots;
 	unsigned char *reachable;
@@ -504,7 +505,7 @@ markwanted(struct SubGraph *sg)
 			sg->graph.v[i].wanted = 0;
 		return;
 	}
-	if (resolvegoals(sg, &roots) < 0)
+	if (resolvegoals(sg, prefix, &roots) < 0)
 		return;
 	reachable = xmalloc(n ? n : 1);
 	memset(reachable, 0, n ? n : 1);
@@ -521,7 +522,7 @@ markwantedtree(struct SubGraph *sg)
 {
 	size_t i;
 
-	markwanted(sg);
+	markwanted(sg, sg->prefix);
 	for (i = 0; i < sg->graph.nsubs; i++)
 		markwantedtree(&sg->graph.subs[i]);
 }
@@ -638,7 +639,8 @@ mergechildgraph(struct SubGraph *parent,
 		local = tname + n;
 		if (*local == '/')
 			local++;
-		if (*local && !hasword(&t->prereqs, local))
+		/* the child name is a prerequisite only when the parent names a target so, else it is a file of no rule */
+		if (*local && !hasword(&t->prereqs, local) && findtarget(&parent->graph, local))
 			addstr(&t->prereqs, local);
 	}
 	if (!sameprefix(parent->prefix, child->prefix)) {
@@ -758,8 +760,8 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 	unsigned char *reachable, *mainreach;
 	size_t i, n, nmain;
 
-	markwanted(sg);
-	if (resolvegoals(sg, &roots) < 0)
+	markwanted(sg, sg->prefix);
+	if (resolvegoals(sg, sg->prefix, &roots) < 0)
 		return -1;
 	nmain = sg->graph.n;
 	mainreach = xmalloc(sg->graph.n ? sg->graph.n : 1);
@@ -821,13 +823,19 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			{
 				size_t ei;
 
-				for (ei = 0; ei < sg->graph.v[i].env.n; ei++) {
-					const struct Var *v = &sg->graph.v[i].env.v[ei];
+				struct Env tenv;
+
+				/* a copy, since expanding a value may update the env it reads */
+				memset(&tenv, 0, sizeof(tenv));
+				copyenv(&tenv, graphtargetenv(&sg->graph, &sg->graph.v[i]));
+				for (ei = 0; ei < tenv.n; ei++) {
+					const struct Var *v = &tenv.v[ei];
 
 					if (!v->exported)
 						continue;
-					addexported(&child.envassigns, &sg->graph.v[i].env, sg->mode, v);
+					addexported(&child.envassigns, &tenv, sg->mode, v);
 				}
+				freeenv(&tenv);
 			}
 			addwords(&child.assigns, &r->sm.assigns);
 			addwords(&child.flags, &r->sm.flags);
@@ -853,12 +861,23 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 				}
 				samedir = 1;
 			}
+			/* the command line's assignments reach a sub-make as they do under gnu make's MAKEFLAGS, the
+			   recipe's own come last so they win */
+			{
+				struct StrList inherited;
+
+				memset(&inherited, 0, sizeof(inherited));
+				addwords(&inherited, &sg->assigns);
+				addwords(&inherited, &child.assigns);
+				freestrs(&child.assigns);
+				child.assigns = inherited;
+			}
 			rc = buildsubgraph0(&child, stack);
 			/* self call with other vars, take the child rules */
 			if (samedir) {
 				int mine;
 
-				mine = rc == 0 && resolvegoals(&child, &goals) == 0 && goals.n == 1 &&
+				mine = rc == 0 && resolvegoals(&child, child.prefix, &goals) == 0 && goals.n == 1 &&
 				       strcmp(goals.v[0], tname) == 0;
 				if (rc == 0)
 					freestrs(&goals);
@@ -902,7 +921,7 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			}
 			/* remove the make invocation, we replace it with a graph*/
 			removerecipe(&sg->graph.v[i].recipes, k);
-			if (resolvegoals(&child, &goals) < 0) {
+			if (resolvegoals(&child, child.prefix, &goals) < 0) {
 				freesubgraph(&child);
 				freestrs(&prevgoals);
 				free(reachable);
@@ -1029,6 +1048,8 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	rc = buildgraph(&rs, sg->wanted ? &sg->goals : 0, &sg->graph, sg->mode);
 	if (rc < 0)
 		goto out;
+	/* the names are not scoped yet, so the goals are matched without the prefix */
+	markwanted(sg, "");
 	rc = expandgraph(&sg->graph, sg->mode);
 	if (rc < 0)
 		goto out;

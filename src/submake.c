@@ -180,6 +180,13 @@ freetoks(struct StrList *toks)
 	freestrs(toks);
 }
 
+/* a backslash newline outside quotes is removed by the shell, so it separates words. */
+static int
+iscontline(const char *s)
+{
+	return s[0] == '\\' && s[1] == '\n';
+}
+
 static int
 tokenizecmd(struct StrList *out, const char *s)
 {
@@ -190,7 +197,7 @@ tokenizecmd(struct StrList *out, const char *s)
 		size_t start;
 		char quote;
 
-		while (isspace((unsigned char)s[i]))
+		while (isspace((unsigned char)s[i]) || iscontline(s + i))
 			i++;
 		if (!s[i])
 			break;
@@ -206,6 +213,8 @@ tokenizecmd(struct StrList *out, const char *s)
 		quote = 0;
 		while (s[i]) {
 			if (!quote && isspace((unsigned char)s[i]))
+				break;
+			if (!quote && iscontline(s + i))
 				break;
 			if (!quote && s[i] == '&' && s[i + 1] == '&')
 				break;

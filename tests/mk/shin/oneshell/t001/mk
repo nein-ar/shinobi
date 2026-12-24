@@ -1,0 +1,4 @@
+.ONESHELL:
+all:
+	@a=hello
+	@test "$$a" = hello && echo same

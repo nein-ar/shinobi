@@ -1,0 +1,16 @@
+{
+  "case": "t002",
+  "category": "oneshell",
+  "compare_output": true,
+  "description": "a cd on one line holds for the next",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

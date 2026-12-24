@@ -1,0 +1,2 @@
+link t/bin/a
+run bin/a

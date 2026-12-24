@@ -1,0 +1,24 @@
+{
+  "case": "t006",
+  "category": "autovars",
+  "compare_output": true,
+  "description": "$(*D) and $(*F) take the directory and file part of the stem of a pattern rule",
+  "details": "the stem is sub/x, so the directory is sub and the file is x; ${*F} is the braced form of the same reference",
+  "env": {},
+  "expected_exit": 0,
+  "options": "sub/x.chk",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1000,
+      "path": "sub/x.out",
+      "content": "x\n"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

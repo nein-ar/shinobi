@@ -1,0 +1,4 @@
+.PHONY: FORCE
+all: out
+	@cat out
+out: FORCE ; @echo made > out

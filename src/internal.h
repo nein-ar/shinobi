@@ -3,6 +3,11 @@
 
 #include "shinobi.h"
 
+/* the shell and flags make uses when the makefile leaves SHELL and .SHELLFLAGS alone; ninja runs each
+ * command with these itself, so a recipe line in them needs no wrapper */
+#define SHELL_DEFAULT "/bin/sh"
+#define SHELLFLAGS_DEFAULT "-c"
+
 struct CallFrame {
 	char **args;
 	size_t nargs;
@@ -16,7 +21,10 @@ struct EvalCtx {
 	const char *auto_target;
 	const struct StrList *auto_prereqs;
 	const char *auto_stem;
+	const char *auto_first; /* $< when the rule with the recipe is not the first one of the target */
 	int errors;
+	/* a target the goals do not reach is expanded so its submakes match make, but its errors are not said */
+	int quiet;
 	int avoid_io;
 	struct StrList *side_effects;
 	const char *cur_path;
@@ -24,6 +32,7 @@ struct EvalCtx {
 	struct StrList exports;
 	struct StrList unexports;
 	int export_all;
+	int secondexp; /* .SECONDEXPANSION has been seen, it reaches the rules after an ifdef too */
 	enum ShinMode mode;
 };
 
@@ -33,6 +42,8 @@ struct SpecialTargets {
 	char recipeprefix;
 	int export_all;
 	int secondary; /* .SECONDARY */
+	int oneshell; /* .ONESHELL */
+	int secondexp; /* .SECONDEXPANSION */
 };
 
 void *xmalloc(size_t n);
@@ -66,6 +77,7 @@ char *cat3(const char *a, const char *b, const char *c);
 void addwords(struct StrList *dest, const struct StrList *src);
 void adduniqwords(struct StrList *dest, const struct StrList *src);
 void addrecipe(struct RecipeList *dest, const char *raw);
+void takerecipeprefix(struct Recipe *r, const char *raw, const char **sp);
 void addrecipes(struct RecipeList *dest, const struct RecipeList *src);
 void freestrs(struct StrList *list);
 void freerecipes(struct RecipeList *list);
@@ -76,12 +88,14 @@ int unrollfor(struct StrList *cmds, const char *body);
 void envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin origin,
                int exported);
 void envdelvar(struct Env *env, const char *name);
+char *envvarnames(const struct Env *env);
 struct Target *findtarget(struct Graph *graph, const char *name);
 const struct Target *findctarget(const struct Graph *graph, const char *name);
 struct Target *gettarget(struct Graph *graph, const char *name, int *added);
 void reindexgraph(struct Graph *graph);
 const char *firstprereq(const struct Target *t);
 char *joinallprereqs(const struct Target *t, const char *sep);
+char *newerprereqs(const char *target, const struct StrList *prereqs, char part);
 size_t totalprereqs(const struct Target *t);
 void initspecialtargets(struct SpecialTargets *targets);
 void updatespecialassign(struct SpecialTargets *targets, const char *lhs, const char *rhs);
@@ -89,9 +103,13 @@ int handlespecialrule(struct SpecialTargets *targets, const struct RuleNode *rul
 
 struct Var *findvar(struct Env *env, const char *name);
 char *expandstr(struct EvalCtx *ctx, const char *s);
+char *autopart(const char *val, char kind);
+char stemref(const char *s, size_t *len);
+void evalerr(struct EvalCtx *ctx, const char *msg, const char *detail);
 void seedenv(struct Env *env, int posix, int envoverride, enum ShinMode mode);
 void freeenv(struct Env *env);
 void copyenv(struct Env *dst, const struct Env *src);
+const struct Env *graphtargetenv(const struct Graph *graph, const struct Target *t);
 void evalassign(struct EvalCtx *ctx, const struct AssignNode *in);
 
 char *fnwildcard(const char *patterns);
@@ -108,6 +126,7 @@ char *fninfo(struct EvalCtx *ctx, const char *args);
 char *fnwarning(struct EvalCtx *ctx, const char *args);
 char *fnerror(struct EvalCtx *ctx, const char *args);
 char *fnorigin(struct EvalCtx *ctx, const char *args);
+char *fnfile(struct EvalCtx *ctx, const char *args);
 char *fnvalue(struct EvalCtx *ctx, const char *args);
 char *fnnotdir(const char *names);
 char *fndir(const char *names);

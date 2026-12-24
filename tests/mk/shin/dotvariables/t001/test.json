@@ -1,0 +1,16 @@
+{
+  "case": "t001",
+  "category": "dotvariables",
+  "compare_output": true,
+  "description": ".VARIABLES lists the variables defined so far, including ones made by eval",
+  "details": "the list is read at each expansion, so a later definition shows and an earlier one is there before it",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

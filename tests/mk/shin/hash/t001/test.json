@@ -1,0 +1,16 @@
+{
+  "case": "t001",
+  "category": "hash",
+  "compare_output": true,
+  "description": "an escaped hash is a literal one, a recipe after a semicolon keeps its hashes, and a value keeps the blanks before its comment",
+  "details": "shin used to cut the line at the escaped hash",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

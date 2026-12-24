@@ -1,0 +1,4 @@
+all: hello.z
+	@cat hello.z
+%.z: %.x ; @echo rebuilt > $@
+%.x: ;

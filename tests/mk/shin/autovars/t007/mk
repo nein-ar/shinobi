@@ -1,0 +1,3 @@
+.SUFFIXES: .out .chk
+.out.chk:
+	@echo "$(*D) $(*F) ${*F} $*"

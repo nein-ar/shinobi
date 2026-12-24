@@ -111,6 +111,69 @@ targetenv(struct GraphState *gs, struct EvalCtx *ctx, const struct Env *base, co
 	applytassigns(gs, ctx, name);
 }
 
+/* a target keeps a copy of the env only where it differs from the global one: a copy per target was
+ * gigabytes for a large tree, and an empty env means the global one */
+static int
+sameenv(const struct Env *a, const struct Env *b)
+{
+	size_t i;
+
+	if (a->n != b->n)
+		return 0;
+	for (i = 0; i < a->n; i++) {
+		const struct Var *x = &a->v[i], *y = &b->v[i];
+
+		if (x->name != y->name || strcmp(x->val, y->val) != 0 || x->simple != y->simple ||
+		    x->origin != y->origin || x->exported != y->exported || x->unexported != y->unexported)
+			return 0;
+	}
+	return 1;
+}
+
+static void
+settargetenv(const struct Env *global, struct Target *t, const struct Env *env)
+{
+	freeenv(&t->env);
+	if (!sameenv(env, global))
+		copyenv(&t->env, env);
+}
+
+/* blanks and the backslash newlines a recipe line may start with, before its prefix characters */
+static const char *
+skipblank(const char *s)
+{
+	for (;;) {
+		if (*s == ' ' || *s == '\t')
+			s++;
+		else if (s[0] == '\\' && s[1] == '\n')
+			s += 2;
+		else
+			return s;
+	}
+}
+
+/* the value of a variable with its references expanded, empty when it is not set */
+static char *
+envexpanded(struct Env *env, const char *name, enum ShinMode mode)
+{
+	struct Var *v;
+	struct EvalCtx ctx;
+
+	v = findvar(env, name);
+	if (!v)
+		return xstrdup("");
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.env = env;
+	ctx.mode = mode;
+	return expandstr(&ctx, v->val);
+}
+
+const struct Env *
+graphtargetenv(const struct Graph *graph, const struct Target *t)
+{
+	return t->env.n ? &t->env : &graph->env;
+}
+
 /* dont apply target assigns twice */
 static void
 ownenv(struct GraphState *gs, struct EvalCtx *ctx, const struct Target *t)
@@ -172,12 +235,39 @@ addstaticpatrecipe(struct Target *t, const struct Recipe *src, const char *stem)
 	}
 	t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
 	t->recipes.v[t->recipes.n].body = exp;
+	t->recipes.v[t->recipes.n].prefix = 0;
 	t->recipes.v[t->recipes.n].silent = src->silent;
 	t->recipes.v[t->recipes.n].ignore = src->ignore;
 	t->recipes.v[t->recipes.n].recursive = src->recursive;
 	t->recipes.v[t->recipes.n].submake = src->submake;
 	copysubmake(&t->recipes.v[t->recipes.n].sm, &src->sm);
 	t->recipes.n++;
+}
+
+/*
+ * the second expansion of .SECONDEXPANSION, once the target is known: $@ is the target and $* the stem
+ * of a pattern rule. an explicit rule has no stem and no prerequisite yet, so those are empty.
+ */
+static void
+secondexpand(struct EvalCtx *ctx, const struct StrList *in, const char *name, const char *stem,
+             struct StrList *out)
+{
+	struct StrList none;
+	char *joined, *exp;
+
+	memset(&none, 0, sizeof(none));
+	memset(out, 0, sizeof(*out));
+	joined = joinstrs(in, " ");
+	ctx->auto_target = name;
+	ctx->auto_stem = stem ? stem : "";
+	ctx->auto_prereqs = &none;
+	exp = expandstr(ctx, joined);
+	splitwords(out, exp, strlen(exp));
+	free(exp);
+	free(joined);
+	ctx->auto_target = 0;
+	ctx->auto_stem = 0;
+	ctx->auto_prereqs = 0;
 }
 
 /* add an explicit target rule to the graph, and add all
@@ -192,6 +282,9 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	struct EvalCtx ctx;
 	struct StrList prereqs;
 	struct StrList order_only;
+	struct StrList sprereqs;
+	struct StrList sorder;
+	const struct StrList *pl, *ol;
 	char *stem;
 
 	memset(&ctx, 0, sizeof(ctx));
@@ -219,31 +312,43 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 		t->norule = 1;
 	if (hasword(gs->phony, name))
 		t->phony = 1;
-	for (i = 0; i < rule->prereqs.n; i++) {
+	ownenv(gs, &ctx, t);
+	if (rule->secondexp) {
+		secondexpand(&ctx, &rule->prereqs, name, stem, &sprereqs);
+		secondexpand(&ctx, &rule->order_only, name, stem, &sorder);
+	} else {
+		memset(&sprereqs, 0, sizeof(sprereqs));
+		memset(&sorder, 0, sizeof(sorder));
+	}
+	pl = rule->secondexp ? &sprereqs : &rule->prereqs;
+	ol = rule->secondexp ? &sorder : &rule->order_only;
+	for (i = 0; i < pl->n; i++) {
 		char *word;
 
-		word = stem ? patapplystem(rule->prereqs.v[i], stem) : xstrdup(rule->prereqs.v[i]);
+		word = stem ? patapplystem(pl->v[i], stem) : xstrdup(pl->v[i]);
 		addglobword(&prereqs, word);
 		free(word);
 	}
-	for (i = 0; i < rule->order_only.n; i++) {
+	for (i = 0; i < ol->n; i++) {
 		char *word;
 
-		word = stem ? patapplystem(rule->order_only.v[i], stem) : xstrdup(rule->order_only.v[i]);
+		word = stem ? patapplystem(ol->v[i], stem) : xstrdup(ol->v[i]);
 		addglobword(&order_only, word);
 		free(word);
 	}
 	addwords(&t->prereqs, &prereqs);
 	addwords(&t->order_only, &order_only);
-	ownenv(gs, &ctx, t);
 	if (stem) {
 		for (i = 0; i < rule->recipes.n; i++)
 			addstaticpatrecipe(t, &rule->recipes.v[i], stem);
 	} else {
 		addrecipes(&t->recipes, &rule->recipes);
 	}
-	freeenv(&t->env);
-	copyenv(&t->env, &env);
+	if (rule->recipes.n && prereqs.n > 0) {
+		free(t->recipefirst);
+		t->recipefirst = xstrdup(prereqs.v[0]);
+	}
+	settargetenv(&gs->env, t, &env);
 
 	for (i = 0; i < prereqs.n; i++) {
 		struct Env penv;
@@ -258,12 +363,13 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 		memset(&pctx, 0, sizeof(pctx));
 		pctx.env = &penv;
 		targetenv(gs, &pctx, &env, t->name);
-		freeenv(&t->env);
-		copyenv(&t->env, pctx.env);
+		settargetenv(&gs->env, t, pctx.env);
 		freeenv(&penv);
 	}
 	freestrs(&prereqs);
 	freestrs(&order_only);
+	freestrs(&sprereqs);
+	freestrs(&sorder);
 	freeenv(&env);
 	free(stem);
 }
@@ -288,8 +394,7 @@ instdefaultrule(const struct GraphState *gs, struct Target *t, struct EvalCtx *c
 	if (!gs->defaultrule || gs->defaultrule->n == 0 || t->defined || t->phony || t->recipes.n > 0)
 		return;
 	addrecipes(&t->recipes, gs->defaultrule);
-	freeenv(&t->env);
-	copyenv(&t->env, ctx->env);
+	settargetenv(&gs->env, t, ctx->env);
 }
 
 /*generate the graph from the evaluated rule set
@@ -320,8 +425,7 @@ inheritenv(struct GraphState *gs, struct Graph *graph, char *seen, const struct 
 			memset(&pctx, 0, sizeof(pctx));
 			pctx.env = &penv;
 			targetenv(gs, &pctx, &t->env, p->name);
-			freeenv(&p->env);
-			copyenv(&p->env, pctx.env);
+			settargetenv(&gs->env, p, pctx.env);
 			freeenv(&penv);
 			inheritenv(gs, graph, seen, p);
 		}
@@ -342,12 +446,20 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	gs.phony = &ruleset->phony;
 	gs.defaultrule = &ruleset->defaultrule;
 	seedenv(&gs.env, ruleset->posix, ruleset->envoverride, mode);
+	for (i = 0; i < ruleset->unexports.n; i++) {
+		struct Var *uv;
+
+		uv = findvar(&gs.env, ruleset->unexports.v[i]);
+		if (uv)
+			uv->unexported = 1;
+	}
 	gs.rules = ruleset->rules;
 	gs.nrules = ruleset->nrules;
 	gs.mode = mode;
 	ctx.env = &gs.env;
 	ctx.export_all = ruleset->export_all;
 	graph->secondary = ruleset->secondary;
+	graph->oneshell = ruleset->oneshell;
 	ctx.mode = mode;
 	imprules(&gs.sufs, mode);
 
@@ -377,8 +489,11 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 
 		if (issufrule(&gs.rules[i]))
 			continue;
-		if (collectsufrule(&gs.sufs, &gs.rules[i], 0))
+		if (collectsufrule(&gs.sufs, &gs.rules[i], 0)) {
+			if (gs.mode == MODE_GNU)
+				collectsufpat(&gs.patterns, &gs.rules[i]);
 			continue;
+		}
 		/* pattern rules (%.o: %.c) are a gnu extension */
 		if (gs.mode == MODE_GNU)
 			collectpat(&gs.patterns, &gs.rules[i], 0);
@@ -393,10 +508,25 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 
 		if (vp && vp->val && *vp->val) {
 			struct StrList all;
-			char *dir;
+			struct EvalCtx vctx;
+			char *val, *dir;
 
+			/* VPATH is usually recursive, as in $(SRC_DIR):$(BUILD_DIR), so its value is expanded */
+			memset(&vctx, 0, sizeof(vctx));
+			vctx.env = &gs.env;
+			vctx.mode = gs.mode;
+			val = expandstr(&vctx, vp->val);
+			if (vctx.errors) {
+				free(val);
+				free(gs.tas);
+				freepatrule(&gs.patterns);
+				freesufrules(&gs.sufs);
+				freeenv(&gs.env);
+				return -1;
+			}
 			memset(&all, 0, sizeof(all));
-			dir = cat3("% ", vp->val, "");
+			dir = cat3("% ", val, "");
+			free(val);
 			addstr(&all, dir);
 			free(dir);
 			for (i = 0; i < ruleset->vpaths.n; i++)
@@ -516,7 +646,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 						nt->phony = 1;
 					changed = 1;
 					t = &graph->v[i];
-					if (t->env.n) {
+					{
 						struct Env penv;
 						struct EvalCtx pctx;
 
@@ -524,9 +654,8 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 						memset(&pctx, 0, sizeof(pctx));
 						pctx.env = &penv;
 						pctx.mode = gs.mode;
-						targetenv(&gs, &pctx, &t->env, nt->name);
-						freeenv(&nt->env);
-						copyenv(&nt->env, pctx.env);
+						targetenv(&gs, &pctx, t->env.n ? &t->env : 0, nt->name);
+						settargetenv(&gs.env, nt, pctx.env);
 						freeenv(&penv);
 					}
 				}
@@ -579,6 +708,12 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	free(gs.tas);
 	freepatrule(&gs.patterns);
 	freesufrules(&gs.sufs);
+	freeenv(&graph->env);
+	copyenv(&graph->env, &gs.env);
+	free(graph->shell);
+	free(graph->shellflags);
+	graph->shell = envexpanded(&gs.env, "SHELL", mode);
+	graph->shellflags = envexpanded(&gs.env, ".SHELLFLAGS", mode);
 	freeenv(&gs.env);
 
 	return ctx.errors ? -1 : 0;
@@ -588,21 +723,33 @@ int
 expandgraph(struct Graph *graph, enum ShinMode mode)
 {
 	size_t i, k, j;
+	int errors;
 
+	errors = 0;
 	for (i = 0; i < graph->n; i++) {
 		struct Target *t = &graph->v[i];
 		struct EvalCtx ctx;
 		struct StrList side_effects;
 		struct RecipeList new_recipes;
+		struct Env tenv;
+		int tenv_used;
 
-		if (!t->env.n) {
+		if (!t->env.n && t->recipes.n == 0) {
 			freeenv(&t->env);
 			continue;
 		}
 		memset(&ctx, 0, sizeof(ctx));
 		memset(&side_effects, 0, sizeof(side_effects));
 		memset(&new_recipes, 0, sizeof(new_recipes));
-		ctx.env = &t->env;
+		memset(&tenv, 0, sizeof(tenv));
+		tenv_used = !t->env.n;
+		if (tenv_used) {
+			copyenv(&tenv, &graph->env);
+			ctx.env = &tenv;
+		} else {
+			ctx.env = &t->env;
+		}
+		ctx.quiet = !t->wanted;
 		ctx.mode = mode;
 		ctx.auto_target = t->name;
 		{
@@ -612,6 +759,7 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 			addwords(&allprereqs, &t->impprereqs);
 			addwords(&allprereqs, &t->prereqs);
 			ctx.auto_prereqs = &allprereqs;
+			ctx.auto_first = t->recipefirst;
 			ctx.avoid_io = 1;
 			ctx.side_effects = &side_effects;
 
@@ -623,11 +771,11 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 			freestrs(&side_effects);
 			exp = expandstr(&ctx, r->body);
 			/* strip recipe prefixes that may have been
-			 * introduced by variable expansion, eg something like Q_CC = @echo ... */
-			{
+			 * introduced by variable expansion, eg something like Q_CC = @echo ... .
+			 * a .ONESHELL recipe has its prefixes on its first line only, the rest is script */
+			if (!graph->oneshell || k == 0) {
 				const char *s = exp;
-				while (*s == ' ' || *s == '\t')
-					s++;
+				s = skipblank(s);
 				while (*s == '@' || *s == '-' || *s == '+') {
 					if (*s == '@')
 						r->silent = 1;
@@ -636,8 +784,7 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 					else if (*s == '+')
 						r->recursive = 1;
 					s++;
-					while (*s == ' ' || *s == '\t')
-						s++;
+					s = skipblank(s);
 				}
 				if (s != exp) {
 					char *trimmed = xstrdup(s);
@@ -665,6 +812,7 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 					                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
 					nr = &new_recipes.v[new_recipes.n++];
 					*nr = *r;
+					nr->prefix = r->prefix ? xstrdup(r->prefix) : 0;
 					memset(&nr->sm, 0, sizeof(nr->sm));
 					nr->body = loop.v[j];
 					nr->submake = parsesubmake(&nr->sm, nr->body);
@@ -682,6 +830,7 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 				                         (new_recipes.n + 1) * sizeof(new_recipes.v[0]));
 				nr = &new_recipes.v[new_recipes.n++];
 				*nr = *r;
+				nr->prefix = r->prefix ? xstrdup(r->prefix) : 0;
 				nr->body = exp;
 					freesubmake(&nr->sm);
 					nr->submake = parsesubmake(&nr->sm, nr->body);
@@ -698,8 +847,17 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 		freestrs(&side_effects);
 		freerecipes(&t->recipes);
 		t->recipes = new_recipes;
+		if (tenv_used) {
+			settargetenv(&graph->env, t, &tenv);
+			freeenv(&tenv);
+		}
+		if (t->wanted)
+			errors += ctx.errors;
 	}
 
+	/* an $(error) in a recipe is fatal, the recipes of the rest are still expanded so every one is reported */
+	if (errors)
+		return -2;
 	for (i = 0; i < graph->nsubs; i++) {
 		if (expandgraph(&graph->subs[i].graph, mode) < 0)
 			return -1;
@@ -718,10 +876,14 @@ freegraph(struct Graph *graph)
 		free(graph->v[i].owner);
 		freestrs(&graph->v[i].prereqs);
 		freestrs(&graph->v[i].impprereqs);
+		free(graph->v[i].recipefirst);
 		freestrs(&graph->v[i].order_only);
 		freerecipes(&graph->v[i].recipes);
 		freeenv(&graph->v[i].env);
 	}
+	freeenv(&graph->env);
+	free(graph->shell);
+	free(graph->shellflags);
 	for (i = 0; i < graph->nsubs; i++)
 		freesubgraph(&graph->subs[i]);
 	free(graph->v);

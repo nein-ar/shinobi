@@ -1,0 +1,5 @@
+.SECONDEXPANSION:
+all: foo
+foo: $$(addsuffix .o,a b)
+	@echo "$^"
+a.o b.o: ;

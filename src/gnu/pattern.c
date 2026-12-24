@@ -62,6 +62,24 @@ patexpandstem(const char *s, const char *stem)
 	len = 0;
 	out = xmalloc(cap);
 	for (i = 0; i < n; i++) {
+		size_t rlen;
+		char kind;
+
+		kind = stemref(s + i, &rlen);
+		if (kind) {
+			char *part = autopart(stem ? stem : "", kind);
+			size_t plen = strlen(part);
+
+			if (len + plen + (n - i) + 1 > cap) {
+				cap = len + plen + (n - i) + 1;
+				out = xrealloc(out, cap);
+			}
+			memcpy(out + len, part, plen);
+			len += plen;
+			free(part);
+			i += rlen - 1;
+			continue;
+		}
 		if (s[i] == '$' && i + 1 < n && s[i + 1] == '*') {
 			size_t slen;
 
@@ -177,6 +195,45 @@ collectpat(struct PatRules *rules, const struct RuleNode *rule, int builtin)
 		addwords(&p->order_only, &rule->order_only);
 		addrecipes(&p->recipes, &rule->recipes);
 		p->builtin = builtin;
+		p->empty = rule->empty;
+	}
+}
+
+/* make reads a suffix rule with recipes as the pattern rule it names: .c.o is %.o: %.c and .c is %: %.c.
+ * as a makefile rule it comes before, and cancels, the built-in pattern of the same name */
+void
+collectsufpat(struct PatRules *rules, const struct RuleNode *rule)
+{
+	size_t i;
+
+	if (!rule->recipes.n)
+		return;
+	for (i = 0; i < rule->targets.n; i++) {
+		const char *t = rule->targets.v[i];
+		const char *dst;
+		struct PatRule *p;
+		char *target, *prereq;
+
+		if (t[0] != '.' || !t[1])
+			continue;
+		dst = strchr(t + 1, '.');
+		if (dst) {
+			char *src = xstrndup(t, (size_t)(dst - t));
+
+			target = cat3("%", dst, "");
+			prereq = cat3("%", src, "");
+			free(src);
+		} else {
+			target = xstrdup("%");
+			prereq = cat3("%", t, "");
+		}
+		rules->v = xrealloc(rules->v, (rules->n + 1) * sizeof(rules->v[0]));
+		p = &rules->v[rules->n++];
+		memset(p, 0, sizeof(*p));
+		p->target = target;
+		addstr(&p->prereqs, prereq);
+		addrecipes(&p->recipes, &rule->recipes);
+		free(prereq);
 	}
 }
 
@@ -276,29 +333,36 @@ static int patruleviable(const struct PatRules *rules, const struct PatRule *rul
                          const struct Graph *graph, const struct Target *target,
                          const char *stem, size_t depth, int chain);
 
+/* the rules of the chain being searched, by depth, so a rule is not used twice in one chain */
+static const struct PatRule *patchain[PATCHAINMAX];
+
 /* the chain has to end in a file that exists */
 static int
 patbuildable(const struct PatRules *rules, const struct Graph *graph, const char *name, size_t depth)
 {
-	size_t i;
+	size_t i, d;
+	int ok;
 
 	if (depth >= PATCHAINMAX)
 		return 0;
-	for (i = 0; i < rules->n; i++) {
+	ok = 0;
+	for (i = 0; i < rules->n && !ok; i++) {
 		char *stem;
-		int ok;
 
 		if (!rules->v[i].recipes.n || !rules->v[i].prereqs.n || strcmp(rules->v[i].target, "%") == 0)
+			continue;
+		for (d = 0; d < depth && patchain[d] != &rules->v[i]; d++)
+			;
+		if (d < depth)
 			continue;
 		stem = patmatchstem(rules->v[i].target, name);
 		if (!stem)
 			continue;
+		patchain[depth] = &rules->v[i];
 		ok = patruleviable(rules, &rules->v[i], graph, 0, stem, depth + 1, 1);
 		free(stem);
-		if (ok)
-			return 1;
 	}
-	return 0;
+	return ok;
 }
 
 static int
@@ -333,7 +397,7 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 	for (i = 0; i < rules->n; i++) {
 		char *stem;
 
-		if (!rules->v[i].recipes.n || (rules->v[i].builtin && !allow_builtin))
+		if ((!rules->v[i].recipes.n && !rules->v[i].empty) || (rules->v[i].builtin && !allow_builtin))
 			continue;
 		stem = patmatchstem(rules->v[i].target, t->name);
 		if (!stem)
@@ -341,6 +405,11 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 		if (!patruleviable(rules, &rules->v[i], graph, t, stem, 0, chain)) {
 			free(stem);
 			continue;
+		}
+		if (rules->v[i].empty) {
+			t->defined = 1;
+			t->norule = 1;
+			t->implicit = 1;
 		}
 		/* prepend so $< is the inferred pattern source, before explicit prereqs */
 		if (rules->v[i].prereqs.n > 0) {
@@ -366,6 +435,10 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 			                           (t->order_only.n + 1) * sizeof(t->order_only.v[0]));
 			t->order_only.v[t->order_only.n++] = s;
 		}
+		if (rules->v[i].recipes.n && rules->v[i].prereqs.n > 0) {
+			free(t->recipefirst);
+			t->recipefirst = xstrdup(t->impprereqs.v[0]);
+		}
 		for (j = 0; j < rules->v[i].recipes.n; j++) {
 			char *exp;
 
@@ -376,6 +449,7 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 			}
 			t->recipes.v = xrealloc(t->recipes.v, (t->recipes.n + 1) * sizeof(t->recipes.v[0]));
 			t->recipes.v[t->recipes.n].body = exp;
+			t->recipes.v[t->recipes.n].prefix = 0;
 			t->recipes.v[t->recipes.n].silent = rules->v[i].recipes.v[j].silent;
 			t->recipes.v[t->recipes.n].ignore = rules->v[i].recipes.v[j].ignore;
 			t->recipes.v[t->recipes.n].recursive = rules->v[i].recipes.v[j].recursive;

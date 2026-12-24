@@ -1,0 +1,24 @@
+{
+  "case": "t007",
+  "category": "autovars",
+  "compare_output": true,
+  "description": "$(*D) and $(*F) take the directory and file part of the stem of a suffix rule",
+  "details": "the target sub/x.chk is made by the suffix rule from sub/x.out, so the stem is sub/x",
+  "env": {},
+  "expected_exit": 0,
+  "options": "sub/x.chk",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1000,
+      "path": "sub/x.out",
+      "content": "x\n"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

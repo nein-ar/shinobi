@@ -1,0 +1,20 @@
+{
+  "case": "t001",
+  "category": "autovars",
+  "compare_output": true,
+  "description": "$? lists only the prerequisites newer than the target",
+  "details": "out is older than new and newer than old, so $? is new alone, as posix make defines it.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {"kind": "file", "mode": "", "mtime": 1000, "path": "old", "content": "", "target": ""},
+    {"kind": "file", "mode": "", "mtime": 2000, "path": "out", "content": "", "target": ""},
+    {"kind": "file", "mode": "", "mtime": 3000, "path": "new", "content": "", "target": ""}
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

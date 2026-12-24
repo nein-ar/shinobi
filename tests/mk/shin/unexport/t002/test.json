@@ -1,0 +1,18 @@
+{
+  "case": "t002",
+  "category": "unexport",
+  "compare_output": true,
+  "description": "export after unexport gives the variable back to the recipe",
+  "details": "the last directive wins, as make does",
+  "env": {
+    "FOO": "envfoo"
+  },
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

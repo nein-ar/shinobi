@@ -1,0 +1,5 @@
+export A = top
+B = b
+t1: B = override
+t1 t2: ; @echo $(A) $(B) $(C)
+C = c

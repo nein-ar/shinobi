@@ -1,0 +1,6 @@
+define cmd
+echo "a#b" && \
+  echo tail
+endef
+all:
+	$(cmd)

@@ -1,0 +1,4 @@
+export FOO
+unexport FOO
+export FOO
+all: ; @echo "[$$FOO]"

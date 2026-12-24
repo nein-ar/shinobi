@@ -622,6 +622,38 @@ adduniqwords(struct StrList *dest, const struct StrList *src)
 }
 
 void
+takerecipeprefix(struct Recipe *r, const char *raw, const char **sp)
+{
+	const char *s = *sp, *start = *sp;
+	char *pre;
+	size_t n;
+
+	pre = xmalloc(strlen(s) + 1);
+	n = 0;
+	while (*s == '@' || *s == '+' || *s == '-') {
+		if (*s == '@')
+			r->silent = 1;
+		else if (*s == '+')
+			r->recursive = 1;
+		else
+			r->ignore = 1;
+		pre[n++] = *s;
+		s++;
+		while (*s == ' ' || *s == '\t')
+			s++;
+	}
+	pre[n] = 0;
+	/* a prefix written against the recipe prefix is only a flag, one after blanks is script text of a
+	 * later .ONESHELL line, so it is kept for that line */
+	if (start == raw || n == 0) {
+		free(pre);
+		pre = xstrdup("");
+	}
+	r->prefix = pre;
+	*sp = s;
+}
+
+void
 addrecipe(struct RecipeList *dest, const char *raw)
 {
 	struct Recipe *r;
@@ -637,17 +669,7 @@ addrecipe(struct RecipeList *dest, const char *raw)
 	}
 	r = &dest->v[dest->n++];
 	memset(r, 0, sizeof(*r));
-	while (*s == '@' || *s == '+' || *s == '-') {
-		if (*s == '@')
-			r->silent = 1;
-		else if (*s == '+')
-			r->recursive = 1;
-		else if (*s == '-')
-			r->ignore = 1;
-		s++;
-		while (*s == ' ' || *s == '\t')
-			s++;
-	}
+	takerecipeprefix(r, raw, &s);
 	n = strlen(s);
 	while (n > 0 && isspace((unsigned char)s[n - 1]))
 		n--;
@@ -666,6 +688,7 @@ addrecipes(struct RecipeList *dest, const struct RecipeList *src)
 	}
 	for (i = 0; i < src->n; i++) {
 		dest->v[dest->n].body = xstrdup(src->v[i].body);
+		dest->v[dest->n].prefix = src->v[i].prefix ? xstrdup(src->v[i].prefix) : 0;
 		dest->v[dest->n].silent = src->v[i].silent;
 		dest->v[dest->n].ignore = src->v[i].ignore;
 		dest->v[dest->n].recursive = src->v[i].recursive;
@@ -843,6 +866,8 @@ copyenv(struct Env *dst, const struct Env *src)
 	for (i = 0; i < src->n; i++)
 		envsetvar(dst, src->v[i].name, xstrdup(src->v[i].val), src->v[i].simple,
 		          src->v[i].origin, src->v[i].exported);
+	for (i = 0; i < src->n; i++)
+		dst->v[i].unexported = src->v[i].unexported;
 }
 
 struct Target *
@@ -905,6 +930,45 @@ joinallprereqs(const struct Target *t, const char *sep)
 	return s;
 }
 
+/*
+ * the shell has to tell which prerequisites are newer when the recipe
+ * runs, so $? becomes a loop in the recipe. a missing target has every
+ * prerequisite newer. part is 0 for the words, D or F for their
+ * directory or file part, as $(?D) and $(?F) want.
+ */
+#define NEWERPREREQS_FMT \
+	"$(s=; for p in %s; do if [ ! -e \"%s\" ] || [ ! -e \"$p\" ] || [ -n \"$(find \"$p\" -prune -newer \"%s\")\" ]; then s=\"${s:+$s }%s\"; fi; done; printf %%s \"$s\")"
+
+char *
+newerprereqs(const char *target, const struct StrList *prereqs, char part)
+{
+	struct StrList uniq;
+	char *words, *word, *out;
+	int n;
+
+	if (!target || !prereqs->n)
+		return xstrdup("");
+	memset(&uniq, 0, sizeof(uniq));
+	adduniqwords(&uniq, prereqs);
+	words = joinstrs(&uniq, " ");
+	freestrs(&uniq);
+	switch (part) {
+	case 'D':
+		word = "\"$(dirname \"$p\")\"";
+		break;
+	case 'F':
+		word = "\"$(basename \"$p\")\"";
+		break;
+	default:
+		word = "\"$p\"";
+	}
+	n = snprintf(NULL, 0, NEWERPREREQS_FMT, words, target, target, word);
+	out = xmalloc((size_t)n + 1);
+	snprintf(out, (size_t)n + 1, NEWERPREREQS_FMT, words, target, target, word);
+	free(words);
+	return out;
+}
+
 size_t
 totalprereqs(const struct Target *t)
 {
@@ -933,8 +997,10 @@ freerecipes(struct RecipeList *list)
 
 	if (!list)
 		return;
-	for (i = 0; i < list->n; i++)
+	for (i = 0; i < list->n; i++) {
 		free(list->v[i].body);
+		free(list->v[i].prefix);
+	}
 	for (i = 0; i < list->n; i++)
 		freesubmake(&list->v[i].sm);
 	free(list->v);
@@ -973,6 +1039,7 @@ envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin 
 	env->v[env->n].simple = simple;
 	env->v[env->n].origin = origin;
 	env->v[env->n].exported = exported;
+	env->v[env->n].unexported = 0;
 	env->v[env->n].busy = 0;
 	envindexput(env, iname, env->n);
 	env->n++;
@@ -996,6 +1063,32 @@ envdelvar(struct Env *env, const char *name)
 		envindexrebuild(env);
 		return;
 	}
+}
+
+/* .VARIABLES is computed, not stored: the names are read at each expansion, so a variable made by
+ * $(eval) or undefine shows at once */
+char *
+envvarnames(const struct Env *env)
+{
+	size_t i, n, len;
+	char *out;
+
+	len = 0;
+	for (i = 0; i < env->n; i++)
+		len += strlen(env->v[i].name) + 1;
+	out = xmalloc(len + 1);
+	n = 0;
+	for (i = 0; i < env->n; i++) {
+		size_t k;
+
+		if (i)
+			out[n++] = ' ';
+		k = strlen(env->v[i].name);
+		memcpy(out + n, env->v[i].name, k);
+		n += k;
+	}
+	out[n] = 0;
+	return out;
 }
 
 void

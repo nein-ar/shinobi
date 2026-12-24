@@ -7,28 +7,19 @@ projects it can build (x means it builds)
  linux
 
 targets:
- .SECONDEXPANSION (how?)
- .ONESHELL
+ .ONESHELL runs its lines in sh only: SHELL and .SHELLFLAGS are not read
 a lot of things like .PRECIOUS etc dont map to ninja, those are non-goals
 
 functions:
  flavor
- file
- error
- warning
  intcmp
  let
   
 directives
  undefine
- unexport
  private
- vpath
-
-special vars
- .VARIABLES
 
 other
  performance, performance, performance. less string ops, better memory model
  write more tests, observe behaviour other suites don't
- there are some auto var differences between posix08/24/gnu and we also arent handling $? correctly
+ there are some auto var differences between posix08/24/gnu

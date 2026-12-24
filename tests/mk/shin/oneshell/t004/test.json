@@ -1,0 +1,16 @@
+{
+  "case": "t004",
+  "category": "oneshell",
+  "compare_output": true,
+  "description": "with -e in .SHELLFLAGS a failing line ends the recipe",
+  "details": "the reference make stops at false, so after is not printed and the build fails",
+  "env": {},
+  "expected_exit": 256,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "regex",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

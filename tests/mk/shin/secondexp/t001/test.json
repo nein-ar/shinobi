@@ -1,0 +1,16 @@
+{
+  "case": "t001",
+  "category": "secondexp",
+  "compare_output": true,
+  "description": "explicit prerequisites are expanded again with $$@ and variables set after the rule",
+  "details": "a second expansion sees the target and a later variable, so both prerequisites are found",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

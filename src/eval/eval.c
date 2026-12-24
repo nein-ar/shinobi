@@ -249,8 +249,11 @@ evalexport(struct EvalCtx *ctx, const struct ExportNode *exp)
 		size_t j;
 
 		ctx->export_all = exp->exported;
-		for (i = 0; i < ctx->env->n; i++)
+		for (i = 0; i < ctx->env->n; i++) {
 			ctx->env->v[i].exported = exp->exported;
+			if (exp->exported)
+				ctx->env->v[i].unexported = 0;
+		}
 		for (j = 0; j < ctx->out->nvars; j++)
 			ctx->out->vars[j].exported = exp->exported;
 		for (j = 0; j < ctx->out->ntvars; j++)
@@ -276,8 +279,10 @@ evalexport(struct EvalCtx *ctx, const struct ExportNode *exp)
 				addstr(&ctx->unexports, names.v[i]);
 		}
 		v = findvar(ctx->env, names.v[i]);
-		if (v)
+		if (v) {
 			v->exported = exp->exported;
+			v->unexported = !exp->exported;
+		}
 	}
 	for (j = 0; j < ctx->out->nvars; j++) {
 		if (hasword(&ctx->exports, ctx->out->vars[j].lhs))
@@ -335,6 +340,31 @@ copywords(struct StrList *out, const struct StrList *in, struct EvalCtx *ctx)
 		splitwords(out, s, strlen(s));
 		free(s);
 	}
+}
+
+/* with .SECONDEXPANSION the words are expanded once here and split only after the second expansion,
+ * so a call such as $(info a b) keeps the blank it was written with */
+static void
+copyjoined(struct StrList *out, const struct StrList *in, struct EvalCtx *ctx)
+{
+	size_t i;
+	char *joined;
+
+	memset(out, 0, sizeof(*out));
+	if (!in->n)
+		return;
+	joined = xstrdup("");
+	for (i = 0; i < in->n; i++) {
+		char *s, *next;
+
+		s = expandstr(ctx, in->v[i]);
+		next = cat3(joined, i ? " " : "", s);
+		free(joined);
+		free(s);
+		joined = next;
+	}
+	addstr(out, joined);
+	free(joined);
 }
 
 static void
@@ -410,7 +440,7 @@ issufruletargets(const struct RuleNode *rule)
 }
 
 static void
-addrulesetrule(struct RuleSet *out, const struct RuleNode *src, struct EvalCtx *ctx)
+addrulesetrule(struct RuleSet *out, const struct RuleNode *src, struct EvalCtx *ctx, int secondexp)
 {
 	struct RuleNode *dst;
 
@@ -419,11 +449,17 @@ addrulesetrule(struct RuleSet *out, const struct RuleNode *src, struct EvalCtx *
 	memset(dst, 0, sizeof(*dst));
 	dst->dcolon = src->dcolon;
 	dst->empty = src->empty;
+	dst->secondexp = secondexp;
 	copywords(&dst->targets, &src->targets, ctx);
 	if (src->target_pattern)
 		dst->target_pattern = expandstr(ctx, src->target_pattern);
-	copywords(&dst->prereqs, &src->prereqs, ctx);
-	copywords(&dst->order_only, &src->order_only, ctx);
+	if (secondexp) {
+		copyjoined(&dst->prereqs, &src->prereqs, ctx);
+		copyjoined(&dst->order_only, &src->order_only, ctx);
+	} else {
+		copywords(&dst->prereqs, &src->prereqs, ctx);
+		copywords(&dst->order_only, &src->order_only, ctx);
+	}
 	addrecipes(&dst->recipes, &src->recipes);
 }
 
@@ -575,6 +611,7 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 	struct SpecialTargets targets;
 
 	initspecialtargets(&targets);
+	targets.secondexp = ctx->secondexp;
 
 	for (i = 0; i < in->n; i++) {
 		const struct Node *src;
@@ -689,6 +726,7 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 				break;
 			}
 			if (handlespecialrule(&targets, &tmprule)) {
+				ctx->secondexp = targets.secondexp;
 				freestrs(&exptargets);
 				break;
 			}
@@ -699,7 +737,7 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 				warnlikemake(ctx->cur_path, ctx->cur_line,
 				             "ignoring prerequisites on suffix rule definition");
 			freestrs(&exptargets);
-			addrulesetrule(out, &src->data.rule, ctx);
+			addrulesetrule(out, &src->data.rule, ctx, ctx->secondexp);
 			break;
 		}
 		}
@@ -710,6 +748,8 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 		out->export_all = ctx->export_all || targets.export_all;
 	if (out && targets.secondary)
 		out->secondary = 1;
+	if (out && targets.oneshell)
+		out->oneshell = 1;
 	if (out)
 		out->posix = targets.posix;
 	freestrs(&targets.phony);
@@ -779,7 +819,8 @@ eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envover
 	rc = evalnodes((const struct NodeList *)ast, out, &ctx);
 	freeenv(&env);
 	freestrs(&ctx.exports);
-	freestrs(&ctx.unexports);
+	out->unexports = ctx.unexports;
+	memset(&ctx.unexports, 0, sizeof(ctx.unexports));
 	if (rc == 0 && ctx.errors)
 		return -1;
 	return rc;
@@ -824,6 +865,7 @@ freeruleset(struct RuleSet *ruleset)
 	freerecipes(&ruleset->defaultrule);
 	freestrs(&ruleset->phony);
 	freestrs(&ruleset->vpaths);
+	freestrs(&ruleset->unexports);
 	memset(ruleset, 0, sizeof(*ruleset));
 }
 

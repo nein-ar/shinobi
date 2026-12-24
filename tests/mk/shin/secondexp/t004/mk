@@ -1,0 +1,4 @@
+.SECONDEXPANSION:
+all: foo
+foo: $$(info a=$$@)
+	@echo built

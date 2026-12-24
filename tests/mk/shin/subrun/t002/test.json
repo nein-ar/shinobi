@@ -1,0 +1,24 @@
+{
+  "case": "t002",
+  "category": "subrun",
+  "compare_output": true,
+  "description": "a sub-make run of a file the parent links runs after the link",
+  "details": "unit-tests links the binary first, then runs the sub-make recipe once",
+  "env": {},
+  "expected_exit": 0,
+  "options": "unit-tests",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 0,
+      "path": "t/Makefile",
+      "content": "unit-tests: bin/a\nbin/a:\n\t@echo run $@\n"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

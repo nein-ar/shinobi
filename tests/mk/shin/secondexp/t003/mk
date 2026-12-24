@@ -1,0 +1,3 @@
+all: x.z
+	@echo ok
+%.z: ;

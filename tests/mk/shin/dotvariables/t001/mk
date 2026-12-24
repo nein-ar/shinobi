@@ -1,0 +1,5 @@
+FOO := foo
+$(info a: $(filter FOO BAR NEW,$(.VARIABLES)))
+BAR = bar
+$(eval NEW := new)
+all: ; @echo $(sort $(filter FOO BAR NEW,$(.VARIABLES)))

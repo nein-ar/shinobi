@@ -14,10 +14,11 @@ struct Buf {
 	size_t cap;
 };
 
-static void
+void
 evalerr(struct EvalCtx *ctx, const char *msg, const char *detail)
 {
-	dielikemake(ctx->cur_path, ctx->cur_line, msg, detail);
+	if (!ctx->quiet)
+		dielikemake(ctx->cur_path, ctx->cur_line, msg, detail);
 	ctx->errors++;
 }
 
@@ -272,6 +273,17 @@ autoprereqsval(const struct StrList *prereqs, char kind)
 	}
 }
 
+/* $< is the first prerequisite of the rule that gives the recipe, which need not be the first one of the target */
+static const char *
+autofirst(const struct EvalCtx *ctx)
+{
+	if (ctx->auto_first)
+		return ctx->auto_first;
+	if (ctx->auto_prereqs && ctx->auto_prereqs->n > 0)
+		return ctx->auto_prereqs->v[0];
+	return 0;
+}
+
 static char *
 expandname(struct EvalCtx *ctx, const char *s)
 {
@@ -298,18 +310,26 @@ expandname(struct EvalCtx *ctx, const char *s)
 			continue;
 		}
 		if ((s[i + 1] == '<') && ctx->auto_prereqs) {
-			if (ctx->auto_prereqs->n > 0)
-				bufappend(&out, ctx->auto_prereqs->v[0]);
+			if (autofirst(ctx))
+				bufappend(&out, autofirst(ctx));
 			i++;
 			continue;
 		}
-		if ((s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') &&
-		    ctx->auto_prereqs) {
+		if ((s[i + 1] == '^' || s[i + 1] == '+') && ctx->auto_prereqs) {
 			char *joined;
 
 			joined = autoprereqsval(ctx->auto_prereqs, s[i + 1]);
 			bufappend(&out, joined);
 			free(joined);
+			i++;
+			continue;
+		}
+		if (s[i + 1] == '?' && ctx->auto_prereqs) {
+			char *newer;
+
+			newer = newerprereqs(ctx->auto_target, ctx->auto_prereqs, 0);
+			bufappend(&out, newer);
+			free(newer);
 			i++;
 			continue;
 		}
@@ -339,6 +359,102 @@ expandname(struct EvalCtx *ctx, const char *s)
 	return bufdone(&out);
 }
 
+/* the directory part of a word is "." for a bare name, the file part is the rest after the last slash */
+static char *
+wordpart(const char *word, char kind)
+{
+	const char *slash;
+
+	slash = strrchr(word, '/');
+	if (kind == 'F')
+		return xstrdup(slash ? slash + 1 : word);
+	if (!slash)
+		return xstrdup(".");
+	if (slash == word)
+		return xstrdup("/");
+	return xstrndup(word, (size_t)(slash - word));
+}
+
+/* $(@D) and $(@F) and their kin take the part of every word of the automatic variable */
+static char *
+autoval(const struct EvalCtx *ctx, const char *name)
+{
+	char *val, *part;
+
+	if (name[0] == '?' && ctx->auto_prereqs)
+		return newerprereqs(ctx->auto_target, ctx->auto_prereqs, name[1]);
+	switch (name[0]) {
+	case '@':
+		val = ctx->auto_target ? xstrdup(ctx->auto_target) : 0;
+		break;
+	case '<':
+		val = autofirst(ctx) ? xstrdup(autofirst(ctx)) : 0;
+		break;
+	case '^':
+	case '+':
+		val = ctx->auto_prereqs ? autoprereqsval(ctx->auto_prereqs, name[0]) : 0;
+		break;
+	case '*':
+		val = ctx->auto_stem ? xstrdup(ctx->auto_stem) : 0;
+		break;
+	default:
+		return 0;
+	}
+	if (!val || name[1] == 0)
+		return val;
+	part = autopart(val, name[1]);
+	free(val);
+	return part;
+}
+
+/* the part of every word of val, as $(@D) takes it; the result is a new string */
+char *
+autopart(const char *val, char kind)
+{
+	struct StrList words;
+	char *out;
+	size_t i;
+
+	memset(&words, 0, sizeof(words));
+	splitwords(&words, val, strlen(val));
+	for (i = 0; i < words.n; i++) {
+		char *part = wordpart(words.v[i], kind);
+
+		free(words.v[i]);
+		words.v[i] = part;
+	}
+	out = joinstrs(&words, " ");
+	freestrs(&words);
+	return out;
+}
+
+/* $(*D), $(*F), ${*D} and ${*F} at s: the part letter and the length of the reference in *len,
+ * or 0 when s starts with something else. the stem is only known to the pattern and suffix
+ * expansions, which take the part of it before the recipe is expanded. */
+char
+stemref(const char *s, size_t *len)
+{
+	char close;
+
+	if (s[0] != '$' || (s[1] != '(' && s[1] != '{') || s[2] != '*')
+		return 0;
+	if (s[3] != 'D' && s[3] != 'F')
+		return 0;
+	close = s[1] == '(' ? ')' : '}';
+	if (s[4] != close)
+		return 0;
+	*len = 5;
+	return s[3];
+}
+
+static int
+isautoname(const char *name)
+{
+	if (!name[0] || !strchr("@<^+?*", name[0]))
+		return 0;
+	return name[1] == 0 || (name[2] == 0 && (name[1] == 'D' || name[1] == 'F'));
+}
+
 static char *
 expandvarref(struct EvalCtx *ctx, const char *s, size_t n)
 {
@@ -348,6 +464,11 @@ expandvarref(struct EvalCtx *ctx, const char *s, size_t n)
 	raw = xstrndup(s, n);
 	name = expandname(ctx, raw);
 	free(raw);
+
+	if (!strcmp(name, ".VARIABLES")) {
+		free(name);
+		return envvarnames(ctx->env);
+	}
 
 	if (n > 0 && ctx->call) {
 		size_t i;
@@ -375,8 +496,10 @@ expandvarref(struct EvalCtx *ctx, const char *s, size_t n)
 
 	v = findvar(ctx->env, name);
 	if (!v) {
+		/* an automatic variable is only set inside a recipe, elsewhere it is empty */
+		val = isautoname(name) ? autoval(ctx, name) : 0;
 		free(name);
-		return xstrdup("");
+		return val ? val : xstrdup("");
 	}
 	if (v->simple) {
 		free(name);
@@ -388,10 +511,9 @@ expandvarref(struct EvalCtx *ctx, const char *s, size_t n)
 		char *msg = xmalloc(strlen(name) + 64);
 
 		sprintf(msg, "Recursive variable \"%s\" references itself (eventually)", name);
-		dielikemake(ctx->cur_path, ctx->cur_line, msg, 0);
+		evalerr(ctx, msg, 0);
 		free(msg);
 		free(name);
-		ctx->errors++;
 		return xstrdup("");
 	}
 	v->busy = 1;
@@ -443,32 +565,10 @@ expandsubstref(struct EvalCtx *ctx, const char *s, size_t colon, size_t eq, size
 		rawval = xstrdup(v->val);
 		base = expandstr(ctx, rawval);
 		free(rawval);
-	} else if (name[0] && name[1] == 0) {
+	} else if (isautoname(name)) {
 		/* we handle some substitution refs on automatic vars like $(@:.o=.c). */
-		switch (name[0]) {
-		case '@':
-			auto_name = 1;
-			if (ctx->auto_target)
-				base = xstrdup(ctx->auto_target);
-			break;
-		case '<':
-			auto_name = 1;
-			if (ctx->auto_prereqs && ctx->auto_prereqs->n > 0)
-				base = xstrdup(ctx->auto_prereqs->v[0]);
-			break;
-		case '^':
-		case '+':
-		case '?':
-			auto_name = 1;
-			if (ctx->auto_prereqs)
-				base = autoprereqsval(ctx->auto_prereqs, name[0]);
-			break;
-		case '*':
-			auto_name = 1;
-			if (ctx->auto_stem)
-				base = xstrdup(ctx->auto_stem);
-			break;
-		}
+		auto_name = 1;
+		base = autoval(ctx, name);
 	}
 	free(name);
 
@@ -593,6 +693,7 @@ static const struct func funcs[] = {
     {"call",       FNCTX,  {.ctx = fncall}},
     {"foreach",    FNCTX,  {.ctx = fnforeach}},
     {"eval",       FNCTX,  {.ctx = fneval}},
+    {"file",       FNCTX,  {.ctx = fnfile}},
     {"value",      FNCTX,  {.ctx = fnvalue}},
     {"words",      FNEXP1, {.f1 = fnwords}},
     {"word",       FNEXP2, {.f2 = fnword}},
@@ -741,6 +842,65 @@ expandref(struct EvalCtx *ctx, const char *s, size_t n)
 	return expandvarref(ctx, s, n);
 }
 
+/* the text so far ends inside a single quoted shell word, as a recipe echoing a value does */
+static int
+insinglequote(const struct Buf *buf)
+{
+	int single, dbl;
+	size_t i;
+
+	single = dbl = 0;
+	for (i = 0; i < buf->len; i++) {
+		char c = buf->s[i];
+
+		if (single) {
+			if (c == '\'')
+				single = 0;
+			continue;
+		}
+		if (c == '\\' && i + 1 < buf->len) {
+			i++;
+			continue;
+		}
+		if (dbl) {
+			if (c == '"')
+				dbl = 0;
+			continue;
+		}
+		if (c == '\'')
+			single = 1;
+		else if (c == '"')
+			dbl = 1;
+	}
+	return single;
+}
+
+/* $? is shell code here, so inside single quotes it closes them around the substitution */
+static void
+appendnewer(struct Buf *out, const struct EvalCtx *ctx, char part)
+{
+	char *newer;
+	int single;
+
+	newer = newerprereqs(ctx->auto_target, ctx->auto_prereqs, part);
+	single = insinglequote(out);
+	if (single)
+		bufappend(out, "'\"");
+	bufappend(out, newer);
+	if (single)
+		bufappend(out, "\"'");
+	free(newer);
+}
+
+/* $(?), $(?D) and $(?F): the reference is the newer prerequisites, in the form appendnewer makes */
+static int
+isnewerref(const char *s, size_t n)
+{
+	if (n == 1)
+		return s[0] == '?';
+	return n == 2 && s[0] == '?' && (s[1] == 'D' || s[1] == 'F');
+}
+
 char *
 expandstr(struct EvalCtx *ctx, const char *s)
 {
@@ -768,13 +928,12 @@ expandstr(struct EvalCtx *ctx, const char *s)
 				continue;
 			}
 			if (s[i + 1] == '<' && ctx->auto_prereqs) {
-				if (ctx->auto_prereqs->n > 0)
-					bufappend(&out, ctx->auto_prereqs->v[0]);
+				if (autofirst(ctx))
+					bufappend(&out, autofirst(ctx));
 				i++;
 				continue;
 			}
-			if ((s[i + 1] == '^' || s[i + 1] == '+' || s[i + 1] == '?') &&
-			    ctx->auto_prereqs) {
+			if ((s[i + 1] == '^' || s[i + 1] == '+') && ctx->auto_prereqs) {
 				char *joined;
 
 				joined = autoprereqsval(ctx->auto_prereqs, s[i + 1]);
@@ -783,8 +942,18 @@ expandstr(struct EvalCtx *ctx, const char *s)
 				i++;
 				continue;
 			}
+			if (s[i + 1] == '?' && ctx->auto_prereqs) {
+				appendnewer(&out, ctx, 0);
+				i++;
+				continue;
+			}
 			if (s[i + 1] == '*' && ctx->auto_stem) {
 				bufappend(&out, ctx->auto_stem);
+				i++;
+				continue;
+			}
+			/* no target here is an archive member, so $% is empty */
+			if (s[i + 1] == '%' && ctx->auto_prereqs) {
 				i++;
 				continue;
 			}
@@ -807,6 +976,11 @@ expandstr(struct EvalCtx *ctx, const char *s)
 		if (!j) {
 			bufappendn(&out, s + i, n - i);
 			break;
+		}
+		if (ctx->auto_prereqs && isnewerref(s + i + 2, j - i - 3)) {
+			appendnewer(&out, ctx, j - i - 3 == 2 ? s[i + 3] : 0);
+			i = j - 1;
+			continue;
 		}
 		val = expandref(ctx, s + i + 2, j - i - 3);
 		bufappend(&out, val);

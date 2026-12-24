@@ -1,0 +1,20 @@
+{
+  "case": "t005",
+  "category": "autovars",
+  "compare_output": true,
+  "description": "$? in a single suffix rule lists only the newer prerequisites",
+  "details": "out is built from out.x, which is newer than out, while the explicit old prerequisite is not.",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {"kind": "file", "mode": "", "mtime": 1000, "path": "old", "content": "", "target": ""},
+    {"kind": "file", "mode": "", "mtime": 2000, "path": "out", "content": "", "target": ""},
+    {"kind": "file", "mode": "", "mtime": 3000, "path": "out.x", "content": "", "target": ""}
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

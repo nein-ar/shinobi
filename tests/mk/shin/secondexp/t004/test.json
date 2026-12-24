@@ -1,0 +1,16 @@
+{
+  "case": "t004",
+  "category": "secondexp",
+  "compare_output": true,
+  "description": "a call with an = in a prerequisite list is not a target assignment",
+  "details": "the = inside the call is not the start of an assignment",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

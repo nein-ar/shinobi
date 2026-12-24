@@ -101,6 +101,7 @@ struct SubMake {
 
 struct Recipe {
 	char *body;
+	char *prefix; /* the @ - + characters the line began with, a .ONESHELL script keeps them after its first line */
 	int silent;
 	int ignore;
 	int recursive;
@@ -133,6 +134,7 @@ struct RuleNode {
 	struct RecipeList recipes;
 	int empty; /* a ; with nothing after it */
 	int dcolon;
+	int secondexp; /* prereqs are expanded again per target, after .SECONDEXPANSION */
 };
 
 struct IncludeNode {
@@ -200,7 +202,9 @@ struct RuleSet {
 	struct StrList phony;
 	struct StrList vpaths; /* each vpath directive as it was written, in order */
 	int export_all;
+	struct StrList unexports; /* named by unexport, the graph marks them so recipes do not inherit them */
 	int secondary;
+	int oneshell;
 	int posix;
 	int envoverride;
 };
@@ -211,6 +215,7 @@ struct Var {
 	int simple;
 	enum Origin origin;
 	int exported;
+	int unexported; /* named by unexport: a recipe must not inherit it from the process */
 	int busy; /* being expanded, catches self reference */
 };
 
@@ -230,6 +235,7 @@ struct Target {
 	char *owner;
 	struct StrList prereqs;
 	struct StrList impprereqs;
+	char *recipefirst; /* $< of the rule that gives the recipe; 0 when that rule has no prerequisites */
 	struct StrList order_only;
 	struct RecipeList recipes;
 	struct Env env;
@@ -238,6 +244,7 @@ struct Target {
 	int phony;
 	int wanted;
 	int norule; /* given an empty recipe: none is searched for */
+	int implicit; /* made by a pattern rule, not written in the makefile */
 };
 
 struct SubGraph;
@@ -252,6 +259,10 @@ struct Graph {
 	struct SubGraph *subs;
 	size_t nsubs;
 	int secondary;
+	int oneshell;
+	struct Env env; /* the global env, shared by every target that does not keep its own */
+	char *shell; /* SHELL and .SHELLFLAGS as the makefile leaves them, each recipe line runs as shell flags line */
+	char *shellflags;
 };
 
 struct SubGraph {

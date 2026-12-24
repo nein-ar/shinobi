@@ -58,6 +58,17 @@ atrimdup(const char *s, size_t n)
 	return astdup(s + i, j - i);
 }
 
+/* a value keeps its trailing blanks, as make does: AR = ar rc  leaves the blank before the target */
+static char *
+aleftdup(const char *s, size_t n)
+{
+	size_t i;
+
+	for (i = 0; i < n && isspace((unsigned char)s[i]); i++)
+		;
+	return astdup(s + i, n - i);
+}
+
 static void
 astsplitwords(struct StrList *out, const char *s, size_t n);
 
@@ -161,34 +172,48 @@ iscommentline(const char *s, size_t n)
 	return i < n && s[i] == '#';
 }
 
+/* returns the index just past the bracket that closes the one before j. */
+static size_t
+scanclose(const char *s, size_t n, size_t j, char close)
+{
+	char open;
+
+	open = close == ')' ? '(' : '{';
+	while (j < n) {
+		if (s[j] == '$' && j + 1 < n) {
+			if (s[j + 1] == '(' || s[j + 1] == '{')
+				j = scanclose(s, n, j + 2, s[j + 1] == '(' ? ')' : '}');
+			else
+				j += 2;
+			continue;
+		}
+		if (s[j] == close)
+			return j + 1;
+		if (s[j] == open)
+			j = scanclose(s, n, j + 1, close);
+		else
+			j++;
+	}
+	return n;
+}
+
 static int
 skipref(const char *s, size_t n, size_t *i)
 {
-	size_t j, depth;
-	char open, close;
+	size_t j;
 
 	j = *i;
 	if (j + 1 >= n || s[j] != '$')
 		return 0;
-	open = s[j + 1];
-	if (open != '(' && open != '{') {
-		*i = j + 1;
+	/* $$( is $( once the first expansion has run, so it is a call for the second one */
+	if (s[j + 1] == '$' && j + 2 < n && (s[j + 2] == '(' || s[j + 2] == '{')) {
+		*i = scanclose(s, n, j + 3, s[j + 2] == '(' ? ')' : '}');
 		return 1;
 	}
-	close = open == '(' ? ')' : '}';
-	depth = 1;
-	j += 2;
-	while (j < n && depth) {
-		if (s[j] == '$' && j + 1 < n && (s[j + 1] == '(' || s[j + 1] == '{')) {
-			depth++;
-			j += 2;
-			continue;
-		}
-		if (s[j] == close)
-			depth--;
-		j++;
-	}
-	*i = j;
+	if (s[j + 1] == '(' || s[j + 1] == '{')
+		*i = scanclose(s, n, j + 2, s[j + 1] == '(' ? ')' : '}');
+	else
+		*i = j + 2;
 	return 1;
 }
 
@@ -196,6 +221,7 @@ static void
 stripcomment(char *s)
 {
 	size_t i, n, first;
+	int colon = 0, assign = 0;
 
 	n = strlen(s);
 	for (first = 0; first < n && isspace((unsigned char)s[first]); first++)
@@ -207,12 +233,29 @@ stripcomment(char *s)
 			i--;
 			continue;
 		}
+		if (s[i] == ':')
+			colon = 1;
+		else if (s[i] == '=')
+			assign = 1;
+		else if (s[i] == ';' && colon && !assign)
+			/* the rest of a rule line is its recipe, where a # belongs to the shell */
+			return;
 		if (s[i] == '#') {
-			size_t cut;
+			size_t slashes = 0, drop, cut;
 
+			while (slashes < i && s[i - slashes - 1] == '\\')
+				slashes++;
+			/* backslashes before a # quote each other in pairs, and an odd one quotes the # */
+			drop = slashes - slashes / 2;
+			memmove(s + i - drop, s + i, n - i + 1);
+			i -= drop;
+			n -= drop;
+			if (slashes % 2)
+				continue;
 			s[i] = 0;
+			/* the blanks before a comment are part of a value */
 			cut = strlen(s);
-			while (cut > 0 && isspace((unsigned char)s[cut - 1]))
+			while (!assign && cut > 0 && isspace((unsigned char)s[cut - 1]))
 				cut--;
 			s[cut] = 0;
 			return;
@@ -295,7 +338,8 @@ findtop(const char *s, size_t n, char want)
 			i--;
 			continue;
 		}
-		if (s[i] == want)
+		/* $$| is the automatic variable $| once $$ is expanded, not an order-only bar */
+		if (s[i] == want && !(want == '|' && i > 0 && s[i - 1] == '$'))
 			return (ptrdiff_t)i;
 	}
 	return -1;
@@ -327,6 +371,19 @@ splitwords(struct StrList *out, const char *s, size_t n)
 		out->v[out->n++] = xstrndup(s + start, j - start);
 		i = j;
 	}
+}
+
+/* a $$ before the operator is the escape that a second expansion reads, so the line is a rule;
+ * a single $ is a variable name, as in VAR$(FOO)=ok */
+static int
+hasdoubledollar(const char *s, size_t n)
+{
+	size_t i;
+
+	for (i = 0; i + 1 < n; i++)
+		if (s[i] == '$' && s[i + 1] == '$')
+			return 1;
+	return 0;
 }
 
 static void
@@ -373,22 +430,33 @@ addrecipe_ast(struct RecipeList *dest, const char *raw)
 	}
 	r = &dest->v[dest->n++];
 	memset(r, 0, sizeof(*r));
-	while (*s == '@' || *s == '+' || *s == '-') {
-		if (*s == '@')
-			r->silent = 1;
-		else if (*s == '+')
-			r->recursive = 1;
-		else if (*s == '-')
-			r->ignore = 1;
-		s++;
-		while (*s == ' ' || *s == '\t')
-			s++;
-	}
+	takerecipeprefix(r, raw, &s);
 	n = strlen(s);
 	while (n > 0 && isspace((unsigned char)s[n - 1]))
 		n--;
 	r->body = astdup(s, n);
 	r->submake = parsesubmake(&r->sm, r->body);
+}
+
+/* how many variable references are open at the end of s, so a backslash newline inside one is a space
+ * and not a line of the recipe */
+static int
+refdepth(const char *s, size_t n)
+{
+	size_t i;
+	int depth = 0;
+
+	for (i = 0; i < n; i++) {
+		if (s[i] == '$' && i + 1 < n && s[i + 1] == '$') {
+			i++;
+		} else if (s[i] == '$' && i + 1 < n && (s[i + 1] == '(' || s[i + 1] == '{')) {
+			depth++;
+			i++;
+		} else if (depth > 0 && (s[i] == ')' || s[i] == '}')) {
+			depth--;
+		}
+	}
+	return depth;
 }
 
 static int
@@ -447,12 +515,21 @@ readline(const char **src, int *lineno, struct PreLine *line, char recipeprefix)
 
 		if (!(comment_cont ? hascont(start, chunk) : hascont(buf, len)))
 			break;
-		if (!comment_cont) {
-			len--;
-			buf[len++] = ' ';
+		/* a recipe keeps its backslash and newline, the shell reads them, and drops only the tab that
+		 * starts the next line */
+		if (line->isrecipe && !comment_cont && refdepth(buf, len) == 0) {
+			buf[len++] = '\n';
+			buf[len] = 0;
+			if (*p == recipeprefix)
+				p++;
+		} else {
+			if (!comment_cont) {
+				len--;
+				buf[len++] = ' ';
+			}
+			while (*p == ' ' || *p == '\t')
+				p++;
 		}
-		while (*p == ' ' || *p == '\t')
-			p++;
 		line1++;
 		first = 0;
 		if (!*p)
@@ -540,7 +617,7 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 {
 	char *src, *dir;
 	const char *p;
-	int lineno;
+	int lineno, defdepth;
 	struct PreLine line;
 
 	if (hasinc(inc, path)) {
@@ -559,6 +636,7 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 	dir = dirpart(path);
 	p = src;
 	lineno = 1;
+	defdepth = 0;
 	/* main file is added in eval, it would come before .POSIX */
 	if (inc->n > 1) {
 		memset(&line, 0, sizeof(line));
@@ -573,8 +651,15 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 			char *trim, *incarg;
 			int opt;
 
-			stripcomment(line.text);
+			/* the body of a define is text, so a # in it is not a comment */
+			if (defdepth == 0)
+				stripcomment(line.text);
 			trim = trimdup(line.text, strlen(line.text));
+			if (haskw(trim, "define")) {
+				defdepth++;
+			} else if (haskw(trim, "endef") && defdepth > 0) {
+				defdepth--;
+			}
 				if (haskw(trim, "include") || haskw(trim, "-include") || haskw(trim, "sinclude")) {
 					int rc;
 					size_t kwlen;
@@ -847,7 +932,7 @@ parseassign(const struct PreLine *line, const char *s, size_t n, size_t base, st
 	state.data.assign.exported = 0;
 	state.data.assign.tspec = tspec;
 	state.data.assign.lhs = atrimdup(s + base, as.pos - base);
-	state.data.assign.rhs = atrimdup(s + as.pos + as.len, n - as.pos - as.len);
+	state.data.assign.rhs = aleftdup(s + as.pos + as.len, n - as.pos - as.len);
 	if (tspec)
 		astsplitwords(&state.data.assign.targets, s, tend);
 	return state;
@@ -1210,7 +1295,8 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 				base++;
 			assign_override = 1;
 		}
-		if (semi < 0) {
+		/* a doubled dollar before the operator makes it a prerequisite, as in 2.x: $$(info a=b) */
+		if (semi < 0 && !hasdoubledollar(trim + colon + off, as.pos - (size_t)colon - off)) {
 			state = parseassign(line, trim, n, base, as, 1, (size_t)colon);
 			if (assign_override)
 				state.data.assign.origin = ORIGIN_OVERRIDE;
@@ -1233,7 +1319,17 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 			return blanknode(line);
 		}
 		free(lhs);
-		state = parseassign(line, trim, n, 0, as, 0, 0);
+		{
+			/* the value keeps the blanks at the end of the line, which trim has lost */
+			size_t full = strlen(line->text), keep = full;
+			char *val;
+
+			while (keep > 0 && isspace((unsigned char)line->text[keep - 1]))
+				keep--;
+			val = cat3(trim, line->text + keep, "");
+			state = parseassign(line, val, n + (full - keep), 0, as, 0, 0);
+			free(val);
+		}
 		if (is_override)
 			state.data.assign.origin = ORIGIN_OVERRIDE;
 		if (is_export)
@@ -1288,6 +1384,7 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 				continue;
 			}
 			memmove(line->text, line->text + 1, strlen(line->text + 1) + 1);
+			stripcomment(line->text);
 		}
 		trim = trimdup(line->text, strlen(line->text));
 		if (haskw(trim, "else") || haskw(trim, "endif")) {

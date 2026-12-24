@@ -1,0 +1,9 @@
+X = yes
+	ifeq ($(X),yes)
+	Y = ok
+	else  # posix non-mac
+	Y = bad
+	endif
+
+all:
+	@echo $(Y)

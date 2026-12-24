@@ -1,0 +1,16 @@
+{
+  "case": "t001",
+  "category": "envshare",
+  "compare_output": true,
+  "description": "a target keeps its own assignments, and the others see the global env",
+  "details": "t1 sees its target-specific B, t2 the global one; both see the exported A and the late C",
+  "env": {},
+  "expected_exit": 0,
+  "options": "t1",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

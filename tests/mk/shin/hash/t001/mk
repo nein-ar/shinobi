@@ -1,0 +1,9 @@
+A = one\#two # trailing
+B := three\#four
+C = a\\# comment
+all: inline
+	@echo "[$(A)]"
+	@echo "[$(B)]"
+	@echo "[$(C)]"
+	@echo "x\#y"
+inline: ; @echo "a#b" x\#y

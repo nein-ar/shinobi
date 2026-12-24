@@ -271,11 +271,11 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 		{"SCCSGETFLAGS", "-s"},
 		{"YACC", "yacc"},
 		{"YFLAGS", ""},
-		{"SHELL", "/bin/sh"},
+		{"SHELL", SHELL_DEFAULT},
+		{".SHELLFLAGS", SHELLFLAGS_DEFAULT},
 		{"MAKE", "make"},
-		/* we lie about being the latest version of gnu make. i think it's
-		 * kinda selfish they made this be MAKE_VERSION instead of GMAKE_VERSION,
-		 * what if bsd make wanted to add a similar one? */
+		/* we claim to be the latest version of make. the name MAKE_VERSION rather than
+		 * a tool prefixed one is kept so a bsd make can add a similar one */
 		{"MAKE_VERSION", "4.4.1"},
 		{"RM", "rm -f"},
 		{0, 0},
@@ -311,6 +311,11 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 			continue;
 		name = xstrndup(environ[i], (size_t)(eq - environ[i]));
 		if (mode == MODE_POSIX_2008 && strcmp(name, "CURDIR") == 0) {
+			free(name);
+			continue;
+		}
+		/* the shell of recipes comes from the makefile, never from the shell the user is logged in with */
+		if (strcmp(name, "SHELL") == 0) {
 			free(name);
 			continue;
 		}

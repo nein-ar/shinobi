@@ -9,6 +9,7 @@ struct PatRule {
 	struct StrList order_only;
 	struct RecipeList recipes;
 	int builtin;
+	int empty; /* a ; with nothing after it: the match is a rule with no commands */
 };
 
 /* a vpath directive: names matching pattern are looked for in dirs when they are not here */
@@ -30,6 +31,7 @@ char *patmatchstem(const char *pat, const char *name);
 char *patapplystem(const char *s, const char *stem);
 char *patexpandstem(const char *s, const char *stem);
 void collectpat(struct PatRules *rules, const struct RuleNode *rule, int builtin);
+void collectsufpat(struct PatRules *rules, const struct RuleNode *rule);
 int instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct EvalCtx *ctx, int allow_builtin);
 void freepatrule(struct PatRules *rules);
 void addvpaths(struct PatRules *rules, const struct StrList *directives);
