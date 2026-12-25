@@ -1,0 +1,7 @@
+all: foo.c bar.h a.b.c
+foo.c:
+	@echo "star=[$*] f=[$(*F)] d=[$(*D)] dollars=[$$*]"
+bar.h:
+	@echo "h=[$*] ${*F}"
+a.b.c:
+	@echo "abc=[$*]"

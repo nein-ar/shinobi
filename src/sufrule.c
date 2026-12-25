@@ -33,6 +33,19 @@ sufactive(const struct SuffixList *list, const char *suf)
 	return sufidx(list, suf) >= 0;
 }
 
+/* $* of an explicit rule: the name before its last dot, when the part from that dot is a known suffix.
+ * the last dot of the whole name counts, so a dot in a directory gives no stem */
+char *
+explicitstem(const struct SuffixList *list, const char *name)
+{
+	const char *dot;
+
+	dot = strrchr(name, '.');
+	if (!dot || dot == name || sufidx(list, dot) < 0)
+		return 0;
+	return xstrndup(name, (size_t)(dot - name));
+}
+
 static int
 pathorargetexists(const struct Graph *graph, const char *name)
 {

@@ -49,6 +49,7 @@ int instsufrule(const struct SufRules *rules,
                 struct EvalCtx *ctx,
                 int allow_builtin);
 int issufrule(const struct RuleNode *rule);
+char *explicitstem(const struct SuffixList *list, const char *name);
 void addsufs(struct SuffixList *list, const struct StrList *sufs);
 void clearsufs(struct SuffixList *list);
 void freesufrules(struct SufRules *rules);

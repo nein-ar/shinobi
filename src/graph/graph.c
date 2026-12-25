@@ -378,6 +378,8 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 			addstaticpatrecipe(t, &rule->recipes.v[i], stem);
 	} else {
 		addrecipes(&t->recipes, &rule->recipes);
+		free(t->stem);
+		t->stem = rule->recipes.n ? explicitstem(&gs->sufs.active, name) : 0;
 	}
 	if (rule->recipes.n && prereqs.n > 0) {
 		free(t->recipefirst);
@@ -809,6 +811,7 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 		ctx.quiet = !t->wanted;
 		ctx.mode = mode;
 		ctx.auto_target = t->name;
+		ctx.auto_stem = t->stem;
 		{
 			struct StrList allprereqs;
 
@@ -934,6 +937,7 @@ freegraph(struct Graph *graph)
 		freestrs(&graph->v[i].prereqs);
 		freestrs(&graph->v[i].impprereqs);
 		free(graph->v[i].recipefirst);
+		free(graph->v[i].stem);
 		freestrs(&graph->v[i].order_only);
 		freerecipes(&graph->v[i].recipes);
 		freeenv(&graph->v[i].env);

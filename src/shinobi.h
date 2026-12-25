@@ -245,6 +245,7 @@ struct Target {
 	struct StrList prereqs;
 	struct StrList impprereqs;
 	char *recipefirst; /* $< of the rule that gives the recipe; 0 when that rule has no prerequisites */
+	char *stem; /* $* of the rule that gives the recipe, 0 when the name has no known suffix */
 	struct StrList order_only;
 	struct RecipeList recipes;
 	struct Env env;

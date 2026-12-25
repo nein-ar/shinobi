@@ -1,0 +1,16 @@
+{
+  "case": "t008",
+  "category": "autovars",
+  "compare_output": true,
+  "description": "$* of an explicit rule is the target without its suffix when the suffix is known, and empty otherwise",
+  "details": "the suffix list includes the default one, so .h counts; the output is the reference make's",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}
