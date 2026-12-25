@@ -1,0 +1,8 @@
+NINQU = out/ninqu
+$(NINQU): lib.c
+	@mkdir -p out && echo built > $@ && echo link $@
+%: $(NINQU) FORCE
+	@echo goal $@
+.PHONY: FORCE
+FORCE:
+Makefile: ;

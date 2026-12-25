@@ -336,6 +336,55 @@ static int patruleviable(const struct PatRules *rules, const struct PatRule *rul
 /* the rules of the chain being searched, by depth, so a rule is not used twice in one chain */
 static const struct PatRule *patchain[PATCHAINMAX];
 
+/* a prerequisite that leads back to the target would make the target depend on itself, which
+ * ninja reports as a cycle; the reference make drops such a pattern rule and the target stays a leaf */
+static int
+reachestarget(const struct Graph *graph, const char *from, const struct Target *target)
+{
+	const struct StrList *lists[3];
+	const struct Target *f;
+	size_t *stack, sp, i, k;
+	char *seen;
+	int found;
+
+	f = findctarget(graph, from);
+	if (!f)
+		return 0;
+	if (f == target)
+		return 1;
+	seen = xmalloc(graph->n);
+	memset(seen, 0, graph->n);
+	stack = xmalloc(graph->n * sizeof(stack[0]));
+	sp = 0;
+	seen[f - graph->v] = 1;
+	stack[sp++] = f - graph->v;
+	found = 0;
+	while (sp > 0 && !found) {
+		const struct Target *u = &graph->v[stack[--sp]];
+
+		lists[0] = &u->prereqs;
+		lists[1] = &u->impprereqs;
+		lists[2] = &u->order_only;
+		for (i = 0; i < 3 && !found; i++) {
+			for (k = 0; k < lists[i]->n && !found; k++) {
+				const struct Target *q = findctarget(graph, lists[i]->v[k]);
+
+				if (!q)
+					continue;
+				if (q == target) {
+					found = 1;
+				} else if (!seen[q - graph->v]) {
+					seen[q - graph->v] = 1;
+					stack[sp++] = q - graph->v;
+				}
+			}
+		}
+	}
+	free(seen);
+	free(stack);
+	return found;
+}
+
 /* the chain has to end in a file that exists */
 static int
 patbuildable(const struct PatRules *rules, const struct Graph *graph, const char *name, size_t depth)
@@ -376,6 +425,10 @@ patruleviable(const struct PatRules *rules, const struct PatRule *rule, const st
 		int ok;
 
 		s = patapplystem(rule->prereqs.v[i], stem);
+		if (target && reachestarget(graph, s, target)) {
+			free(s);
+			return 0;
+		}
 		ok = pattargetexists(rules, graph, s) ||
 		     (target && (hasword(&target->prereqs, s) || hasword(&target->order_only, s))) ||
 		     (chain && patbuildable(rules, graph, s, depth));
