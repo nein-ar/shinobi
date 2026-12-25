@@ -329,6 +329,7 @@ main(int argc, char **argv)
 	char *src;
 	int dump_ast;
 	int dump_graph;
+	int print_makeflags;
 	int env_override;
 	char **goals;
 	int i;
@@ -350,6 +351,7 @@ main(int argc, char **argv)
 	pathbuf = 0;
 	dump_ast = 0;
 	dump_graph = 0;
+	print_makeflags = 0;
 	env_override = 0;
 	gen = GEN_NINJA;
 	mode = MODE_GNU;
@@ -403,6 +405,8 @@ main(int argc, char **argv)
 				free(goals);
 				return 2;
 			}
+		} else if (strcmp(argv[i], "--print-makeflags") == 0) {
+			print_makeflags = 1;
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
 			usage(stdout, argv[0]);
 			free(assigns);
@@ -477,6 +481,11 @@ main(int argc, char **argv)
 		addstr(&sg.assigns, assigns[i]);
 	for (i = 0; i < (int)ngoals; i++)
 		addstr(&sg.goals, goals[i]);
+	if (print_makeflags) {
+		free(assigns);
+		free(goals);
+		return printmakeflags(&sg) < 0 ? 2 : 0;
+	}
 	if (dump_ast) {
 		char *mkpath;
 

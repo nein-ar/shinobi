@@ -845,8 +845,10 @@ freeenv(struct Env *env)
 {
 	size_t i;
 
-	for (i = 0; i < env->n; i++)
+	for (i = 0; i < env->n; i++) {
 		free(env->v[i].val);
+		free(env->v[i].privval);
+	}
 	free(env->v);
 	free(env->varindex);
 	env->v = 0;
@@ -863,11 +865,41 @@ copyenv(struct Env *dst, const struct Env *src)
 	size_t i;
 
 	memset(dst, 0, sizeof(*dst));
-	for (i = 0; i < src->n; i++)
-		envsetvar(dst, src->v[i].name, xstrdup(src->v[i].val), src->v[i].simple,
-		          src->v[i].origin, src->v[i].exported);
-	for (i = 0; i < src->n; i++)
-		dst->v[i].unexported = src->v[i].unexported;
+	for (i = 0; i < src->n; i++) {
+		const struct Var *v = &src->v[i];
+		struct Var *d;
+
+		envsetvar(dst, v->name, xstrdup(v->val), v->simple, v->origin, v->exported);
+		d = findvar(dst, v->name);
+		d->unexported = v->unexported;
+		d->private = v->private;
+		d->privsimple = v->privsimple;
+		d->privval = v->privval ? xstrdup(v->privval) : 0;
+	}
+}
+
+/* what a prerequisite inherits: a private variable reaches it as the value the variable had
+ * before the private assignment, and is dropped when there was none */
+void
+copyinherited(struct Env *dst, const struct Env *src)
+{
+	size_t i;
+
+	memset(dst, 0, sizeof(*dst));
+	for (i = 0; i < src->n; i++) {
+		const struct Var *v = &src->v[i];
+		struct Var *d;
+
+		if (v->private) {
+			if (!v->privval)
+				continue;
+			envsetvar(dst, v->name, xstrdup(v->privval), v->privsimple, v->origin, v->exported);
+		} else {
+			envsetvar(dst, v->name, xstrdup(v->val), v->simple, v->origin, v->exported);
+		}
+		d = findvar(dst, v->name);
+		d->unexported = v->unexported;
+	}
 }
 
 struct Target *
@@ -1041,6 +1073,9 @@ envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin 
 	env->v[env->n].exported = exported;
 	env->v[env->n].unexported = 0;
 	env->v[env->n].busy = 0;
+	env->v[env->n].private = 0;
+	env->v[env->n].privval = 0;
+	env->v[env->n].privsimple = 0;
 	envindexput(env, iname, env->n);
 	env->n++;
 }
@@ -1058,6 +1093,7 @@ envdelvar(struct Env *env, const char *name)
 		if (env->v[i].name != iname)
 			continue;
 		free(env->v[i].val);
+		free(env->v[i].privval);
 		memmove(&env->v[i], &env->v[i + 1], (env->n - i - 1) * sizeof(env->v[0]));
 		env->n--;
 		envindexrebuild(env);

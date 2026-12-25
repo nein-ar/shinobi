@@ -122,6 +122,7 @@ struct AssignNode {
 	enum AssignOp op;
 	enum Origin origin;
 	int exported;
+	int private;
 	int define_block;
 	int tspec;
 	struct StrList targets;
@@ -220,6 +221,9 @@ struct Var {
 	int exported;
 	int unexported; /* named by unexport: a recipe must not inherit it from the process */
 	int busy; /* being expanded, catches self reference */
+	int private; /* set by a private target-specific assignment: prerequisites do not see the value */
+	char *privval; /* the value prerequisites inherit instead, NULL when they inherit none */
+	int privsimple;
 };
 
 struct EnvIndexEnt;
@@ -293,6 +297,7 @@ int buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struc
 int expandgraph(struct Graph *graph, enum ShinMode mode);
 void freegraph(struct Graph *graph);
 int buildsubgraph(struct SubGraph *sg);
+int printmakeflags(const struct SubGraph *sg);
 void freesubgraph(struct SubGraph *sg);
 
 #endif

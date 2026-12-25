@@ -88,6 +88,7 @@ int unrollfor(struct StrList *cmds, const char *body);
 void envsetvar(struct Env *env, const char *name, char *val, int simple, enum Origin origin,
                int exported);
 void envdelvar(struct Env *env, const char *name);
+void copyinherited(struct Env *dst, const struct Env *src);
 char *envvarnames(const struct Env *env);
 struct Target *findtarget(struct Graph *graph, const char *name);
 const struct Target *findctarget(const struct Graph *graph, const char *name);

@@ -1224,6 +1224,7 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 	int dcolon;
 	int is_override;
 	int is_export;
+	int is_private;
 	int is_unexport;
 	size_t n;
 	ptrdiff_t colon;
@@ -1347,9 +1348,17 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 				base++;
 			assign_override = 1;
 		}
+		is_private = 0;
+		if (haskw(trim + base, "private")) {
+			base += 7;
+			while (base < n && isspace((unsigned char)trim[base]))
+				base++;
+			is_private = 1;
+		}
 		/* a doubled dollar before the operator makes it a prerequisite, as in 2.x: $$(info a=b) */
 		if (semi < 0 && !hasdoubledollar(trim + colon + off, as.pos - (size_t)colon - off)) {
 			state = parseassign(line, trim, n, base, as, 1, (size_t)colon);
+			state.data.assign.private = is_private;
 			if (assign_override)
 				state.data.assign.origin = ORIGIN_OVERRIDE;
 			if (is_export)

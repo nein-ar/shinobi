@@ -376,6 +376,7 @@ addrulesetassign(struct AssignNode **vec, size_t *n, const struct Node *src, str
 	dst->origin = src->data.assign.origin;
 	dst->exported = assignexported(ctx, &src->data.assign);
 	dst->tspec = src->data.assign.tspec;
+	dst->private = src->data.assign.private;
 	if (src->data.assign.op == ASSIGN_DCOLON_EQ ||
 	    src->data.assign.op == ASSIGN_COLON_EQ ||
 	    src->data.assign.op == ASSIGN_COLON3_EQ) {

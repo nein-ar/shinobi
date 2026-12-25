@@ -1,0 +1,18 @@
+{
+  "case": "t001",
+  "category": "private",
+  "compare_output": true,
+  "description": "a goal's private variable is not seen by its prerequisites, and a parent that is not built gives nothing",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": [
+    "b"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

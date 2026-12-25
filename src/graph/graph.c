@@ -16,6 +16,7 @@ struct TAssign {
 	char *rhs;
 	enum AssignOp op;
 	enum Origin origin;
+	int private;
 };
 
 struct GraphState {
@@ -80,6 +81,39 @@ targetmatches(const char *pat, const char *name)
  *
  * binary : LDFLAGS += -static
  */
+/* a private assignment keeps the value the variable had before it, which the prerequisites of
+ * the target inherit; a plain assignment after it makes the variable ordinary again */
+static void
+applytassign(struct EvalCtx *ctx, const struct AssignNode *in)
+{
+	struct Var *v;
+	char *prev;
+	int privsimple;
+
+	prev = 0;
+	privsimple = 0;
+	v = findvar(ctx->env, in->lhs);
+	if (in->private && v && !v->private) {
+		prev = xstrdup(v->val);
+		privsimple = v->simple;
+	}
+	evalassign(ctx, in);
+	v = findvar(ctx->env, in->lhs);
+	if (!v)
+		return;
+	if (in->private && !v->private) {
+		v->private = 1;
+		v->privval = prev;
+		v->privsimple = privsimple;
+		prev = 0;
+	} else if (!in->private && v->private) {
+		v->private = 0;
+		free(v->privval);
+		v->privval = 0;
+	}
+	free(prev);
+}
+
 static void
 applytassigns(struct GraphState *gs, struct EvalCtx *ctx, const char *name)
 {
@@ -96,7 +130,8 @@ applytassigns(struct GraphState *gs, struct EvalCtx *ctx, const char *name)
 			in.rhs = gs->tas[i].rhs;
 			in.op = gs->tas[i].op;
 			in.origin = gs->tas[i].origin;
-			evalassign(ctx, &in);
+			in.private = gs->tas[i].private;
+			applytassign(ctx, &in);
 		}
 	}
 }
@@ -105,9 +140,9 @@ static void
 targetenv(struct GraphState *gs, struct EvalCtx *ctx, const struct Env *base, const char *name)
 {
 	if (base && base->n)
-		copyenv(ctx->env, base);
+		copyinherited(ctx->env, base);
 	else
-		copyenv(ctx->env, &gs->env);
+		copyinherited(ctx->env, &gs->env);
 	applytassigns(gs, ctx, name);
 }
 
@@ -386,6 +421,7 @@ addtassign(struct GraphState *gs, const struct AssignNode *assign)
 	ta->rhs = xstrdup(assign->rhs);
 	ta->op = assign->op;
 	ta->origin = assign->origin;
+	ta->private = assign->private;
 }
 
 static void
@@ -401,6 +437,22 @@ instdefaultrule(const struct GraphState *gs, struct Target *t, struct EvalCtx *c
  * get the env and target specific assignments,
  * then expand placeholder targets until all prereqs
  * we can find are in the graph. */
+/* a goal is the root of the walk: its variables are the global ones with its own assignments, and
+ * nothing a parent it was expanded from gave it, since that parent is not built */
+static void
+rootenv(struct GraphState *gs, struct Target *t)
+{
+	struct EvalCtx ctx;
+	struct Env env;
+
+	memset(&env, 0, sizeof(env));
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.env = &env;
+	targetenv(gs, &ctx, 0, t->name);
+	settargetenv(&gs->env, t, &env);
+	freeenv(&env);
+}
+
 /* target vars come from the first goal that reaches it */
 static void
 inheritenv(struct GraphState *gs, struct Graph *graph, char *seen, const struct Target *t)
@@ -682,7 +734,8 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 
 	if (graph->n) {
 		char *seen;
-		const struct Target *g;
+		struct Target *g;
+		const struct Target *d;
 
 		seen = xmalloc(graph->n);
 		memset(seen, 0, graph->n);
@@ -691,11 +744,14 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 				g = findtarget(graph, goals->v[i]);
 				if (g && !seen[g - graph->v]) {
 					seen[g - graph->v] = 1;
+					rootenv(&gs, g);
 					inheritenv(&gs, graph, seen, g);
 				}
 			}
-		} else if ((g = defaulttarget(graph, 0))) {
+		} else if ((d = defaulttarget(graph, 0))) {
+			g = &graph->v[d - graph->v];
 			seen[g - graph->v] = 1;
+			rootenv(&gs, g);
 			inheritenv(&gs, graph, seen, g);
 		}
 		free(seen);

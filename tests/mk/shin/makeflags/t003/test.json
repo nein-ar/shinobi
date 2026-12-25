@@ -1,0 +1,17 @@
+{
+  "case": "t003",
+  "category": "makeflags",
+  "command": "shin --print-makeflags -s -j4 --no-print-directory goal | sed 's/^/[/;s/$/]/'",
+  "compare_output": true,
+  "description": "--print-makeflags prints the value a sub-make reads from MAKEFLAGS, without the goals",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

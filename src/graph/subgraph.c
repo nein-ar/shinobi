@@ -785,6 +785,9 @@ appendwords(char **line, const struct StrList *words)
 	*line = more;
 }
 
+/* the name of the variable a sub-make reads its options from, and the text that starts its line */
+#define MAKEFLAGS_PREFIX "MAKEFLAGS := "
+
 static char *
 makeflagsline(const struct SubGraph *sg)
 {
@@ -837,7 +840,7 @@ makeflagsline(const struct SubGraph *sg)
 		letters[k] = c;
 	}
 	letters[nletters] = 0;
-	line = cat3("MAKEFLAGS := ", letters, "");
+	line = cat3(MAKEFLAGS_PREFIX, letters, "");
 	appendwords(&line, &counts);
 	appendwords(&line, &longs);
 	freestrs(&counts);
@@ -1189,6 +1192,18 @@ out:
 	chdir(oldcwd);
 	free(oldcwd);
 	return rc;
+}
+
+/* the value of MAKEFLAGS for the options of sg, so a wrapper exports it without a second copy of the rules */
+int
+printmakeflags(const struct SubGraph *sg)
+{
+	char *line;
+
+	line = makeflagsline(sg);
+	printf("%s\n", line ? line + sizeof(MAKEFLAGS_PREFIX) - 1 : "");
+	free(line);
+	return 0;
 }
 
 int
