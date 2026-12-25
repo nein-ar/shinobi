@@ -1,0 +1,12 @@
+define C
+sed x \
+    -e y \
+    in
+endef
+define B
+a
+b
+endef
+$(info <$(B)>)
+all:
+	@echo "[$(C)]"

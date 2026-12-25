@@ -102,7 +102,8 @@ exportenv(const struct Env *env)
 		char *quoted;
 		size_t need, nname, nquoted;
 
-		if (!env->v[i].exported)
+		/* a command line definition reaches the recipes and so the sub-makes they start, as in make */
+		if (!env->v[i].exported && !(env->v[i].origin == ORIGIN_COMMAND && !env->v[i].unexported))
 			continue;
 		if (!isvarname(env->v[i].name))
 			continue;

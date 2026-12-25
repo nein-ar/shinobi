@@ -1,0 +1,24 @@
+{
+  "case": "t001",
+  "category": "fileread",
+  "compare_output": true,
+  "description": "$(file < NAME) of a missing file is empty and makes no error",
+  "details": "make reads nothing and prints nothing for a file that does not exist, so a recipe may name a file it has not made yet",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [
+    {
+      "kind": "file",
+      "mode": "0644",
+      "mtime": 1000,
+      "path": "in.txt",
+      "content": "hello\n"
+    }
+  ],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

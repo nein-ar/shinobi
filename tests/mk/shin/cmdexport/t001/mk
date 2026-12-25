@@ -1,0 +1,3 @@
+all:
+	@echo env=[$$DESTDIR] ov=[$(DESTDIR)]
+	@sh -c "echo child=[\$$DESTDIR]"

@@ -668,6 +668,9 @@ fnorigin(struct EvalCtx *ctx, const char *args)
 	case ORIGIN_OVERRIDE:
 		origin = "override";
 		break;
+	case ORIGIN_AUTOMATIC:
+		origin = "automatic";
+		break;
 	default:
 		origin = "undefined";
 		break;
@@ -691,6 +694,23 @@ fnvalue(struct EvalCtx *ctx, const char *args)
 		return xstrdup("");
 	return xstrdup(v->val);
 }
+
+char *
+fnflavor(struct EvalCtx *ctx, const char *args)
+{
+	char *name, *trimmed;
+	struct Var *v;
+
+	name = expandstr(ctx, args);
+	trimmed = trimspacesdup(name);
+	free(name);
+	v = findvar(ctx->env, trimmed);
+	free(trimmed);
+	if (!v)
+		return xstrdup("undefined");
+	return xstrdup(v->simple ? "simple" : "recursive");
+}
+
 
 char *
 fnnotdir(const char *names)
@@ -1608,14 +1628,19 @@ fnfile(struct EvalCtx *ctx, const char *args)
 			freeargsraw(raw, argc);
 			return xstrdup("");
 		}
+		errno = 0;
 		text = readfile(name);
-		free(name);
 		freeargsraw(raw, argc);
 		if (!text) {
-			dielikemake(ctx->cur_path, ctx->cur_line, "file: cannot read", "");
-			ctx->errors++;
+			/* a missing file is empty, as in make; any other failure is said with its name */
+			if (errno != ENOENT) {
+				dielikemake(ctx->cur_path, ctx->cur_line, "file: cannot read", name);
+				ctx->errors++;
+			}
+			free(name);
 			return xstrdup("");
 		}
+		free(name);
 		i = strlen(text);
 		if (i && text[i - 1] == '\n')
 			text[i - 1] = 0;
@@ -1653,4 +1678,202 @@ fnfile(struct EvalCtx *ctx, const char *args)
 	free(name);
 	free(text);
 	return xstrdup("");
+}
+
+/* an integer of any length: the sign and the digits without leading zeros. zero has no sign.
+ * returns 0 when s is not an optional sign and one or more digits. */
+static int
+intparts(const char *s, int *neg, const char **digits, size_t *ndigits)
+{
+	const char *p;
+
+	*neg = 0;
+	p = s;
+	if (*p == '+' || *p == '-') {
+		*neg = *p == '-';
+		p++;
+	}
+	if (!*p)
+		return 0;
+	for (; *p; p++) {
+		if (*p < '0' || *p > '9')
+			return 0;
+	}
+	p = s + (*s == '+' || *s == '-');
+	while (*p == '0' && p[1])
+		p++;
+	*digits = p;
+	*ndigits = strlen(p);
+	if (*ndigits == 1 && *p == '0')
+		*neg = 0;
+	return 1;
+}
+
+static int
+intcompare(int aneg, const char *adig, size_t an, int bneg, const char *bdig, size_t bn)
+{
+	int c;
+
+	if (aneg != bneg)
+		return aneg ? -1 : 1;
+	if (an != bn)
+		c = an < bn ? -1 : 1;
+	else
+		c = memcmp(adig, bdig, an);
+	c = c < 0 ? -1 : c > 0;
+	return aneg ? -c : c;
+}
+
+/* $(intcmp lhs,rhs[,lt-text[,eq-text[,gt-text]]]) compares two integers of any length. the texts
+ * are expanded only when chosen. with two arguments the result is lhs when they are equal, as a number. */
+char *
+fnintcmp(struct EvalCtx *ctx, const char *args)
+{
+	char **raw;
+	char *lhs, *rhs, *val, *text, *joined;
+	int aneg, bneg, c;
+	const char *adig, *bdig;
+	size_t an, bn, argc, i;
+
+	raw = splitargsraw(args, &argc);
+	if (argc < 2) {
+		freeargsraw(raw, argc);
+		dielikemake(ctx->cur_path, ctx->cur_line, "malformed function arguments", "$(intcmp)");
+		ctx->errors++;
+		return xstrdup("");
+	}
+	lhs = trimspacesdup(expandstr(ctx, raw[0]));
+	rhs = trimspacesdup(expandstr(ctx, raw[1]));
+	if (!intparts(lhs, &aneg, &adig, &an) || !intparts(rhs, &bneg, &bdig, &bn)) {
+		int lhsok = intparts(lhs, &aneg, &adig, &an);
+		const char *bad = lhsok ? rhs : lhs;
+		char *head = cat3("non-numeric ", lhsok ? "second" : "first", " argument to 'intcmp' function: ");
+		char *quoted = cat3("'", bad, "'");
+		char *msg = bad[0] ? cat3(head, quoted, "") : cat3(head, "empty value", "");
+
+		evalerr(ctx, msg, 0);
+		free(head);
+		free(quoted);
+		free(msg);
+		free(lhs);
+		free(rhs);
+		freeargsraw(raw, argc);
+		return xstrdup("");
+	}
+	c = intcompare(aneg, adig, an, bneg, bdig, bn);
+	if (argc == 2) {
+		val = c == 0 ? cat3(aneg ? "-" : "", adig, "") : xstrdup("");
+		free(lhs);
+		free(rhs);
+		freeargsraw(raw, argc);
+		return val;
+	}
+	/* a missing gt text is the eq text, the commas of the gt text are its own text */
+	text = xstrdup(argc > 4 ? raw[4] : argc > 3 ? raw[3] : "");
+	for (i = 5; i < argc; i++) {
+		joined = cat3(text, ",", raw[i]);
+		free(text);
+		text = joined;
+	}
+	val = expandstr(ctx, c < 0 ? raw[2] : c == 0 ? (argc > 3 ? raw[3] : "") : text);
+	free(text);
+	free(lhs);
+	free(rhs);
+	freeargsraw(raw, argc);
+	return val;
+}
+
+/* $(let names,list,text) binds the words of list to names in turn; the last name takes the rest of
+ * the list as it is. a name with no word is empty, and the list is expanded even with no names. */
+char *
+fnlet(struct EvalCtx *ctx, const char *args)
+{
+	char **raw;
+	char *namestr, *list, *text, *joined, *value, *out, *msg;
+	char numbuf[32];
+	struct StrList names;
+	struct Var *saved;
+	struct SavedVar {
+		const char *iname;
+		char *val;
+		int simple;
+		enum Origin origin;
+		int exported;
+		int had;
+	} *sv;
+	size_t argc, i, j, k, nnames, start;
+
+	raw = splitargsraw(args, &argc);
+	if (argc < 3) {
+		freeargsraw(raw, argc);
+		snprintf(numbuf, sizeof(numbuf), "%zu", argc);
+		msg = cat3("insufficient number of arguments (", numbuf, ") to function 'let'");
+		dielikemake(ctx->cur_path, ctx->cur_line, msg, 0);
+		free(msg);
+		ctx->errors++;
+		return xstrdup("");
+	}
+	namestr = expandstr(ctx, raw[0]);
+	list = expandstr(ctx, raw[1]);
+	memset(&names, 0, sizeof(names));
+	splitwords(&names, namestr, strlen(namestr));
+	free(namestr);
+	nnames = names.n;
+	sv = xmalloc((nnames ? nnames : 1) * sizeof(*sv));
+	for (k = 0; k < nnames; k++) {
+		saved = findvar(ctx->env, names.v[k]);
+		sv[k].iname = intern(names.v[k]);
+		sv[k].had = saved != 0;
+		if (saved) {
+			sv[k].val = xstrdup(saved->val);
+			sv[k].simple = saved->simple;
+			sv[k].origin = saved->origin;
+			sv[k].exported = saved->exported;
+		} else {
+			sv[k].val = 0;
+			sv[k].simple = 0;
+			sv[k].origin = ORIGIN_FILE;
+			sv[k].exported = 0;
+		}
+	}
+	for (k = 0, i = 0; k < nnames; k++) {
+		while (list[i] && isspace((unsigned char)list[i]))
+			i++;
+		start = i;
+		if (k + 1 == nnames) {
+			value = xstrdup(list + start);
+		} else {
+			j = i;
+			while (list[j] && !isspace((unsigned char)list[j]))
+				j++;
+			value = xstrndup(list + start, j - start);
+			i = j;
+		}
+		envsetvar(ctx->env, names.v[k], value, 1, ORIGIN_AUTOMATIC, 0);
+	}
+	text = xstrdup(argc > 2 ? raw[2] : "");
+	for (i = 3; i < argc; i++) {
+		joined = cat3(text, ",", raw[i]);
+		free(text);
+		text = joined;
+	}
+	out = expandstr(ctx, text);
+	free(text);
+	for (k = nnames; k-- > 0;) {
+		if (sv[k].had) {
+			saved = findvar(ctx->env, names.v[k]);
+			free(saved->val);
+			saved->val = sv[k].val;
+			saved->simple = sv[k].simple;
+			saved->origin = sv[k].origin;
+			saved->exported = sv[k].exported;
+		} else {
+			envdelvar(ctx->env, sv[k].iname);
+		}
+	}
+	free(sv);
+	freestrs(&names);
+	free(list);
+	freeargsraw(raw, argc);
+	return out;
 }

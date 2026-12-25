@@ -1,0 +1,19 @@
+{
+  "case": "t001",
+  "category": "cmdexport",
+  "compare_output": true,
+  "description": "a command line variable reaches the environment of recipes, so a nested make sees it",
+  "details": "make puts a variable given on its command line in the environment of the recipes it runs; automake's recursion starts a plain make through the shell, so DESTDIR must arrive that way",
+  "env": {},
+  "expected_exit": 0,
+  "options": [
+    "DESTDIR=/z",
+    "all"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

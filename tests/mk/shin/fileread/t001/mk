@@ -1,0 +1,4 @@
+F = nosuch.txt
+$(info [$(file < $(F))])
+$(info [$(file < in.txt)])
+all: ; @true

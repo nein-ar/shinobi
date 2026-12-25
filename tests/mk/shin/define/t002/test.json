@@ -1,0 +1,16 @@
+{
+  "case": "t002",
+  "category": "define",
+  "compare_output": true,
+  "description": "a define value folds its continued lines into one space and has no final newline",
+  "details": "make reads a backslash newline in a define as one space and does not end the value with a newline, so an endef inside a recipe line keeps the line whole",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

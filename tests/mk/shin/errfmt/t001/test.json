@@ -1,0 +1,16 @@
+{
+  "case": "t001",
+  "category": "errfmt",
+  "compare_output": true,
+  "description": "a failure with a detail is printed with a colon before the detail when no file is named",
+  "details": "a function error raised while a recipe expands has no file and line yet, so the line starts with the program name. make also names Makefile and the line here, which shin does not know during recipe expansion yet.",
+  "env": {},
+  "expected_exit": 512,
+  "options": "all",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

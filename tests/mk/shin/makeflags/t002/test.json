@@ -1,0 +1,19 @@
+{
+  "case": "t002",
+  "category": "makeflags",
+  "compare_output": true,
+  "description": "MAKEFLAGS takes the long forms of -k and -j as the letter and the count",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": [
+    "--jobs=4",
+    "--keep-going"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

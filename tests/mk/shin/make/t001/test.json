@@ -1,0 +1,18 @@
+{
+  "case": "t001",
+  "category": "make",
+  "compare_output": true,
+  "description": "$(MAKE) takes the runner named in the environment and recipes see it",
+  "details": "a runner that is a script on PATH writes the graph and runs it; sub-makes call it through MAKE",
+  "env": {
+    "MAKE": "/x/runner"
+  },
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

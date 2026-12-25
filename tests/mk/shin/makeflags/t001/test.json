@@ -1,0 +1,20 @@
+{
+  "case": "t001",
+  "category": "makeflags",
+  "compare_output": true,
+  "description": "MAKEFLAGS lists the single letters, then the counts, then the long options",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": [
+    "-s",
+    "-j4",
+    "--no-print-directory"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

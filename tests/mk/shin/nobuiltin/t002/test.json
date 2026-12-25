@@ -1,0 +1,19 @@
+{
+  "case": "t002",
+  "category": "nobuiltin",
+  "compare_output": true,
+  "description": "-r drops the implicit rules, so a target with only a source has no rule",
+  "details": "",
+  "env": {},
+  "expected_exit": 512,
+  "options": [
+    "-r",
+    "all"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

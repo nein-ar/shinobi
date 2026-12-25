@@ -215,6 +215,106 @@ dumpgraph(const struct Graph *graph)
 	}
 }
 
+/* a long option with an optional =value: the name, alone or followed by =, is the match */
+static int
+longcount(const char *a, const char *name)
+{
+	size_t n;
+
+	n = strlen(name);
+	return strncmp(a, name, n) == 0 && (a[n] == 0 || a[n] == '=');
+}
+
+/* the options of make that shin takes. shin writes the graph and the runner runs it, so an option
+ * that changes only the run is kept in sg->flags and reaches the runner through MAKEFLAGS. -t, -q
+ * and -B need the runner's walk of the graph and are refused rather than ignored. returns 1 when
+ * argv[*i] was taken (a count as the next word is consumed too), 0 when it is not an option of
+ * this kind, -1 when it is refused. */
+static int
+stdoption(struct SubGraph *sg, int argc, char **argv, int *i)
+{
+	static const struct StdLong {
+		const char *name;
+		const char *flag;
+	} longs[] = {
+	    {"--silent", "-s"},
+	    {"--quiet", "-s"},
+	    {"--keep-going", "-k"},
+	    {"--ignore-errors", "-i"},
+	    {"--dry-run", "-n"},
+	    {"--just-print", "-n"},
+	    {"--recon", "-n"},
+	    {"--no-builtin-rules", "-r"},
+	    {"--no-builtin-variables", "-R"},
+	    {"--no-print-directory", "--no-print-directory"},
+	    {"--print-directory", "--print-directory"},
+	    {"--warn-undefined-variables", "--warn-undefined-variables"},
+	    {0, 0},
+	};
+	const char *a;
+	const char *val;
+	char *flag;
+	size_t k;
+
+	a = argv[*i];
+	for (k = 0; longs[k].name; k++) {
+		if (strcmp(a, longs[k].name) == 0) {
+			addstr(&sg->flags, longs[k].flag);
+			return 1;
+		}
+	}
+	if ((a[0] == '-' && (a[1] == 'j' || a[1] == 'l') && a[2] != '-') || longcount(a, "--jobs") ||
+	    longcount(a, "--load-average")) {
+		char letter[3];
+
+		if (a[1] == '-') {
+			letter[1] = a[2] == 'j' ? 'j' : 'l';
+			val = strchr(a, '=');
+			val = val ? val + 1 : "";
+		} else {
+			letter[1] = a[1];
+			val = a + 2;
+		}
+		letter[0] = '-';
+		letter[2] = 0;
+		if (!val[0] && *i + 1 < argc) {
+			const char *nx = argv[*i + 1];
+			size_t d;
+
+			for (d = 0; nx[d] >= '0' && nx[d] <= '9'; d++)
+				;
+			if (d > 0 && !nx[d]) {
+				val = nx;
+				(*i)++;
+			}
+		}
+		flag = cat3(letter, val, "");
+		addstr(&sg->flags, flag);
+		free(flag);
+		return 1;
+	}
+	if (a[0] == '-' && a[1] && a[1] != '-' && strspn(a + 1, "bikrRnsSwtqB") == strlen(a + 1)) {
+		if (strpbrk(a + 1, "tqB")) {
+			char *msg;
+
+			msg = cat3("option ", a, " is not taken by shin: the runner walks the graph");
+			dielikemake(0, 0, msg, 0);
+			free(msg);
+			return -1;
+		}
+		for (k = 1; a[k]; k++) {
+			char letter[3];
+
+			letter[0] = '-';
+			letter[1] = a[k];
+			letter[2] = 0;
+			addstr(&sg->flags, letter);
+		}
+		return 1;
+	}
+	return 0;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -240,6 +340,7 @@ main(int argc, char **argv)
 	struct Ast ast;
 	struct RuleSet rs;
 	struct SubGraph sg;
+	int got;
 
 	/* needed for test runner outputs to have accurate 'prog:' prefix */
 	pname = getenv("SHIN_PROGNAME");
@@ -335,6 +436,12 @@ main(int argc, char **argv)
 			path = argv[i];
 		} else if (strcmp(argv[i], "-e") == 0) {
 			env_override = 1;
+		} else if (argv[i][0] == '-' && (got = stdoption(&sg, argc, argv, &i)) != 0) {
+			if (got < 0) {
+				free(assigns);
+				free(goals);
+				return 2;
+			}
 		} else if (isvarassign(argv[i])) {
 			char **tmp;
 
@@ -412,7 +519,7 @@ main(int argc, char **argv)
 				}
 			}
 		}
-		if (eval(path, &ast, 0, env_override, mode, &rs) < 0) {
+		if (eval(path, &ast, 0, env_override, 0, 0, mode, &rs) < 0) {
 			free(assigns);
 			free(goals);
 			freeast(&ast);

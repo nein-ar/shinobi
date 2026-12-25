@@ -1,0 +1,19 @@
+{
+  "case": "t001",
+  "category": "nobuiltin",
+  "compare_output": true,
+  "description": "-R drops the default variables, and the environment is still read",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": [
+    "-R",
+    "all"
+  ],
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

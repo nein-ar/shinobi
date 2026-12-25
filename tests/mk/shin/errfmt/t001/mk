@@ -1,0 +1,1 @@
+all: ; @echo $(intcmp 12a,1)

@@ -210,7 +210,7 @@ evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
 	free(lhs);
 }
 
-/* a dropped variable is empty: ifdef, $(origin) and $(value) all read it as not there */
+/* a dropped variable is gone: ifdef, $(flavor), $(origin) and $(value) all read it as not there */
 static void
 evalundefine(struct EvalCtx *ctx, const struct ExportNode *exp)
 {
@@ -223,17 +223,13 @@ evalundefine(struct EvalCtx *ctx, const struct ExportNode *exp)
 		memset(&names, 0, sizeof(names));
 		s = expandstr(ctx, exp->names.v[i]);
 		splitwords(&names, s, strlen(s));
-		free(s);
-		for (j = 0; j < names.n; j++) {
-			struct Var *v = findvar(ctx->env, names.v[j]);
-
-			if (!v)
-				continue;
-			free(v->val);
-			v->val = xstrdup("");
-			v->simple = 1;
-			v->origin = ORIGIN_DEFAULT;
+		if (!names.n) {
+			dielikemake(ctx->cur_path, ctx->cur_line, "empty variable name", 0);
+			ctx->errors++;
 		}
+		free(s);
+		for (j = 0; j < names.n; j++)
+			envdelvar(ctx->env, names.v[j]);
 		freestrs(&names);
 	}
 }
@@ -790,7 +786,7 @@ evalsnippet(struct EvalCtx *ctx, const char *path, const char *src)
 }
 
 int
-eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, enum ShinMode mode, struct RuleSet *out)
+eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, int nobuiltinrules, int nobuiltinvars, enum ShinMode mode, struct RuleSet *out)
 {
 	struct Env env;
 	struct EvalCtx ctx;
@@ -798,9 +794,11 @@ eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envover
 
 	memset(out, 0, sizeof(*out));
 	out->envoverride = envoverride;
+	out->nobuiltinrules = nobuiltinrules;
+	out->nobuiltinvars = nobuiltinvars;
 	memset(&env, 0, sizeof(env));
 	memset(&ctx, 0, sizeof(ctx));
-	seedenv(&env, 0, out->envoverride, mode);
+	seedenv(&env, 0, out->envoverride, out->nobuiltinvars, mode);
 	ctx.env = &env;
 	ctx.out = out;
 	ctx.cur_path = path;

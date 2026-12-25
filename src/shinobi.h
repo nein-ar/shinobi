@@ -54,6 +54,7 @@ enum Origin {
 	ORIGIN_ENV_OVERRIDE,
 	ORIGIN_COMMAND,
 	ORIGIN_OVERRIDE,
+	ORIGIN_AUTOMATIC, /* bound by let, which origin reports as automatic */
 };
 
 enum CondKind {
@@ -207,6 +208,8 @@ struct RuleSet {
 	int oneshell;
 	int posix;
 	int envoverride;
+	int nobuiltinrules; /* -r: no implicit rules, no suffix list */
+	int nobuiltinvars; /* -R: no default variables, which implies -r */
 };
 
 struct Var {
@@ -282,7 +285,7 @@ struct SubGraph {
 int preproc(const char *path, struct Pre *pre, enum ShinMode mode);
 void freepre(struct Pre *pre);
 int buildast(const char *path, const struct Pre *pre, struct Ast *ast, enum ShinMode mode);
-int eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, enum ShinMode mode, struct RuleSet *out);
+int eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, int nobuiltinrules, int nobuiltinvars, enum ShinMode mode, struct RuleSet *out);
 int parse(const char *path, const char *src, struct Ast *ast, enum ShinMode mode);
 void freeast(struct Ast *ast);
 void freeruleset(struct RuleSet *ruleset);

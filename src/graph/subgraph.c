@@ -1,5 +1,6 @@
 #include "internal.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -753,6 +754,97 @@ callsfor(const struct SubGraph *sg, const struct SubGraph *child, const char *tn
 
 static int buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack);
 
+/* MAKEFLAGS as make writes it: the single letter options in one word, sorted with a lowercase
+ * letter before its capital, -R implying -r; then the job and load counts; then the long options.
+ * a project tests MAKEFLAGS for an option it was run with, so the words must be there. returns 0
+ * when the run has no such option. */
+static int
+letterbefore(int a, int b)
+{
+	int la, lb;
+
+	la = tolower((unsigned char)a);
+	lb = tolower((unsigned char)b);
+	if (la != lb)
+		return la < lb;
+	return islower((unsigned char)a) && !islower((unsigned char)b);
+}
+
+/* appends the words, each after a space, to a line that was built already */
+static void
+appendwords(char **line, const struct StrList *words)
+{
+	char *joined, *more;
+
+	if (!words->n)
+		return;
+	joined = joinstrs(words, " ");
+	more = cat3(*line, " ", joined);
+	free(*line);
+	free(joined);
+	*line = more;
+}
+
+static char *
+makeflagsline(const struct SubGraph *sg)
+{
+	struct StrList counts, longs;
+	char letters[sizeof("bikeRnrSsw")];
+	char *line;
+	size_t i, nletters, k;
+	int any;
+
+	memset(&counts, 0, sizeof(counts));
+	memset(&longs, 0, sizeof(longs));
+	nletters = 0;
+	any = 0;
+	for (i = 0; i < sg->flags.n; i++) {
+		const char *f;
+
+		f = sg->flags.v[i];
+		if (f[0] == '-' && (f[1] == 'j' || f[1] == 'l')) {
+			addstr(&counts, f);
+			any = 1;
+		} else if (strcmp(f, "--no-print-directory") == 0 || strcmp(f, "--print-directory") == 0 ||
+		           strcmp(f, "--warn-undefined-variables") == 0) {
+			addstr(&longs, f);
+			any = 1;
+		} else if (f[0] == '-' && f[1] && !f[2] && strchr("bikeRnrSsw", f[1])) {
+			for (k = 0; k < nletters && letters[k] != f[1]; k++)
+				;
+			if (k == nletters)
+				letters[nletters++] = f[1];
+			any = 1;
+		}
+	}
+	if (!any) {
+		freestrs(&counts);
+		freestrs(&longs);
+		return 0;
+	}
+	for (k = 0; k < nletters && letters[k] != 'R'; k++)
+		;
+	for (i = 0; i < nletters && letters[i] != 'r'; i++)
+		;
+	if (k < nletters && i == nletters)
+		letters[nletters++] = 'r';
+	for (i = 1; i < nletters; i++) {
+		char c;
+
+		c = letters[i];
+		for (k = i; k > 0 && letterbefore(c, letters[k - 1]); k--)
+			letters[k] = letters[k - 1];
+		letters[k] = c;
+	}
+	letters[nletters] = 0;
+	line = cat3("MAKEFLAGS := ", letters, "");
+	appendwords(&line, &counts);
+	appendwords(&line, &longs);
+	freestrs(&counts);
+	freestrs(&longs);
+	return line;
+}
+
 static int
 expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 {
@@ -973,7 +1065,10 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	int rc;
 	size_t i;
 	int envoverride;
-	size_t nenvassigns;
+	size_t nenvassigns, k, goalidx, flagidx;
+	int nobuiltinrules, nobuiltinvars;
+	char *makeflags;
+	int havepre;
 
 	memset(&ast, 0, sizeof(ast));
 	memset(&pre, 0, sizeof(pre));
@@ -1015,34 +1110,61 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 		}
 	}
 	nenvassigns = sg->envassigns.n;
-	if (sg->envassigns.n || sg->assigns.n) {
+	goalidx = flagidx = (size_t)-1;
+	makeflags = makeflagsline(sg);
+	havepre = sg->envassigns.n || sg->assigns.n || sg->goals.n || makeflags != 0;
+	if (havepre) {
 		char *assignsrc;
 		struct StrList allassigns;
 
 		memset(&allassigns, 0, sizeof(allassigns));
 		addwords(&allassigns, &sg->envassigns);
 		addwords(&allassigns, &sg->assigns);
+		if (sg->goals.n) {
+			char *goals = joinstrs(&sg->goals, " ");
+			char *line = cat3("MAKECMDGOALS := ", goals, "");
+
+			goalidx = allassigns.n;
+			addstr(&allassigns, line);
+			free(line);
+			free(goals);
+		}
+		if (makeflags) {
+			flagidx = allassigns.n;
+			addstr(&allassigns, makeflags);
+			free(makeflags);
+		}
 		assignsrc = appendassigns(xstrdup(""), &allassigns);
 		freestrs(&allassigns);
 		rc = parse("<command line>", assignsrc, &pre, sg->mode);
 		free(assignsrc);
 		if (rc < 0)
 			goto out;
-		for (i = 0; i < pre.n; i++) {
+		for (i = 0, k = 0; i < pre.n; i++) {
 			if (pre.v[i].kind != NODE_ASSIGN)
 				continue;
-			if (nenvassigns > 0) {
+			if (k == goalidx)
+				pre.v[i].data.assign.origin = ORIGIN_DEFAULT;
+			else if (k == flagidx)
+				pre.v[i].data.assign.origin = ORIGIN_DEFAULT;
+			else if (k < nenvassigns)
 				pre.v[i].data.assign.origin = envoverride ? ORIGIN_ENV_OVERRIDE : ORIGIN_ENV;
-				nenvassigns--;
-			} else {
+			else
 				pre.v[i].data.assign.origin = ORIGIN_COMMAND;
-			}
+			k++;
 		}
 	}
 	rc = parse(path, src, &ast, sg->mode);
 	if (rc < 0)
 		goto out;
-	rc = eval(path, &ast, sg->assigns.n || sg->envassigns.n ? &pre : 0, envoverride, sg->mode, &rs);
+	nobuiltinrules = nobuiltinvars = 0;
+	for (i = 0; i < sg->flags.n; i++) {
+		if (strcmp(sg->flags.v[i], "-r") == 0 || strcmp(sg->flags.v[i], "-R") == 0)
+			nobuiltinrules = 1;
+		if (strcmp(sg->flags.v[i], "-R") == 0)
+			nobuiltinvars = 1;
+	}
+	rc = eval(path, &ast, havepre ? &pre : 0, envoverride, nobuiltinrules, nobuiltinvars, sg->mode, &rs);
 	if (rc < 0)
 		goto out;
 	rc = buildgraph(&rs, sg->wanted ? &sg->goals : 0, &sg->graph, sg->mode);

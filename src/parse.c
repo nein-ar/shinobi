@@ -126,6 +126,21 @@ haskw(const char *s, const char *kw)
 	return s[n] == 0 || isspace((unsigned char)s[n]);
 }
 
+/* a keyword followed by an assignment operator names a variable, as make reads
+ * "undefine = x" and "export = x". the keyword has kwlen characters. */
+static int
+kwassign(const char *s, size_t kwlen)
+{
+	const char *p;
+
+	p = s + kwlen;
+	while (*p == ' ' || *p == '\t')
+		p++;
+	while (*p && strchr(":?+!", *p))
+		p++;
+	return *p == '=';
+}
+
 static int
 hasws(const char *s)
 {
@@ -460,7 +475,7 @@ refdepth(const char *s, size_t n)
 }
 
 static int
-readline(const char **src, int *lineno, struct PreLine *line, char recipeprefix)
+readline(const char **src, int *lineno, struct PreLine *line, char recipeprefix, int rawlines)
 {
 	const char *p, *start;
 	size_t cap, len, chunk;
@@ -513,7 +528,8 @@ readline(const char **src, int *lineno, struct PreLine *line, char recipeprefix)
 			buf[len] = 0;
 		}
 
-		if (!(comment_cont ? hascont(start, chunk) : hascont(buf, len)))
+		/* the lines of a define stay apart, parsedefine folds them into the value */
+		if (rawlines || !(comment_cont ? hascont(start, chunk) : hascont(buf, len)))
 			break;
 		/* a recipe keeps its backslash and newline, the shell reads them, and drops only the tab that
 		 * starts the next line */
@@ -645,7 +661,7 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 		pre->v = xrealloc(pre->v, (pre->n + 1) * sizeof(pre->v[0]));
 		pre->v[pre->n++] = line;
 	}
-	while (readline(&p, &lineno, &line, targets->recipeprefix)) {
+	while (readline(&p, &lineno, &line, targets->recipeprefix, defdepth > 0)) {
 		line.path = xstrdup(path);
 		if (!line.isrecipe) {
 			char *trim, *incarg;
@@ -1091,6 +1107,38 @@ branchrule(struct NodeList *out, const struct Node *src, const struct PreLine *l
 	return &out->v[out->n - 1];
 }
 
+/* a define is one value, so a line ending in an odd number of backslashes joins the next line:
+ * the blanks before the backslash, the backslash, the newline and the blanks after it become one
+ * space, as make reads it. an escaped backslash does not join. returns the new length. */
+static size_t
+foldbody(char *s, size_t n)
+{
+	size_t i, w;
+
+	for (i = 0, w = 0; i < n; i++) {
+		size_t bs;
+
+		if (s[i] != '\n') {
+			s[w++] = s[i];
+			continue;
+		}
+		bs = 0;
+		while (w > bs && s[w - 1 - bs] == '\\')
+			bs++;
+		if (bs % 2 == 0) {
+			s[w++] = '\n';
+			continue;
+		}
+		w--;
+		while (w > 0 && (s[w - 1] == ' ' || s[w - 1] == '\t'))
+			w--;
+		s[w++] = ' ';
+		while (i + 1 < n && (s[i + 1] == ' ' || s[i + 1] == '\t'))
+			i++;
+	}
+	return w;
+}
+
 static int
 parsedefine(const struct Pre *pre, size_t *i, struct Node *out)
 {
@@ -1136,6 +1184,10 @@ parsedefine(const struct Pre *pre, size_t *i, struct Node *out)
 			if (depth == 0) {
 				out->loc.line1 = cur->line1;
 				(*i)++;
+				bodylen = foldbody(body, bodylen);
+				/* the value has no newline after its last line, the endef does not add one */
+				if (bodylen > 0 && body[bodylen - 1] == '\n')
+					bodylen--;
 				out->data.assign.rhs = astdup(body, bodylen);
 				free(body);
 				return 0;
@@ -1180,7 +1232,7 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 	is_override = 0;
 	is_export = 0;
 	is_unexport = 0;
-	if (haskw(trim, "override")) {
+	if (haskw(trim, "override") && !kwassign(trim, 8)) {
 		char *rest;
 
 		rest = trimdup(trim + 8, strlen(trim + 8));
@@ -1188,7 +1240,7 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 		trim = rest;
 		is_override = 1;
 	}
-	if (haskw(trim, "export")) {
+	if (haskw(trim, "export") && !kwassign(trim, 6)) {
 		char *rest;
 
 		rest = trimdup(trim + 6, strlen(trim + 6));
@@ -1196,7 +1248,7 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 		trim = rest;
 		is_export = 1;
 	}
-	if (haskw(trim, "unexport")) {
+	if (haskw(trim, "unexport") && !kwassign(trim, 8)) {
 		char *rest;
 
 		rest = trimdup(trim + 8, strlen(trim + 8));
@@ -1250,7 +1302,7 @@ parseline(const struct PreLine *line, const struct SpecialTargets *targets, enum
 		free(trim);
 		return state;
 	}
-	if (haskw(trim, "undefine")) {
+	if (haskw(trim, "undefine") && !kwassign(trim, 8)) {
 		char *rest;
 
 		rest = trimdup(trim + 8, strlen(trim + 8));

@@ -126,9 +126,6 @@ while [ "$#" -gt 0 ]; do
 		lie
 		exit 0
 		;;
-	-s)
-		shift
-		;;
 	-f)
 		makefile=$2
 		makefile_set=1
@@ -151,8 +148,17 @@ while [ "$#" -gt 0 ]; do
 		jobs=${1#-j}
 		shift
 		;;
-	-n)
-		dryrun=1
+	-[sikrRSwn]|-[sikrRSwn][sikrRSwn]*)
+		letters=${1#-}
+		while [ -n "$letters" ]; do
+			letter=${letters%"${letters#?}"}
+			letters=${letters#?}
+			pass_flags=${pass_flags}${pass_flags:+'
+'}-$letter
+			if [ "$letter" = n ]; then
+				dryrun=1
+			fi
+		done
 		shift
 		;;
 	-e)
@@ -160,7 +166,25 @@ while [ "$#" -gt 0 ]; do
 '}$1
 		shift
 		;;
-	--no-print-directory|--warn-undefined-variables|-r|-R|-k|-B|-i|-q|-t)
+	--no-print-directory|--print-directory|--warn-undefined-variables|--silent|--quiet|--keep-going|--ignore-errors|--no-builtin-rules|--no-builtin-variables)
+		pass_flags=${pass_flags}${pass_flags:+'
+'}$1
+		shift
+		;;
+	--dry-run|--just-print|--recon)
+		dryrun=1
+		pass_flags=${pass_flags}${pass_flags:+'
+'}$1
+		shift
+		;;
+	--jobs=*)
+		jobs=${1#--jobs=}
+		shift
+		;;
+	--jobs)
+		shift
+		;;
+	-B|-q|-t)
 		shift
 		;;
 	--)
@@ -220,6 +244,10 @@ if [ "$makefile_set" -eq 1 ]; then
 	set -- "$shin_bin" -f "$makefile"
 else
 	set -- "$shin_bin"
+fi
+if [ -n "$jobs" ]; then
+	pass_flags=${pass_flags}${pass_flags:+'
+'}-j$jobs
 fi
 if [ -n "$pass_flags" ]; then
 	oldifs=$IFS

@@ -445,7 +445,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	gs.graph = graph;
 	gs.phony = &ruleset->phony;
 	gs.defaultrule = &ruleset->defaultrule;
-	seedenv(&gs.env, ruleset->posix, ruleset->envoverride, mode);
+	seedenv(&gs.env, ruleset->posix, ruleset->envoverride, ruleset->nobuiltinvars, mode);
 	for (i = 0; i < ruleset->unexports.n; i++) {
 		struct Var *uv;
 
@@ -461,7 +461,8 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	graph->secondary = ruleset->secondary;
 	graph->oneshell = ruleset->oneshell;
 	ctx.mode = mode;
-	imprules(&gs.sufs, mode);
+	if (!ruleset->nobuiltinrules)
+		imprules(&gs.sufs, mode);
 
 	for (i = 0; i < ruleset->nvars; i++)
 		evalassign(&ctx, &ruleset->vars[i]);
@@ -539,7 +540,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	} else {
 		addvpaths(&gs.patterns, &ruleset->vpaths);
 	}
-	if (imppatrules(&gs.patterns, gs.mode) < 0) {
+	if (!ruleset->nobuiltinrules && imppatrules(&gs.patterns, gs.mode) < 0) {
 		free(gs.tas);
 		freepatrule(&gs.patterns);
 		freesufrules(&gs.sufs);

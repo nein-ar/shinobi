@@ -193,10 +193,16 @@ loadimppatrules(struct PatRules *rules, const char *src)
 }
 
 void
-seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
+seedenv(struct Env *env, int isposix, int envoverride, int nobuiltinvars, enum ShinMode mode)
 {
 	char *cwd;
 	size_t i;
+	static const struct DefaultVar makeinternal[] = {
+		{"MAKE", "make"},
+		{"SHELL", SHELL_DEFAULT},
+		{".SHELLFLAGS", SHELLFLAGS_DEFAULT},
+		{0, 0},
+	};
 	static const struct DefaultVar posix[] = {
 		{"AR", "ar"},
 		{"ARFLAGS", "-rv"},
@@ -214,7 +220,6 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 		{0, 0},
 	};
 	static const struct DefaultVar posix2008[] = {
-		{"MAKE", "make"},
 		{"CC", "c99"},
 		{"FC", "fort77"},
 		{"FFLAGS", "-O1"},
@@ -271,9 +276,6 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 		{"SCCSGETFLAGS", "-s"},
 		{"YACC", "yacc"},
 		{"YFLAGS", ""},
-		{"SHELL", SHELL_DEFAULT},
-		{".SHELLFLAGS", SHELLFLAGS_DEFAULT},
-		{"MAKE", "make"},
 		/* we claim to be the latest version of make. the name MAKE_VERSION rather than
 		 * a tool prefixed one is kept so a bsd make can add a similar one */
 		{"MAKE_VERSION", "4.4.1"},
@@ -281,7 +283,11 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 		{0, 0},
 	};
 
-	if (mode == MODE_POSIX_2024) {
+	/* make itself defines these, so -R keeps them, as the reference make does */
+	seeddefaults(env, makeinternal);
+	if (nobuiltinvars) {
+		/* -R drops the other default variables, the environment is still imported below */
+	} else if (mode == MODE_POSIX_2024) {
 		seeddefaults(env, posix);
 		seeddefaults(env, posix2024);
 	} else if (mode == MODE_POSIX_2008) {
@@ -296,6 +302,8 @@ seedenv(struct Env *env, int isposix, int envoverride, enum ShinMode mode)
 			seeddefaults(env, posix);
 			seeddefaults(env, posix2008);
 		}
+	}
+	if (mode != MODE_POSIX_2024 && mode != MODE_POSIX_2008) {
 		cwd = getcwddup();
 		/*TODO: do this properly, this only expands at evaluation time,
 		 * unsure about behaviour under directory change condition or
