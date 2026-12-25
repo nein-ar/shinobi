@@ -320,6 +320,14 @@ joinscript(const struct Graph *graph, const struct Target *t)
 	freestrs(&lines);
 	script = shellscript(graph, joined);
 	free(joined);
+	/* only the dash of the first line counts for the whole script, as the reference make has it: ninja
+	 * has no per-edge ignore, so the status of the script is discarded here */
+	if (t->recipes.n > 0 && t->recipes.v[0].ignore) {
+		char *kept = cat3(script, " || true", "");
+
+		free(script);
+		script = kept;
+	}
 	return script;
 }
 

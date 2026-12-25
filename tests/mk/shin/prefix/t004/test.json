@@ -1,0 +1,17 @@
+{
+  "case": "t004",
+  "category": "prefix",
+  "compare_output": true,
+  "description": "a dash on the first line of a oneshell recipe ignores the failure of the whole script",
+  "details": "the reference make exits 0 here and the first line has run",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60,
+  "command": "printf '.ONESHELL:\\nall:\\n\\t-echo a > got.txt\\n\\tfalse\\n' > Makefile && make >/dev/null 2>&1; echo rc=$?; cat got.txt"
+}

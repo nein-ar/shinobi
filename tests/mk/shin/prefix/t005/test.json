@@ -1,0 +1,17 @@
+{
+  "case": "t005",
+  "category": "prefix",
+  "compare_output": true,
+  "description": "a dash on a later oneshell line is removed and does not hide the failure of the last line",
+  "details": "the reference make exits 2 here and the first line has run",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60,
+  "command": "printf '.ONESHELL:\\nall:\\n\\techo a > got.txt\\n\\t-false\\n\\tfalse\\n' > Makefile && make >/dev/null 2>&1; echo rc=$?; cat got.txt"
+}
