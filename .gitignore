@@ -6,3 +6,4 @@ tests/runner/testhelper
 tests/work
 .ninja_log
 .ninja_deps
+/shin
