@@ -1,0 +1,16 @@
+{
+  "case": "t001",
+  "category": "linecont",
+  "compare_output": true,
+  "description": "a recipe whose second continued line is as long as the first does not write past its buffer",
+  "details": "the two continued lines fill the buffer of the recipe exactly, which glibc aborts on and musl crashes on",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

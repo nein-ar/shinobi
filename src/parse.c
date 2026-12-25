@@ -519,8 +519,9 @@ readline(const char **src, int *lineno, struct PreLine *line, char recipeprefix,
 			comment_cont = 1;
 
 		if (!(comment_cont && !first)) {
-			if (len + chunk + 1 > cap) {
-				cap = (len + chunk + 1) * 2;
+			/* room for the chunk, the newline a recipe keeps after it, and the nul after that */
+			if (len + chunk + 2 > cap) {
+				cap = (len + chunk + 2) * 2;
 				buf = xrealloc(buf, cap);
 			}
 			memcpy(buf + len, start, chunk);
