@@ -91,7 +91,24 @@ fi
 
 MAKE=$make_name
 export MAKE
-MAKEFLAGS=$("$shin" --print-makeflags "$@") || die "$shin could not read the options"
+# a sub-make started by $(MAKE) inherits the letters of the MAKEFLAGS it was given, as make does;
+# only the letters shin takes are passed on
+inherited=${MAKEFLAGS-}
+case $inherited in
+''|-*) inherited= ;;
+*) inherited=${inherited%% *} ;;
+esac
+inherit_opts=
+while [ -n "$inherited" ]; do
+	c=${inherited%"${inherited#?}"}
+	inherited=${inherited#?}
+	case $c in
+	s|k|n|i|r|R|S|w) inherit_opts="$inherit_opts -$c" ;;
+	esac
+done
+set -f
+MAKEFLAGS=$("$shin" --print-makeflags $inherit_opts "$@") || die "$shin could not read the options"
+set +f
 export MAKEFLAGS
 
 # the first word of MAKEFLAGS holds the letters, and the -jN word the jobs

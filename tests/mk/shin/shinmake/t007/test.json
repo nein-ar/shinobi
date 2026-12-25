@@ -1,0 +1,17 @@
+{
+  "case": "t007",
+  "category": "shinmake",
+  "command": "printf 'all:\\n\\t@$(MAKE) --no-print-directory -f sub.mk\\n' > Makefile && printf 'goal:\\n\\t@echo hello\\n' > sub.mk && shinmake -s all 2>&1; echo rc=$?",
+  "compare_output": true,
+  "description": "-s reaches a sub-make through MAKEFLAGS, so its ninja status lines stay hidden too",
+  "details": "the reference make prints only the output of the sub-make's recipe",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}
