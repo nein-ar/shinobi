@@ -1,0 +1,17 @@
+{
+  "case": "t006",
+  "category": "shinmake",
+  "command": "printf 'goal:\\n\\t@echo hello\\n' > Makefile && shinmake -n goal 2>&1; echo rc=$?",
+  "compare_output": true,
+  "description": "-n prints the commands alone, without ninja's status prefix",
+  "details": "the reference make prints the command of the recipe, not its output",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

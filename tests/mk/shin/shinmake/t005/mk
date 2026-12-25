@@ -1,0 +1,2 @@
+goal:
+	@echo hello

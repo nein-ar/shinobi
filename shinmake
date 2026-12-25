@@ -126,7 +126,17 @@ esac
 
 goals=$("$shin" --print-goals "$@") || die "$shin could not read the goals"
 
-passes_until_done "" "$@" || exit 2
+# make -s hides ninja's status lines. only ninja takes --quiet, samu does not: the probe keeps the lines there
+quiet=
+case $letters in
+*s*)
+	if "$ninja" --quiet --version >/dev/null 2>&1; then
+		quiet=--quiet
+	fi
+	;;
+esac
+
+passes_until_done "$quiet" "$@" || exit 2
 
 
 set --
@@ -138,6 +148,9 @@ if [ -n "$keep" ]; then
 fi
 if [ -n "$dryrun" ]; then
 	set -- "$@" -n -v
+	# make -n prints the commands alone, without ninja's status prefix
+	NINJA_STATUS=
+	export NINJA_STATUS
 fi
 oldifs=$IFS
 IFS='
@@ -148,4 +161,4 @@ for goal in $goals; do
 done
 set +f
 IFS=$oldifs
-exec "$ninja" "$@"
+exec "$ninja" $quiet "$@"
