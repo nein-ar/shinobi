@@ -11,6 +11,7 @@
 .Op Fl M Ar posix2024 | posix2008 | gnu
 .Op Fl C Ar dir
 .Op Fl f Ar file
+.Op Fl Fl print-makeflags | Fl Fl print-goals
 .Op Ar VAR=value ...
 .Op Ar target ...
 .Sh DESCRIPTION
@@ -56,7 +57,20 @@ or
 .Ar makefile .
 .It Fl e
 Override environment variables when expanding makefile variables.
+.It Fl Fl print-makeflags
+Print the value
+.Ev MAKEFLAGS
+takes for the options given, and exit.
+A sub-make reads its options from that variable.
+.It Fl Fl print-goals
+Print the goals given on the command line, one per line, and exit.
 .El
+.Pp
+.Fl C
+and
+.Fl f
+take their argument as the next word or attached to the option, as in
+.Fl fFILE .
 .Pp
 Variable assignments of the form
 .Ar VAR=value
@@ -67,6 +81,62 @@ arguments specifies the goals to build; if none are specified, the default
 goal from the makefile is used. even when a goal is specified, the entire build graph
 is still processed, not just the target goal. if using the ninja generator, the target goal 
 will not be the default target in the generated file, and will have it's original name.
+.Sh EXIT STATUS
+.Nm
+exits with 0 when
+.Pa build.ninja
+is written, and with 2 on an error.
+It exits with 3 when an included makefile is missing and a rule makes it.
+The file is then listed in
+.Pa build.pending
+as
+.Ar required
+or
+.Ar optional
+followed by its path, one per line; the caller makes each one, and runs
+.Nm
+again so that the makefile is read.
+An optional include that cannot be made is left out without an error, as
+make leaves it out.
+.Pp
+Included makefiles that are phony targets, or that have a double colon rule,
+are not remade.
+.Sh SHINMAKE
+.Nm shinmake
+is the program that runs
+.Nm
+and ninja together, and is installed beside it.
+It takes the options and goals of make, and passes them on.
+It runs
+.Nm
+with
+.Fl Fl print-makeflags
+and
+.Fl Fl print-goals
+to read the flags, jobs and goals it needs, makes the included files as
+described above, and then runs ninja on
+.Pa build.ninja
+with the goals.
+It uses the environment variables
+.Ev SHIN
+(default
+.Ar shin )
+and
+.Ev NINJA
+(default
+.Ar ninja )
+for the two programs, and sets
+.Ev MAKE
+to the name it was run by, so that sub-makes call it.
+.Ev SHINMAKE_PASSES
+bounds how many times
+.Nm
+is run for a chain of includes (default 10).
+The option
+.Fl Fl generate
+writes
+.Pa build.ninja
+and makes the included files, without running ninja on the goals.
 .Sh SEE ALSO
 .Xr make 1 ,
 .Xr samu 1
@@ -74,6 +144,6 @@ will not be the default target in the generated file, and will have it's origina
 The makefile format parsed by
 .Nm
 aims to follow the most up to date POSIX make specification (IEEE Std 1003.1-2024) 
-with extensions and changes from GNU make. when in posix2008 mode, it aims to strictly
+with extensions and changes from the reference make. when in posix2008 mode, it aims to strictly
 comply with IEEE Std 1003.1-2008, without any extensions. when in posix2024 mode, it 
 aims to strictly comply with IEEE Std 1003.1-2024, without any extensions.
