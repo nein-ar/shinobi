@@ -262,7 +262,9 @@ joinrecipes(const struct Graph *graph, const struct Target *t)
 		} else {
 			char *normalized = normalizebody(raw);
 
-			if (wrap) {
+			/* an ignored line gets its own shell: an exit, a comment or a trailing separator
+			 * in it would otherwise reach the group around it */
+			if (wrap || t->recipes.v[i].ignore) {
 				char *quoted = shellquote(normalized);
 
 				body = cat3(spec, " ", quoted);
@@ -271,6 +273,13 @@ joinrecipes(const struct Graph *graph, const struct Target *t)
 			} else {
 				body = normalized;
 			}
+		}
+		if (t->recipes.v[i].ignore) {
+			/* the status is dropped inside the group, so a failure of an earlier line still ends the chain */
+			char *kept = cat3("{ ", body, " || true; }");
+
+			free(body);
+			body = kept;
 		}
 		bodies.v = xrealloc(bodies.v, (bodies.n + 1) * sizeof(bodies.v[0]));
 		bodies.v[bodies.n++] = body;

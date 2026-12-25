@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "prefix",
+  "compare_output": true,
+  "description": "a recipe line with - ignores its failure and the next line runs",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60,
+  "command": "printf 'all:\\n\\t-false\\n\\t@echo after\\n' > Makefile && make 2>/dev/null"
+}
