@@ -1,0 +1,17 @@
+{
+  "case": "t003",
+  "category": "envshare",
+  "compare_output": true,
+  "description": "a target-specific variable reaches its many prerequisites in bounded memory",
+  "details": "a copy of the whole env per prerequisite ran out of memory on a large tree; the prerequisites see the inherited value",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 120,
+  "command": "{ i=0; while [ $i -lt 400 ]; do echo \"VAR$i = value$i\"; i=$((i+1)); done; printf 'obj.o: special = inherited\\nobj.o: dep.h'; i=0; while [ $i -lt 6000 ]; do printf ' h%d.h' $i; i=$((i+1)); done; printf '\\n\\t@echo obj=$(special)\\ndep.h: ; @echo dep=$(special)\\n%%.h: ; @:\\n'; } > Makefile && (ulimit -v 262144; make -s -j1 > got.txt 2>&1); echo rc=$?; cat got.txt"
+}

@@ -859,18 +859,80 @@ freeenv(struct Env *env)
 	env->cap_varindex = 0;
 }
 
+static void
+copyvarto(struct Env *dst, const struct Var *v)
+{
+	struct Var *d;
+
+	envsetvar(dst, v->name, xstrdup(v->val), v->simple, v->origin, v->exported);
+	d = findvar(dst, v->name);
+	d->unexported = v->unexported;
+	d->private = v->private;
+	d->privsimple = v->privsimple;
+	d->privval = v->privval ? xstrdup(v->privval) : 0;
+}
+
 void
 copyenv(struct Env *dst, const struct Env *src)
 {
 	size_t i;
 
 	memset(dst, 0, sizeof(*dst));
-	for (i = 0; i < src->n; i++) {
-		const struct Var *v = &src->v[i];
-		struct Var *d;
+	for (i = 0; i < src->n; i++)
+		copyvarto(dst, &src->v[i]);
+}
 
-		envsetvar(dst, v->name, xstrdup(v->val), v->simple, v->origin, v->exported);
-		d = findvar(dst, v->name);
+static int
+samevar(const struct Var *a, const struct Var *b)
+{
+	if (a->name != b->name || strcmp(a->val, b->val) != 0 || a->simple != b->simple ||
+	    a->origin != b->origin || a->exported != b->exported || a->unexported != b->unexported ||
+	    a->private != b->private || a->privsimple != b->privsimple)
+		return 0;
+	if (!a->privval || !b->privval)
+		return a->privval == b->privval;
+	return strcmp(a->privval, b->privval) == 0;
+}
+
+/* a target keeps only the variables that differ from the global env, the rest it shares with
+ * the graph: a copy of the whole env per prerequisite is what ran out of memory on large trees */
+void
+envdelta(struct Env *delta, struct Env *global, const struct Env *full)
+{
+	size_t i;
+
+	memset(delta, 0, sizeof(*delta));
+	for (i = 0; i < full->n; i++) {
+		const struct Var *v = &full->v[i];
+		const struct Var *g = findvar(global, v->name);
+
+		if (g && samevar(g, v))
+			continue;
+		copyvarto(delta, v);
+	}
+}
+
+/* the env a target sees: the global env with the delta of the target over it */
+void
+envmerge(struct Env *dst, const struct Env *global, const struct Env *delta)
+{
+	size_t i;
+
+	copyenv(dst, global);
+	for (i = 0; i < delta->n; i++) {
+		const struct Var *v = &delta->v[i];
+		struct Var *d = findvar(dst, v->name);
+
+		if (!d) {
+			copyvarto(dst, v);
+			continue;
+		}
+		free(d->val);
+		free(d->privval);
+		d->val = xstrdup(v->val);
+		d->simple = v->simple;
+		d->origin = v->origin;
+		d->exported = v->exported;
 		d->unexported = v->unexported;
 		d->private = v->private;
 		d->privsimple = v->privsimple;

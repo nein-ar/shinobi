@@ -387,7 +387,7 @@ patruleviable(const struct PatRules *rules, const struct PatRule *rule, const st
 }
 
 int
-instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct EvalCtx *ctx, int allow_builtin)
+instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct EvalCtx *ctx, struct Env *global, int allow_builtin)
 {
 	size_t i, j;
 	int chain;
@@ -458,7 +458,7 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 			t->recipes.n++;
 		}
 		freeenv(&t->env);
-		copyenv(&t->env, ctx->env);
+		envdelta(&t->env, global, ctx->env);
 		free(stem);
 		return 1;
 	}

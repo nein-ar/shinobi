@@ -110,7 +110,9 @@ void evalerr(struct EvalCtx *ctx, const char *msg, const char *detail);
 void seedenv(struct Env *env, int posix, int envoverride, int nobuiltinvars, enum ShinMode mode);
 void freeenv(struct Env *env);
 void copyenv(struct Env *dst, const struct Env *src);
-const struct Env *graphtargetenv(const struct Graph *graph, const struct Target *t);
+void envdelta(struct Env *delta, struct Env *global, const struct Env *full);
+void envmerge(struct Env *dst, const struct Env *global, const struct Env *delta);
+const struct Env *graphtargetenv(const struct Graph *graph, const struct Target *t, struct Env *buf);
 void evalassign(struct EvalCtx *ctx, const struct AssignNode *in);
 
 char *fnwildcard(const char *patterns);

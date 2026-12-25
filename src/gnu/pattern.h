@@ -32,7 +32,7 @@ char *patapplystem(const char *s, const char *stem);
 char *patexpandstem(const char *s, const char *stem);
 void collectpat(struct PatRules *rules, const struct RuleNode *rule, int builtin);
 void collectsufpat(struct PatRules *rules, const struct RuleNode *rule);
-int instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct EvalCtx *ctx, int allow_builtin);
+int instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Target *t, struct EvalCtx *ctx, struct Env *global, int allow_builtin);
 void freepatrule(struct PatRules *rules);
 void addvpaths(struct PatRules *rules, const struct StrList *directives);
 /* name as it is found through vpath, else name itself; the result is the caller's */

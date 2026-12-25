@@ -335,10 +335,15 @@ static char *
 rulecmd(const struct Graph *graph, const struct Target *t)
 {
 	char *cmd, *env, *unset, *full, *escaped;
+	const struct Env *vars;
+	struct Env merged;
 
 	cmd = graph->oneshell ? joinscript(graph, t) : joinrecipes(graph, t);
-	env = exportenv(graphtargetenv(graph, t));
-	unset = unsetenv_cmds(graphtargetenv(graph, t));
+	memset(&merged, 0, sizeof(merged));
+	vars = graphtargetenv(graph, t, &merged);
+	env = exportenv(vars);
+	unset = unsetenv_cmds(vars);
+	freeenv(&merged);
 	full = cat3(unset, env, cmd);
 	escaped = escapeninja(full, 0);
 	free(full);

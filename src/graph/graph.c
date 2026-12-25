@@ -146,31 +146,11 @@ targetenv(struct GraphState *gs, struct EvalCtx *ctx, const struct Env *base, co
 	applytassigns(gs, ctx, name);
 }
 
-/* a target keeps a copy of the env only where it differs from the global one: a copy per target was
- * gigabytes for a large tree, and an empty env means the global one */
-static int
-sameenv(const struct Env *a, const struct Env *b)
-{
-	size_t i;
-
-	if (a->n != b->n)
-		return 0;
-	for (i = 0; i < a->n; i++) {
-		const struct Var *x = &a->v[i], *y = &b->v[i];
-
-		if (x->name != y->name || strcmp(x->val, y->val) != 0 || x->simple != y->simple ||
-		    x->origin != y->origin || x->exported != y->exported || x->unexported != y->unexported)
-			return 0;
-	}
-	return 1;
-}
-
 static void
-settargetenv(const struct Env *global, struct Target *t, const struct Env *env)
+settargetenv(struct Env *global, struct Target *t, const struct Env *env)
 {
 	freeenv(&t->env);
-	if (!sameenv(env, global))
-		copyenv(&t->env, env);
+	envdelta(&t->env, global, env);
 }
 
 /* blanks and the backslash newlines a recipe line may start with, before its prefix characters */
@@ -203,10 +183,14 @@ envexpanded(struct Env *env, const char *name, enum ShinMode mode)
 	return expandstr(&ctx, v->val);
 }
 
+/* buf holds the merged env when the target has its own variables; the caller frees it */
 const struct Env *
-graphtargetenv(const struct Graph *graph, const struct Target *t)
+graphtargetenv(const struct Graph *graph, const struct Target *t, struct Env *buf)
 {
-	return t->env.n ? &t->env : &graph->env;
+	if (!t->env.n)
+		return &graph->env;
+	envmerge(buf, &graph->env, &t->env);
+	return buf;
 }
 
 /* dont apply target assigns twice */
@@ -214,7 +198,7 @@ static void
 ownenv(struct GraphState *gs, struct EvalCtx *ctx, const struct Target *t)
 {
 	if (t->env.n)
-		copyenv(ctx->env, &t->env);
+		envmerge(ctx->env, &gs->env, &t->env);
 	else
 		targetenv(gs, ctx, 0, t->name);
 }
@@ -427,7 +411,7 @@ addtassign(struct GraphState *gs, const struct AssignNode *assign)
 }
 
 static void
-instdefaultrule(const struct GraphState *gs, struct Target *t, struct EvalCtx *ctx)
+instdefaultrule(struct GraphState *gs, struct Target *t, struct EvalCtx *ctx)
 {
 	if (!gs->defaultrule || gs->defaultrule->n == 0 || t->defined || t->phony || t->recipes.n > 0)
 		return;
@@ -469,7 +453,7 @@ inheritenv(struct GraphState *gs, struct Graph *graph, char *seen, const struct 
 		for (j = 0; j < lists[i]->n; j++) {
 			struct Target *p;
 			struct EvalCtx pctx;
-			struct Env penv;
+			struct Env penv, full;
 
 			p = findtarget(graph, lists[i]->v[j]);
 			if (!p || seen[p - graph->v])
@@ -477,10 +461,14 @@ inheritenv(struct GraphState *gs, struct Graph *graph, char *seen, const struct 
 			seen[p - graph->v] = 1;
 			memset(&penv, 0, sizeof(penv));
 			memset(&pctx, 0, sizeof(pctx));
+			memset(&full, 0, sizeof(full));
 			pctx.env = &penv;
-			targetenv(gs, &pctx, &t->env, p->name);
+			if (t->env.n)
+				envmerge(&full, &gs->env, &t->env);
+			targetenv(gs, &pctx, t->env.n ? &full : 0, p->name);
 			settargetenv(&gs->env, p, pctx.env);
 			freeenv(&penv);
+			freeenv(&full);
 			inheritenv(gs, graph, seen, p);
 		}
 	}
@@ -663,15 +651,15 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 				 * while allowing builtins such as %: %.o to beat the built-in .c
 				 * link rule when we are interpreting a GNU makefile which matches what gmake does. */
 				if (gs.mode == MODE_GNU)
-					instpatrule(&gs.patterns, graph, t, &targetctx, 0);
+					instpatrule(&gs.patterns, graph, t, &targetctx, &gs.env, 0);
 				matched = t->recipes.n > 0;
 				if (!matched) {
-					instsufrule(&gs.sufs, graph, t, &targetctx, 0);
+					instsufrule(&gs.sufs, graph, t, &targetctx, &gs.env, 0);
 					if (gs.mode == MODE_GNU && t->recipes.n == 0) {
-						instpatrule(&gs.patterns, graph, t, &targetctx, 1);
+						instpatrule(&gs.patterns, graph, t, &targetctx, &gs.env, 1);
 					}
 					if (t->recipes.n == 0)
-						instsufrule(&gs.sufs, graph, t, &targetctx, 1);
+						instsufrule(&gs.sufs, graph, t, &targetctx, &gs.env, 1);
 					if (t->recipes.n == 0)
 						instdefaultrule(&gs, t, &targetctx);
 				}
@@ -704,14 +692,19 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 					{
 						struct Env penv;
 						struct EvalCtx pctx;
+						struct Env full;
 
 						memset(&penv, 0, sizeof(penv));
 						memset(&pctx, 0, sizeof(pctx));
+						memset(&full, 0, sizeof(full));
 						pctx.env = &penv;
 						pctx.mode = gs.mode;
-						targetenv(&gs, &pctx, t->env.n ? &t->env : 0, nt->name);
+						if (t->env.n)
+							envmerge(&full, &gs.env, &t->env);
+						targetenv(&gs, &pctx, t->env.n ? &full : 0, nt->name);
 						settargetenv(&gs.env, nt, pctx.env);
 						freeenv(&penv);
+						freeenv(&full);
 					}
 				}
 			}
@@ -791,7 +784,6 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 		struct StrList side_effects;
 		struct RecipeList new_recipes;
 		struct Env tenv;
-		int tenv_used;
 
 		if (!t->env.n && t->recipes.n == 0) {
 			freeenv(&t->env);
@@ -800,14 +792,8 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 		memset(&ctx, 0, sizeof(ctx));
 		memset(&side_effects, 0, sizeof(side_effects));
 		memset(&new_recipes, 0, sizeof(new_recipes));
-		memset(&tenv, 0, sizeof(tenv));
-		tenv_used = !t->env.n;
-		if (tenv_used) {
-			copyenv(&tenv, &graph->env);
-			ctx.env = &tenv;
-		} else {
-			ctx.env = &t->env;
-		}
+		envmerge(&tenv, &graph->env, &t->env);
+		ctx.env = &tenv;
 		ctx.quiet = !t->wanted;
 		ctx.mode = mode;
 		ctx.auto_target = t->name;
@@ -907,10 +893,8 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 		freestrs(&side_effects);
 		freerecipes(&t->recipes);
 		t->recipes = new_recipes;
-		if (tenv_used) {
-			settargetenv(&graph->env, t, &tenv);
-			freeenv(&tenv);
-		}
+		settargetenv(&graph->env, t, &tenv);
+		freeenv(&tenv);
 		if (t->wanted)
 			errors += ctx.errors;
 	}

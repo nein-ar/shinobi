@@ -918,11 +918,13 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			{
 				size_t ei;
 
-				struct Env tenv;
+				struct Env tenv, merged;
 
 				/* a copy, since expanding a value may update the env it reads */
+				memset(&merged, 0, sizeof(merged));
 				memset(&tenv, 0, sizeof(tenv));
-				copyenv(&tenv, graphtargetenv(&sg->graph, &sg->graph.v[i]));
+				copyenv(&tenv, graphtargetenv(&sg->graph, &sg->graph.v[i], &merged));
+				freeenv(&merged);
 				for (ei = 0; ei < tenv.n; ei++) {
 					const struct Var *v = &tenv.v[ei];
 

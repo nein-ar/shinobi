@@ -47,6 +47,7 @@ int instsufrule(const struct SufRules *rules,
                 const struct Graph *graph,
                 struct Target *t,
                 struct EvalCtx *ctx,
+                struct Env *global,
                 int allow_builtin);
 int issufrule(const struct RuleNode *rule);
 char *explicitstem(const struct SuffixList *list, const char *name);

@@ -369,6 +369,7 @@ instsufrule(const struct SufRules *rules,
             const struct Graph *graph,
             struct Target *t,
             struct EvalCtx *ctx,
+            struct Env *global,
             int allow_builtin)
 {
 	size_t i, k;
@@ -426,7 +427,7 @@ instsufrule(const struct SufRules *rules,
 					t->recipes.n++;
 				}
 				freeenv(&t->env);
-				copyenv(&t->env, ctx->env);
+				envdelta(&t->env, global, ctx->env);
 				free(stem);
 				return 1;
 			}
@@ -480,7 +481,7 @@ instsufrule(const struct SufRules *rules,
 				t->recipes.n++;
 			}
 			freeenv(&t->env);
-			copyenv(&t->env, ctx->env);
+			envdelta(&t->env, global, ctx->env);
 			return 1;
 		}
 	}
