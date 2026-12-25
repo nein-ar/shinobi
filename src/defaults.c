@@ -64,7 +64,7 @@ seeddefaults(struct Env *env, const struct DefaultVar *vars)
 	"\t$(CC) $(CFLAGS) -c $<\n"
 
 #define IMPRULES_GNU \
-	".SUFFIXES: .o .c .f .y .l .sh\n" \
+	".SUFFIXES: .out .a .ln .o .c .cc .C .cpp .p .f .F .m .r .y .l .ym .yl .s .S .mod .sym .def .h .info .dvi .tex .texinfo .texi .txinfo .w .ch .web .sh .elc .el\n" \
 	".c:\n" \
 	"\t$(LINK.c) $^ $(LOADLIBES) $(LDLIBS) -o $@\n" \
 	".sh:\n" \
