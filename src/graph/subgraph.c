@@ -1171,6 +1171,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	if (rc < 0)
 		goto out;
 	addwords(&sg->pending, &rs.pending);
+	addwords(&sg->pendingerr, &rs.pendingerr);
 	if (sg->wanted) {
 		struct StrList want;
 
@@ -1253,6 +1254,7 @@ freesubgraph(struct SubGraph *sg)
 	sg->makefile = 0;
 	freestrs(&sg->parents);
 	freestrs(&sg->pending);
+	freestrs(&sg->pendingerr);
 	freestrs(&sg->envassigns);
 	freestrs(&sg->assigns);
 	freestrs(&sg->flags);

@@ -713,14 +713,8 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 						free(line.text);
 						continue;
 					}
-					/* keep unresolved includes in the stream so that eval time
-					 * include handling can attempt to remake them from rules */
-					if (opt) {
-						free(incarg);
-						free(line.path);
-						free(line.text);
-						continue;
-					}
+					/* an unresolved include stays in the stream: eval time handling
+					 * remakes it from a rule, or reports it when it is required */
 				}
 				free(incarg);
 			}

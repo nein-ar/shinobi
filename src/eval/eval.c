@@ -482,13 +482,18 @@ listmakefile(struct EvalCtx *ctx, const char *path, int plain)
 	return rc;
 }
 
-/* a rule that names the file as a target makes it */
+/* a rule that names the file as a target makes it. the reference make does not remake a phony include
+ * or one with a double colon rule, so those are read as they are */
 static int
 rulemakes(const struct RuleSet *rules, const char *path)
 {
 	size_t r, k;
 
+	if (hasword(&rules->phony, path))
+		return 0;
 	for (r = 0; r < rules->nrules; r++) {
+		if (rules->rules[r].dcolon)
+			continue;
 		for (k = 0; k < rules->rules[r].targets.n; k++) {
 			if (strcmp(rules->rules[r].targets.v[k], path) == 0)
 				return 1;
@@ -514,14 +519,17 @@ missingmsg(const struct EvalCtx *ctx, const char *path)
 static void
 resolveincludes(struct RuleSet *out)
 {
-	struct StrList keep;
+	struct StrList keep, keeperr;
 	size_t i;
 
 	memset(&keep, 0, sizeof(keep));
+	memset(&keeperr, 0, sizeof(keeperr));
 	for (i = 0; i < out->pending.n; i++) {
 		if (rulemakes(out, out->pending.v[i])) {
-			if (!hasword(&keep, out->pending.v[i]))
+			if (!hasword(&keep, out->pending.v[i])) {
 				addstr(&keep, out->pending.v[i]);
+				addstr(&keeperr, out->pendingerr.v[i]);
+			}
 		} else if (out->pendingerr.v[i][0]) {
 			fprintf(stderr, "%s\n", out->pendingerr.v[i]);
 		}
@@ -529,6 +537,7 @@ resolveincludes(struct RuleSet *out)
 	freestrs(&out->pending);
 	freestrs(&out->pendingerr);
 	out->pending = keep;
+	out->pendingerr = keeperr;
 }
 
 static int

@@ -1,0 +1,17 @@
+{
+  "case": "t003",
+  "category": "include",
+  "compare_output": true,
+  "description": "an optional include whose rule fails is ignored, and the runner does not loop on it",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60,
+  "command": "printf -- '-include nope.mk\\nall: ; @true\\nnope.mk: ; @false\\n' > Makefile && make >/dev/null 2>&1; echo rc=$?; test -f nope.mk || echo absent"
+}

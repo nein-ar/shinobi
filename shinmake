@@ -8,6 +8,48 @@ die() {
 	exit 2
 }
 
+# make the included files a rule makes, then read them. shin exits 3 and lists them in build.pending, one
+# "required" or "optional" and a path per line. each is tried once: a failed remake of an optional one is
+# ignored, as make ignores it, and a required one that is still missing after its rule stops the run.
+# SHINMAKE_PASSES bounds the chain of includes that include further ones.
+# $1 is the flag that quiets ninja, empty when ninja's status lines are wanted; the rest is shin's arguments
+passes_until_done() {
+	quiet=$1
+	shift
+	max_passes=${SHINMAKE_PASSES:-10}
+	passes=0
+	tried=
+	while :; do
+		passes=$((passes + 1))
+		"$shin" "$@"
+		rc=$?
+		[ "$rc" -eq 3 ] || return "$rc"
+		[ "$passes" -lt "$max_passes" ] || die "included files still missing after $max_passes passes (SHINMAKE_PASSES)"
+		fresh=0
+		while read -r kind path; do
+			case " $tried " in
+			*" $path "*) continue ;;
+			esac
+			fresh=1
+			tried="$tried $path"
+			if [ "$kind" = optional ]; then
+				# make says nothing about an optional include it could not remake, so neither does this
+				if out=$("$ninja" $quiet "$path" 2>&1); then
+					[ -z "$out" ] || printf '%s\n' "$out"
+				fi
+			elif ! "$ninja" $quiet "$path"; then
+				exit 2
+			fi
+		done <build.pending
+		if [ "$fresh" -eq 0 ]; then
+			while read -r kind path; do
+				[ "$kind" = required ] && die "$path is still missing after its rule ran"
+			done <build.pending
+			return 0
+		fi
+	done
+}
+
 case $0 in
 */*) make_name=$(CDPATH= cd -- "${0%/*}" && pwd)/${0##*/} ;;
 *) make_name=$(command -v -- "$0") || die "cannot find $0 on PATH" ;;
@@ -16,6 +58,7 @@ esac
 shin=${SHIN:-shin}
 ninja=${NINJA:-ninja}
 
+generate=
 n=$#
 while [ "$n" -gt 0 ]; do
 	arg=$1
@@ -31,11 +74,20 @@ while [ "$n" -gt 0 ]; do
 	-C?*)
 		cd -- "${arg#-C}" || die "cannot change to ${arg#-C}"
 		;;
+	--generate)
+		generate=1
+		;;
 	*)
 		set -- "$@" "$arg"
 		;;
 	esac
 done
+
+# the wrapper of the test suite asks for the generation alone, with ninja quiet, and runs ninja itself
+if [ -n "$generate" ]; then
+	passes_until_done --quiet "$@"
+	exit $?
+fi
 
 MAKE=$make_name
 export MAKE
@@ -74,23 +126,8 @@ esac
 
 goals=$("$shin" --print-goals "$@") || die "$shin could not read the goals"
 
-# shin exits 3 and lists the included files that a rule makes in build.pending: ninja makes them, then shin reads them again
-max_passes=${SHINMAKE_PASSES:-10}
-passes=0
-while :; do
-	passes=$((passes + 1))
-	"$shin" "$@"
-	rc=$?
-	[ "$rc" -eq 3 ] || break
-	[ "$passes" -lt "$max_passes" ] || die "included files still missing after $max_passes passes (SHINMAKE_PASSES): $(tr '\n' ' ' <build.pending)"
-	(
-		IFS='
-'
-		set -f
-		exec "$ninja" ${jobs:+-j"$jobs"} $(cat build.pending)
-	) || exit 2
-done
-[ "$rc" -eq 0 ] || exit 2
+passes_until_done "" "$@" || exit 2
+
 
 set --
 if [ -n "$jobs" ]; then

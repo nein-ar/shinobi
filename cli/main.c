@@ -625,7 +625,7 @@ main(int argc, char **argv)
 			return 2;
 		}
 		for (p = 0; p < sg.pending.n; p++)
-			fprintf(fp, "%s\n", sg.pending.v[p]);
+			fprintf(fp, "%s %s\n", sg.pendingerr.v[p][0] ? "required" : "optional", sg.pending.v[p]);
 		ok = fclose(fp) == 0;
 		free(pathbuf);
 		freesubgraph(&sg);

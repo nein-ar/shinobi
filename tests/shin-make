@@ -241,9 +241,9 @@ if [ "$probe_rc" -eq 2 ]; then
 fi
 
 if [ "$makefile_set" -eq 1 ]; then
-	set -- "$shin_bin" -f "$makefile"
+	set -- -f "$makefile"
 else
-	set -- "$shin_bin"
+	set --
 fi
 if [ -n "$jobs" ]; then
 	pass_flags=${pass_flags}${pass_flags:+'
@@ -277,26 +277,8 @@ if [ -n "$targets" ]; then
 	IFS=$oldifs
 fi
 
-# shin exits 3 and lists the included files a rule makes in build.pending: ninja makes them, then shin reads them again
-max_passes=${SHINMAKE_PASSES:-10}
-passes=0
-while :; do
-	passes=$((passes + 1))
-	SHIN_PROGNAME="${0##*/}" "$@"
-	rc=$?
-	[ "$rc" -eq 3 ] || break
-	if [ "$passes" -ge "$max_passes" ]; then
-		printf 'shin-make: included files still missing after %s passes (SHINMAKE_PASSES): %s\n' "$max_passes" "$(tr '\n' ' ' <build.pending)" >&2
-		exit 2
-	fi
-	(
-		IFS='
-'
-		set -f
-		exec "$ninja_bin" --quiet $(cat build.pending)
-	) || exit 2
-done
-[ "$rc" -eq 0 ] || exit 2
+# shinmake makes the included files and writes build.ninja; the wrapper runs ninja on the result below
+SHIN="$shin_bin" NINJA="$ninja_bin" SHIN_PROGNAME="${0##*/}" "$repo_dir/shinmake" --generate "$@" || exit 2
 
 set -- "$ninja_bin" --quiet -f build.ninja
 if [ -n "${jobs}" ]; then
