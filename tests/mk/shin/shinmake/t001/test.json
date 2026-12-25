@@ -1,0 +1,17 @@
+{
+  "case": "t001",
+  "category": "shinmake",
+  "command": "printf 'goal:\\n\\t@case \"$$MAKE\" in */shinmake) echo named > flags.txt ;; *) echo wrong > flags.txt ;; esac\\n\\t@echo \"$$MAKEFLAGS\" >> flags.txt\\n' > Makefile && shinmake -s goal >/dev/null 2>&1; cat flags.txt",
+  "compare_output": true,
+  "description": "shinmake exports MAKE as the name it was run by and MAKEFLAGS for -s, and -s is not a goal",
+  "details": "tests/shinmake and tests/shin are links to the program and the built shin, so the runner's PATH finds them",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

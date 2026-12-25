@@ -482,16 +482,61 @@ listmakefile(struct EvalCtx *ctx, const char *path, int plain)
 	return rc;
 }
 
+/* a rule that names the file as a target makes it */
+static int
+rulemakes(const struct RuleSet *rules, const char *path)
+{
+	size_t r, k;
+
+	for (r = 0; r < rules->nrules; r++) {
+		for (k = 0; k < rules->rules[r].targets.n; k++) {
+			if (strcmp(rules->rules[r].targets.v[k], path) == 0)
+				return 1;
+		}
+	}
+	return 0;
+}
+
+static char *
+missingmsg(const struct EvalCtx *ctx, const char *path)
+{
+	int n;
+	char *s;
+
+	n = snprintf(0, 0, "%s:%d: %s: No such file or directory", ctx->cur_path, ctx->cur_line, path);
+	s = xmalloc(n + 1);
+	snprintf(s, n + 1, "%s:%d: %s: No such file or directory", ctx->cur_path, ctx->cur_line, path);
+	return s;
+}
+
+/* a missing include may be made by a rule that comes after it, so it is decided once the whole file is
+ * read: a file a rule makes is left pending for the runner, any other gets its error here */
+static void
+resolveincludes(struct RuleSet *out)
+{
+	struct StrList keep;
+	size_t i;
+
+	memset(&keep, 0, sizeof(keep));
+	for (i = 0; i < out->pending.n; i++) {
+		if (rulemakes(out, out->pending.v[i])) {
+			if (!hasword(&keep, out->pending.v[i]))
+				addstr(&keep, out->pending.v[i]);
+		} else if (out->pendingerr.v[i][0]) {
+			fprintf(stderr, "%s\n", out->pendingerr.v[i]);
+		}
+	}
+	freestrs(&out->pending);
+	freestrs(&out->pendingerr);
+	out->pending = keep;
+}
+
 static int
 evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 {
 	struct StrList paths;
 	char *exp;
 	size_t i;
-
-	struct RuleNode *makerule;
-
-	makerule = 0;
 
 	exp = expandstr(ctx, inc->path);
 	memset(&paths, 0, sizeof(paths));
@@ -533,37 +578,8 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 			path = single ? single : g.gl_pathv[j];
 			src = readfile(path);
 			if (!src) {
-				size_t r, k;
-
-				makerule = 0;
-				for (r = 0; r < ctx->out->nrules && !makerule; r++) {
-					struct RuleNode *rule = &ctx->out->rules[r];
-
-					for (k = 0; k < rule->targets.n; k++) {
-						if (strcmp(rule->targets.v[k], path) == 0) {
-							makerule = rule;
-							break;
-						}
-					}
-				}
-				if (makerule) {
-					for (k = 0; k < makerule->recipes.n; k++) {
-						char *cmd;
-						int rc;
-
-						cmd = expandstr(ctx, makerule->recipes.v[k].body);
-						rc = system(cmd);
-						free(cmd);
-						if (rc != 0)
-							break;
-					}
-					src = readfile(path);
-				}
-			}
-			if (!src) {
-				if (!inc->optional)
-					fprintf(stderr, "%s:%d: %s: No such file or directory\n",
-					        ctx->cur_path, ctx->cur_line, path);
+				addstr(&ctx->out->pending, path);
+				addstr(&ctx->out->pendingerr, inc->optional ? "" : missingmsg(ctx, path));
 				continue;
 			}
 			if (listmakefile(ctx, path, 0) < 0 || evalsnippet(ctx, path, src) < 0) {
@@ -816,6 +832,7 @@ eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envover
 		return -1;
 	}
 	rc = evalnodes((const struct NodeList *)ast, out, &ctx);
+	resolveincludes(out);
 	freeenv(&env);
 	freestrs(&ctx.exports);
 	out->unexports = ctx.unexports;
@@ -865,6 +882,8 @@ freeruleset(struct RuleSet *ruleset)
 	freestrs(&ruleset->phony);
 	freestrs(&ruleset->vpaths);
 	freestrs(&ruleset->unexports);
+	freestrs(&ruleset->pending);
+	freestrs(&ruleset->pendingerr);
 	memset(ruleset, 0, sizeof(*ruleset));
 }
 

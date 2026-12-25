@@ -230,6 +230,18 @@ longcount(const char *a, const char *name)
  * and -B need the runner's walk of the graph and are refused rather than ignored. returns 1 when
  * argv[*i] was taken (a count as the next word is consumed too), 0 when it is not an option of
  * this kind, -1 when it is refused. */
+/* the argument of an option that takes one: attached to it, as -fFILE, or the next word, as -f FILE */
+static const char *
+takearg(int argc, char **argv, int *i)
+{
+	if (argv[*i][2])
+		return argv[*i] + 2;
+	if (*i + 1 >= argc)
+		return 0;
+	++*i;
+	return argv[*i];
+}
+
 static int
 stdoption(struct SubGraph *sg, int argc, char **argv, int *i)
 {
@@ -330,6 +342,7 @@ main(int argc, char **argv)
 	int dump_ast;
 	int dump_graph;
 	int print_makeflags;
+	int print_goals;
 	int env_override;
 	char **goals;
 	int i;
@@ -352,6 +365,7 @@ main(int argc, char **argv)
 	dump_ast = 0;
 	dump_graph = 0;
 	print_makeflags = 0;
+	print_goals = 0;
 	env_override = 0;
 	gen = GEN_NINJA;
 	mode = MODE_GNU;
@@ -407,37 +421,38 @@ main(int argc, char **argv)
 			}
 		} else if (strcmp(argv[i], "--print-makeflags") == 0) {
 			print_makeflags = 1;
+		} else if (strcmp(argv[i], "--print-goals") == 0) {
+			print_goals = 1;
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
 			usage(stdout, argv[0]);
 			free(assigns);
 			free(goals);
 			return 0;
-		} else if (strcmp(argv[i], "-C") == 0) {
-			if (i + 1 >= argc) {
+		} else if (argv[i][0] == '-' && argv[i][1] == 'C') {
+			const char *dir = takearg(argc, argv, &i);
+
+			if (!dir) {
 				fprintf(stderr, "specify a directory\n\n");
 				usage(stderr, argv[0]);
 				free(assigns);
 				free(goals);
 				return 2;
 			}
-			++i;
-
-			if (chdir(argv[i]) != 0) {
-				fprintf(stderr, "failed to chdir to %s", argv[i]);
+			if (chdir(dir) != 0) {
+				fprintf(stderr, "failed to chdir to %s", dir);
 				free(assigns);
 				free(goals);
 				return 2;
 			}
-		} else if (strcmp(argv[i], "-f") == 0) {
-			if (i + 1 >= argc) {
+		} else if (argv[i][0] == '-' && argv[i][1] == 'f') {
+			path = takearg(argc, argv, &i);
+			if (!path) {
 				fprintf(stderr, "specify a file\n\n");
 				usage(stderr, argv[0]);
 				free(assigns);
 				free(goals);
 				return 2;
 			}
-			++i;
-			path = argv[i];
 		} else if (strcmp(argv[i], "-e") == 0) {
 			env_override = 1;
 		} else if (argv[i][0] == '-' && (got = stdoption(&sg, argc, argv, &i)) != 0) {
@@ -485,6 +500,15 @@ main(int argc, char **argv)
 		free(assigns);
 		free(goals);
 		return printmakeflags(&sg) < 0 ? 2 : 0;
+	}
+	if (print_goals) {
+		size_t g;
+
+		for (g = 0; g < sg.goals.n; g++)
+			printf("%s\n", sg.goals.v[g]);
+		free(assigns);
+		free(goals);
+		return 0;
 	}
 	if (dump_ast) {
 		char *mkpath;
@@ -585,6 +609,31 @@ main(int argc, char **argv)
 		free(pathbuf);
 		freesubgraph(&sg);
 		return 2;
+	}
+	if (sg.pending.n) {
+		FILE *fp;
+		size_t p;
+		int ok;
+
+		/* 3 tells the runner to make the files listed in build.pending and run shin again, which reads them.
+		 * the list goes to a file, since $(info) writes to stdout */
+		fp = fopen("build.pending", "w");
+		if (!fp) {
+			fprintf(stderr, "cannot write build.pending\n");
+			free(pathbuf);
+			freesubgraph(&sg);
+			return 2;
+		}
+		for (p = 0; p < sg.pending.n; p++)
+			fprintf(fp, "%s\n", sg.pending.v[p]);
+		ok = fclose(fp) == 0;
+		free(pathbuf);
+		freesubgraph(&sg);
+		if (!ok) {
+			fprintf(stderr, "cannot write build.pending\n");
+			return 2;
+		}
+		return 3;
 	}
 	free(pathbuf);
 	freesubgraph(&sg);

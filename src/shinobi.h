@@ -204,7 +204,9 @@ struct RuleSet {
 	struct StrList phony;
 	struct StrList vpaths; /* each vpath directive as it was written, in order */
 	int export_all;
-	struct StrList unexports; /* named by unexport, the graph marks them so recipes do not inherit them */
+	struct StrList unexports;
+	struct StrList pending; /* missing includes: the runner makes those a rule makes, then shin reads them */
+	struct StrList pendingerr; /* per pending entry, the error for a missing include, empty if optional */ /* named by unexport, the graph marks them so recipes do not inherit them */
 	int secondary;
 	int oneshell;
 	int posix;
@@ -277,6 +279,7 @@ struct SubGraph {
 	char *prefix;
 	char *makefile;
 	struct StrList parents;
+	struct StrList pending;
 	struct StrList envassigns;
 	struct StrList assigns;
 	struct StrList flags;

@@ -1,4 +1,3 @@
-include mk/*
-
-all:
-	@echo A=$(A) B=$(B)
+include gen.mk
+all: ; @echo X=$(X)
+gen.mk: ; echo "X = hello" > gen.mk

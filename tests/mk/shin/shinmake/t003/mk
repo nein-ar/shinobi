@@ -1,0 +1,2 @@
+goal:
+	@echo ok > flags.txt

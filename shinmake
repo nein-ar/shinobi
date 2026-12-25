@@ -1,0 +1,114 @@
+#!/bin/sh
+# make on shin: shin writes build.ninja from the makefile, and ninja runs it. shin reads the options, so the
+# flags, the jobs and the goals come from shin's own answers; the only option the runner takes is -C, which
+# moves to the directory before shin looks for the makefile.
+
+die() {
+	printf 'shinmake: %s\n' "$*" >&2
+	exit 2
+}
+
+case $0 in
+*/*) make_name=$(CDPATH= cd -- "${0%/*}" && pwd)/${0##*/} ;;
+*) make_name=$(command -v -- "$0") || die "cannot find $0 on PATH" ;;
+esac
+
+shin=${SHIN:-shin}
+ninja=${NINJA:-ninja}
+
+n=$#
+while [ "$n" -gt 0 ]; do
+	arg=$1
+	shift
+	n=$((n - 1))
+	case $arg in
+	-C)
+		[ "$n" -gt 0 ] || die "-C needs a directory"
+		cd -- "$1" || die "cannot change to $1"
+		shift
+		n=$((n - 1))
+		;;
+	-C?*)
+		cd -- "${arg#-C}" || die "cannot change to ${arg#-C}"
+		;;
+	*)
+		set -- "$@" "$arg"
+		;;
+	esac
+done
+
+MAKE=$make_name
+export MAKE
+MAKEFLAGS=$("$shin" --print-makeflags "$@") || die "$shin could not read the options"
+export MAKEFLAGS
+
+# the first word of MAKEFLAGS holds the letters, and the -jN word the jobs
+letters=
+jobs=
+first=1
+set -f
+for word in $MAKEFLAGS; do
+	if [ "$first" -eq 1 ]; then
+		first=0
+		case $word in
+		-*) ;;
+		*)
+			letters=$word
+			continue
+			;;
+		esac
+	fi
+	case $word in
+	-j[0-9]*) jobs=${word#-j} ;;
+	esac
+done
+set +f
+keep=
+dryrun=
+case $letters in
+*k*) keep=1 ;;
+esac
+case $letters in
+*n*) dryrun=1 ;;
+esac
+
+goals=$("$shin" --print-goals "$@") || die "$shin could not read the goals"
+
+# shin exits 3 and lists the included files that a rule makes in build.pending: ninja makes them, then shin reads them again
+max_passes=${SHINMAKE_PASSES:-10}
+passes=0
+while :; do
+	passes=$((passes + 1))
+	"$shin" "$@"
+	rc=$?
+	[ "$rc" -eq 3 ] || break
+	[ "$passes" -lt "$max_passes" ] || die "included files still missing after $max_passes passes (SHINMAKE_PASSES): $(tr '\n' ' ' <build.pending)"
+	(
+		IFS='
+'
+		set -f
+		exec "$ninja" ${jobs:+-j"$jobs"} $(cat build.pending)
+	) || exit 2
+done
+[ "$rc" -eq 0 ] || exit 2
+
+set --
+if [ -n "$jobs" ]; then
+	set -- "$@" "-j$jobs"
+fi
+if [ -n "$keep" ]; then
+	set -- "$@" -k 0
+fi
+if [ -n "$dryrun" ]; then
+	set -- "$@" -n -v
+fi
+oldifs=$IFS
+IFS='
+'
+set -f
+for goal in $goals; do
+	set -- "$@" "$goal"
+done
+set +f
+IFS=$oldifs
+exec "$ninja" "$@"

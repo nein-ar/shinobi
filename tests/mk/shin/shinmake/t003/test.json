@@ -1,0 +1,17 @@
+{
+  "case": "t003",
+  "category": "shinmake",
+  "command": "printf 'goal:\\n\\t@echo ok > flags.txt\\n' > kn.mk && shinmake -fkn.mk goal >/dev/null 2>&1; cat flags.txt",
+  "compare_output": true,
+  "description": "an attached -f holding the letters k and n does not set keep going or dry run",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}

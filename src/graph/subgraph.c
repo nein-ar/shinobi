@@ -1170,7 +1170,18 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	rc = eval(path, &ast, havepre ? &pre : 0, envoverride, nobuiltinrules, nobuiltinvars, sg->mode, &rs);
 	if (rc < 0)
 		goto out;
-	rc = buildgraph(&rs, sg->wanted ? &sg->goals : 0, &sg->graph, sg->mode);
+	addwords(&sg->pending, &rs.pending);
+	if (sg->wanted) {
+		struct StrList want;
+
+		memset(&want, 0, sizeof(want));
+		addwords(&want, &sg->goals);
+		addwords(&want, &sg->pending);
+		rc = buildgraph(&rs, &want, &sg->graph, sg->mode);
+		freestrs(&want);
+	} else {
+		rc = buildgraph(&rs, 0, &sg->graph, sg->mode);
+	}
 	if (rc < 0)
 		goto out;
 	/* the names are not scoped yet, so the goals are matched without the prefix */
@@ -1241,6 +1252,7 @@ freesubgraph(struct SubGraph *sg)
 	free(sg->makefile);
 	sg->makefile = 0;
 	freestrs(&sg->parents);
+	freestrs(&sg->pending);
 	freestrs(&sg->envassigns);
 	freestrs(&sg->assigns);
 	freestrs(&sg->flags);

@@ -58,7 +58,7 @@ build src/gnu/functions.o: cc src/gnu/functions.c
 
 build $bin: link cli/main.o src/parse.o src/eval/eval.o src/eval/dollar.o src/graph/graph.o src/graph/subgraph.o src/sufrule.o src/defaults.o src/targets.o src/gnu/pattern.o backends/ninja.o backends/graphviz.o backends/compdb.o src/util.o src/submake.o src/gnu/functions.o
 build all: phony $bin
-build install: install $bin
+build install: install $bin shinmake
 build tests/runner/runner: go tests/runner/case.go tests/runner/discover.go tests/runner/main.go tests/runner/preserve.go tests/runner/suite.go tests/runner/types.go tests/runner/go.mod
   dir = tests/runner
   outfile = runner

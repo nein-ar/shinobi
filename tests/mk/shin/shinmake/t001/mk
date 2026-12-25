@@ -1,0 +1,3 @@
+goal:
+	@case "$$MAKE" in */shinmake) echo named > flags.txt ;; *) echo wrong > flags.txt ;; esac
+	@echo "$$MAKEFLAGS" >> flags.txt

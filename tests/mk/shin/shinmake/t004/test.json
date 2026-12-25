@@ -1,0 +1,17 @@
+{
+  "case": "t004",
+  "category": "shinmake",
+  "command": "printf 'all:\\n\\t@echo ok > flags.txt\\n' > Makefile && shinmake -j all >/dev/null 2>&1; cat flags.txt",
+  "compare_output": true,
+  "description": "-j takes the next word only when it is a number, so a goal after it is still a goal",
+  "details": "",
+  "env": {},
+  "expected_exit": 0,
+  "options": "",
+  "options_mode": "argv",
+  "output_mode": "exact",
+  "setup": [],
+  "stdin": "",
+  "suite": "shin",
+  "timeout_seconds": 60
+}
