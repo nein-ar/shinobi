@@ -5,7 +5,7 @@
   "description": "a failed line before an ignored line still fails the target",
   "details": "",
   "env": {},
-  "expected_exit": 256,
+  "expected_exit": 512,
   "options": "",
   "options_mode": "argv",
   "output_mode": "regex",

@@ -5,7 +5,7 @@
   "description": "with -e in .SHELLFLAGS a failing line ends the recipe",
   "details": "the reference make stops at false, so after is not printed and the build fails",
   "env": {},
-  "expected_exit": 256,
+  "expected_exit": 512,
   "options": "",
   "options_mode": "argv",
   "output_mode": "regex",

@@ -341,4 +341,4 @@ if [ "$dryrun" -eq 0 ]; then
 	fi
 fi
 
-NINJA_STATUS= exec "$@"
+NINJA_STATUS= "$@" || exit 2
