@@ -752,6 +752,21 @@ callsfor(const struct SubGraph *sg, const struct SubGraph *child, const char *tn
 	return ok;
 }
 
+/* the name of a variable assignment word, before its operator */
+static int
+assignedin(const struct StrList *list, const char *word)
+{
+	size_t n, i, m;
+
+	n = strcspn(word, "=:+?!");
+	for (i = 0; i < list->n; i++) {
+		m = strcspn(list->v[i], "=:+?!");
+		if (m == n && strncmp(list->v[i], word, n) == 0)
+			return 1;
+	}
+	return 0;
+}
+
 static int buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack);
 
 /* MAKEFLAGS as make writes it: the single letter options in one word, sorted with a lowercase
@@ -958,13 +973,18 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 				}
 				samedir = 1;
 			}
-			/* the command line's assignments reach a sub-make as they do under gnu make's MAKEFLAGS, the
-			   recipe's own come last so they win */
+			/* the command line assignments reach a sub-make through MAKEFLAGS, as in the reference make;
+			   the assignments of the recipe come last so they win, and a name the recipe sets again is
+			   taken once, or every level of a makefile that calls itself adds a copy and its key never repeats */
 			{
 				struct StrList inherited;
+				size_t j;
 
 				memset(&inherited, 0, sizeof(inherited));
-				addwords(&inherited, &sg->assigns);
+				for (j = 0; j < sg->assigns.n; j++) {
+					if (!assignedin(&child.assigns, sg->assigns.v[j]))
+						addstr(&inherited, sg->assigns.v[j]);
+				}
 				addwords(&inherited, &child.assigns);
 				freestrs(&child.assigns);
 				child.assigns = inherited;
