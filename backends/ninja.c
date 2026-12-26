@@ -501,6 +501,27 @@ allrecursive(const struct Target *t)
 	return 1;
 }
 
+/* the command -t gives a target: a touch of its file, announced as make announces it. a phony target
+ * has no file, so it is not touched. */
+static char *
+touchcmd(const struct Graph *graph, const struct Target *t)
+{
+	char *qname, *text, *qtext, *cmd, *out;
+
+	if (hasword(&graph->phony, t->name))
+		return xstrdup(":");
+	qname = shellquote(t->name);
+	text = cat3("touch ", t->name, "");
+	qtext = shellquote(text);
+	cmd = cat3("printf '%s\\n' ", qtext, " && touch ");
+	out = cat3(cmd, qname, "");
+	free(cmd);
+	free(text);
+	free(qtext);
+	free(qname);
+	return out;
+}
+
 static char *
 rulecmd(const struct Graph *graph, const struct Target *t)
 {
@@ -509,6 +530,14 @@ rulecmd(const struct Graph *graph, const struct Target *t)
 	struct Env merged;
 
 	cmd = graph->oneshell ? joinscript(graph, t) : joinrecipes(graph, t);
+	/* -t runs no recipe but the + lines, a touch stands for the others */
+	if (graph->touch && !allrecursive(t)) {
+		char *touched;
+
+		touched = touchcmd(graph, t);
+		free(cmd);
+		cmd = touched;
+	}
 	/* shinmake runs an edge of + lines only under -q, as make does, and finds it by this mark */
 	if (allrecursive(t)) {
 		char *marked;

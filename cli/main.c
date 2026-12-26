@@ -351,7 +351,7 @@ stdoption(struct SubGraph *sg, int argc, char **argv, int *i)
 		return 1;
 	}
 	if (a[0] == '-' && a[1] && a[1] != '-' && strspn(a + 1, "bikrRnsSwtqB") == strlen(a + 1)) {
-		if (strpbrk(a + 1, "tB")) {
+		if (strpbrk(a + 1, "B")) {
 			char *msg;
 
 			msg = cat3("option ", a, " is not taken by shin: the runner walks the graph");

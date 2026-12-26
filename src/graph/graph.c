@@ -543,6 +543,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	graph->secondary = ruleset->secondary;
 	graph->oneshell = ruleset->oneshell;
 	graph->silent = ruleset->silent;
+	graph->touch = ruleset->touch;
 	addwords(&graph->silenttargets, &ruleset->silenttargets);
 	addwords(&graph->phony, &ruleset->phony);
 	ctx.mode = mode;

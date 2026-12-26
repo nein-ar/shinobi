@@ -214,6 +214,7 @@ struct RuleSet {
 	int secondary;
 	int oneshell;
 	int silent; /* .SILENT with no prerequisites, or -s: no recipe line is echoed */
+	int touch; /* -t: a recipe that is not of + lines is a touch of its target, as make does */
 	struct StrList silenttargets; /* .SILENT with prerequisites: their recipe lines are not echoed */
 	int posix;
 	int envoverride;
@@ -278,6 +279,7 @@ struct Graph {
 	int secondary;
 	int oneshell;
 	int silent; /* no recipe line is echoed: .SILENT with no prerequisites, or -s */
+	int touch; /* -t: a recipe that is not of + lines is a touch of its target, as make does */
 	struct StrList silenttargets; /* the targets named by .SILENT, whose recipe lines are not echoed */
 	struct StrList phony; /* the names of .PHONY: a phony prerequisite needs no rule, as make has it */
 	struct Env env; /* the global env, shared by every target that does not keep its own */
