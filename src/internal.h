@@ -65,6 +65,9 @@ void arena_free(struct Arena *a);
 const char *intern(const char *s);
 char *readfile(const char *path);
 int loadmakefile(const char *path, char **path_out, char **src_out);
+
+/* the make this claims to be: the version its MAKE_VERSION variable and --version state */
+#define SHIN_MAKE_VERSION "4.4.1"
 const char *defaultinclude(void);
 char *appendassigns(char *src, const struct StrList *assigns);
 char *getcwddup(void);

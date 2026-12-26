@@ -305,13 +305,16 @@ describe(const struct Target *t)
 }
 
 /* make names a recipe line that failed, by its place and its target, and stops. a line with a dash is
- * ignored: it is named and the chain goes on. the command names the line itself, since ninja's report of
- * a failed command is dropped by shinmake and only its status is kept. */
+ * ignored: it is named and the chain goes on, unless the graph is silent (-s or .SILENT), which says
+ * nothing about a failure it ignores. the command names the line itself, since ninja's report of a
+ * failed command is dropped by shinmake and only its status is kept. */
 static char *
-failreport(const char *where, const char *target, int ignore)
+failreport(const char *where, const char *target, int ignore, int say)
 {
 	char *prog, *qwhere, *qtarget, *a, *b, *c, *out;
 
+	if (ignore && !say)
+		return cat3(" || { st=$?; }", "", "");
 	prog = shellquote(shinprogname());
 	qwhere = shellquote(where);
 	qtarget = shellquote(target);
@@ -368,7 +371,8 @@ joinrecipes(const struct Graph *graph, const struct Target *t)
 			}
 		}
 		if (t->recipes.v[i].where) {
-			char *rep = failreport(t->recipes.v[i].where, t->name, t->recipes.v[i].ignore);
+			char *rep = failreport(t->recipes.v[i].where, t->name, t->recipes.v[i].ignore,
+			    !graph->silent && !hasword(&graph->silenttargets, t->name));
 			char *kept;
 
 			/* an ignored line is a group of its own: its failure is named and does not end the chain */
@@ -453,7 +457,8 @@ joinscript(const struct Graph *graph, const struct Target *t)
 	/* only the first line counts for the whole script, as make has it: the script is named by the place of
 	 * that line, and a dash on it ignores the failure of the script */
 	if (t->recipes.n > 0 && t->recipes.v[0].where) {
-		char *rep = failreport(t->recipes.v[0].where, t->name, t->recipes.v[0].ignore);
+		char *rep = failreport(t->recipes.v[0].where, t->name, t->recipes.v[0].ignore,
+		    !graph->silent && !hasword(&graph->silenttargets, t->name));
 		char *kept;
 
 		if (t->recipes.v[0].ignore) {

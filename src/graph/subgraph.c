@@ -404,7 +404,11 @@ mergetarget(struct Graph *graph, const struct Target *src)
 	addwords(&dst->prereqs, &src->prereqs);
 	addwords(&dst->impprereqs, &src->impprereqs);
 	addwords(&dst->order_only, &src->order_only);
-	addrecipes(&dst->recipes, &src->recipes);
+	/* a file with no prerequisites in the sub-make runs its recipe only while the file is missing, and
+	 * the recipe this graph already has for it made the file: the sub-make's copy is left out, so the
+	 * file is not made twice. a phony target runs its recipe every time, so its copy stays. */
+	if (dst->recipes.n == 0 || src->prereqs.n > 0 || hasword(&graph->phony, src->name))
+		addrecipes(&dst->recipes, &src->recipes);
 	return 0;
 }
 

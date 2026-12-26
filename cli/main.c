@@ -11,6 +11,10 @@
 /* the environment variable whose words are options read before the command line */
 #define ENV_OPTIONS "GNUMAKEFLAGS"
 
+#ifndef SHIN_VERSION
+#error "the build sets SHIN_VERSION: see the version line of build.ninja"
+#endif
+
 #include <unistd.h>
 
 static void
@@ -461,6 +465,12 @@ main(int argc, char **argv)
 				free(goals);
 				return 2;
 			}
+		} else if (strcmp(argv[i], "--version") == 0 || strcmp(argv[i], "-v") == 0) {
+			/* the second line is what make's version line looks like to a script that asks for it */
+			printf("shin %s\nMake %s compatible\n", SHIN_VERSION, SHIN_MAKE_VERSION);
+			free(assigns);
+			free(goals);
+			return 0;
 		} else if (strcmp(argv[i], "--print-makeflags") == 0) {
 			print_makeflags = 1;
 		} else if (strcmp(argv[i], "--print-goals") == 0) {

@@ -12,9 +12,11 @@ prefix = $${PREFIX:-/usr}
 destdir = $${DESTDIR:-}
 bindir = $${BINDIR:-$${DESTDIR:-}$${PREFIX:-/usr}/bin}
 mandir = $${MANDIR:-$${DESTDIR:-}$${PREFIX:-/usr}/share/man/man1}
+# the version shin states with --version. the build of a port sets SHIN_VERSION; a source build says git.
+version = $${SHIN_VERSION:-git}
 
 rule cc
-  command = $cc $cflags -MMD -MF $out.d -c -o $out $in
+  command = $cc $cflags -DSHIN_VERSION=\"$version\" -MMD -MF $out.d -c -o $out $in
   deps = gcc
   depfile = $out.d
   description = cc $out

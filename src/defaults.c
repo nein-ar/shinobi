@@ -278,7 +278,7 @@ seedenv(struct Env *env, int isposix, int envoverride, int nobuiltinvars, enum S
 		{"YFLAGS", ""},
 		/* we claim to be the latest version of make. the name MAKE_VERSION rather than
 		 * a tool prefixed one is kept so a bsd make can add a similar one */
-		{"MAKE_VERSION", "4.4.1"},
+		{"MAKE_VERSION", SHIN_MAKE_VERSION},
 		{"RM", "rm -f"},
 		{0, 0},
 	};

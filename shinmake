@@ -190,11 +190,6 @@ report_uptodate() {
 	[ "$all_clean" -eq 1 ]
 }
 
-case $0 in
-*/*) make_name=$(CDPATH= cd -- "${0%/*}" && pwd)/${0##*/} ;;
-*) make_name=$(command -v -- "$0") || die "cannot find $0 on PATH" ;;
-esac
-
 shin=${SHIN:-shin}
 # shin reads the options of GNUMAKEFLAGS, the recipes must not: the sub-makes get the options from
 # MAKEFLAGS, and a variable that stayed would apply them twice. The variable is exported empty, as make does.
@@ -223,6 +218,10 @@ while [ "$n" -gt 0 ]; do
 	-C?*)
 		cd -- "${arg#-C}" || die "cannot change to ${arg#-C}"
 		;;
+	--version | -v)
+		runshin --version
+		exit $?
+		;;
 	--generate)
 		generate=1
 		;;
@@ -248,9 +247,6 @@ if [ -n "$uptodate" ]; then
 	exit $?
 fi
 
-# as make has it, a MAKE in the environment names the make, and only without one is it this program
-MAKE=${MAKE:-$make_name}
-export MAKE
 # a sub-make started by $(MAKE) inherits the letters of the MAKEFLAGS it was given, as make does;
 # only the letters shin takes are passed on
 inherited=${MAKEFLAGS-}
@@ -301,7 +297,13 @@ for word in $MAKEFLAGS; do
 	fi
 	case $word in
 	-j) jobs=0 ;;
-	-j[0-9]*) jobs=${word#-j} ;;
+	-j*)
+		# a job count is digits only: ninja would refuse the word, and make says what is wrong
+		case ${word#-j} in
+		*[!0-9]* | "") die "the '-j' option requires a positive integer argument" ;;
+		esac
+		jobs=${word#-j}
+		;;
 	esac
 done
 set +f
