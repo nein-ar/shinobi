@@ -811,7 +811,7 @@ static char *
 makeflagsline(const struct SubGraph *sg)
 {
 	struct StrList counts, longs, incs;
-	char letters[sizeof("bikeRnqrStw")];
+	char letters[sizeof("bikeRnqrSstw")];
 	char *line;
 	size_t i, nletters, k;
 	int any;
@@ -835,7 +835,7 @@ makeflagsline(const struct SubGraph *sg)
 		} else if (f[0] == '-' && f[1] == 'I' && f[2]) {
 			addstr(&incs, f);
 			any = 1;
-		} else if (f[0] == '-' && f[1] && !f[2] && strchr("bikeRnqrStw", f[1])) {
+		} else if (f[0] == '-' && f[1] && !f[2] && strchr("bikeRnqrSstw", f[1])) {
 			for (k = 0; k < nletters && letters[k] != f[1]; k++)
 				;
 			if (k == nletters)
