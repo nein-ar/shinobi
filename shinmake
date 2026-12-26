@@ -56,7 +56,7 @@ passes_until_done() {
 	tried=
 	while :; do
 		passes=$((passes + 1))
-		"$shin" "$@"
+		runshin "$@"
 		rc=$?
 		[ "$rc" -eq 3 ] || return "$rc"
 		[ "$passes" -lt "$max_passes" ] || die "included files still missing after $max_passes passes (SHINMAKE_PASSES)"
@@ -196,6 +196,14 @@ case $0 in
 esac
 
 shin=${SHIN:-shin}
+# shin reads the options of GNUMAKEFLAGS, the recipes must not: the sub-makes get the options from
+# MAKEFLAGS, and a variable that stayed would apply them twice. The variable is exported empty, as make does.
+envopts=${GNUMAKEFLAGS-}
+GNUMAKEFLAGS=
+export GNUMAKEFLAGS
+runshin() {
+	GNUMAKEFLAGS=$envopts "$shin" "$@"
+}
 ninja=${NINJA:-ninja}
 
 generate=
@@ -235,7 +243,7 @@ fi
 
 # the wrapper asks whether every goal is clean, after the generation: 0 means nothing is left to run
 if [ -n "$uptodate" ]; then
-	goals=$("$shin" --print-goals "$@") || die "$shin could not read the goals"
+	goals=$(runshin --print-goals "$@") || die "$shin could not read the goals"
 	report_uptodate "$goals"
 	exit $?
 fi
@@ -270,13 +278,14 @@ done
 set -- $inherit_incs "$@"
 set +f
 set -f
-MAKEFLAGS=$("$shin" --print-makeflags $inherit_opts "$@") || die "$shin could not read the options"
+MAKEFLAGS=$(runshin --print-makeflags $inherit_opts "$@") || die "$shin could not read the options"
 set +f
 export MAKEFLAGS
 
-# the first word of MAKEFLAGS holds the letters, and the -jN word the jobs
+# the first word of MAKEFLAGS holds the letters, and the -jN word the jobs. make runs one recipe at a time
+# unless it is told otherwise, so the jobs are 1 by default, and a bare -j is no limit (ninja's 0).
 letters=
-jobs=
+jobs=1
 first=1
 set -f
 for word in $MAKEFLAGS; do
@@ -291,6 +300,7 @@ for word in $MAKEFLAGS; do
 		esac
 	fi
 	case $word in
+	-j) jobs=0 ;;
 	-j[0-9]*) jobs=${word#-j} ;;
 	esac
 done
@@ -304,7 +314,7 @@ case $letters in
 *n*) dryrun=1 ;;
 esac
 
-goals=$("$shin" --print-goals "$@") || die "$shin could not read the goals"
+goals=$(runshin --print-goals "$@") || die "$shin could not read the goals"
 
 # make prints no status line of its own, the commands are echoed by the commands themselves. ninja prints
 # one line per edge unless it is quiet, and only ninja takes --quiet: samu keeps its lines
@@ -327,10 +337,7 @@ if [ -z "$dryrun" ]; then
 	fi
 fi
 
-set --
-if [ -n "$jobs" ]; then
-	set -- "$@" "-j$jobs"
-fi
+set -- "-j$jobs"
 if [ -n "$keep" ]; then
 	set -- "$@" -k 0
 fi

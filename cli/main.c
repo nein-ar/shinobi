@@ -8,6 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* the environment variable whose words are options read before the command line */
+#define ENV_OPTIONS "GNUMAKEFLAGS"
+
 #include <unistd.h>
 
 static void
@@ -242,6 +245,44 @@ takearg(int argc, char **argv, int *i)
 	return argv[*i];
 }
 
+/* the words of the environment's options come before the command line, as make reads them, and a
+ * bare word such as k is the option -k. shinmake gives shin the variable only for its own runs, so
+ * the recipes and the sub-makes take the options from MAKEFLAGS and do not apply them twice. */
+static char **
+envoptions(int argc, char **argv, int *outargc)
+{
+	const char *val;
+	char **out;
+	char *words;
+	char *w;
+	int n, k;
+
+	val = getenv(ENV_OPTIONS);
+	if (!val || !*val) {
+		*outargc = argc;
+		return argv;
+	}
+	words = xstrdup(val);
+	n = 0;
+	out = xmalloc(sizeof(char *) * (size_t)(argc + strlen(val) / 2 + 2));
+	out[n++] = argv[0];
+	for (w = strtok(words, " \t"); w; w = strtok(0, " \t")) {
+		if (w[0] != '-') {
+			char *opt = cat3("-", w, "");
+
+			out[n++] = opt;
+		} else {
+			out[n++] = xstrdup(w);
+		}
+	}
+	for (k = 1; k < argc; k++)
+		out[n++] = argv[k];
+	out[n] = 0;
+	free(words);
+	*outargc = n;
+	return out;
+}
+
 static int
 stdoption(struct SubGraph *sg, int argc, char **argv, int *i)
 {
@@ -377,6 +418,7 @@ main(int argc, char **argv)
 	memset(&ast, 0, sizeof(ast));
 	memset(&rs, 0, sizeof(rs));
 	src = 0;
+	argv = envoptions(argc, argv, &argc);
 	for (i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "-a") == 0) {
 			dump_ast = 1;
@@ -491,6 +533,7 @@ main(int argc, char **argv)
 			}
 		} else if (strcmp(argv[i], "-e") == 0) {
 			env_override = 1;
+			addstr(&sg.flags, "-e");
 		} else if (argv[i][0] == '-' && (got = stdoption(&sg, argc, argv, &i)) != 0) {
 			if (got < 0) {
 				free(assigns);
@@ -620,8 +663,6 @@ main(int argc, char **argv)
 	}
 	if (path)
 		sg.makefile = xstrdup(path);
-	if (env_override)
-		addstr(&sg.flags, "-e");
 	sg.mode = mode;
 	sg.wanted = 1;
 	free(assigns);

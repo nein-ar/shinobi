@@ -306,6 +306,10 @@ func buildenv(cfg suiteconfig, workdir string, deltas map[string]*string) []stri
 		}
 		envmap[parts[0]] = parts[1]
 	}
+	// the make variables of the run that started the tests would change what a case reads,
+	// so a case gets only the ones it declares
+	delete(envmap, "MAKEFLAGS")
+	delete(envmap, "GNUMAKEFLAGS")
 	envmap["LC_ALL"] = "C"
 	envmap["LANG"] = "C"
 	envmap["LANGUAGE"] = "C"
