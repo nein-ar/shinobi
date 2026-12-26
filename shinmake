@@ -190,8 +190,8 @@ report_uptodate() {
 			out="ninja: no work to do."
 		fi
 		if [ "$out" = "ninja: no work to do." ]; then
-			# -q says nothing of a goal that is clean: its status is the answer
-			if [ -n "$question" ]; then
+			# -q says nothing of a goal that is clean, and -s says nothing of any: the status is the answer
+			if [ -n "$question" ] || [ -n "$silent" ]; then
 				:
 			elif goal_has_commands "$goal"; then
 				printf "%s: '%s' is up to date.\n" "$progname" "$goal"
@@ -338,6 +338,10 @@ esac
 question=
 case $letters in
 *q*) question=1 ;;
+esac
+silent=
+case $letters in
+*s*) silent=1 ;;
 esac
 
 goals=$(runshin --print-goals "$@") || die "$shin could not read the goals"
