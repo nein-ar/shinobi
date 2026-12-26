@@ -1,2 +1,2 @@
 exit 1
-t032.mk:4: failed to remake makefile 'inc_b.mk'
+t032.mk:4: Failed to remake makefile 'inc_b.mk'.

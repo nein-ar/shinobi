@@ -36,6 +36,10 @@ func main() {
 	flag.BoolVar(&cfg.list, "list", false, "list matching cases and exit")
 	flag.Parse()
 
+	if err := dropcapabilities(); err != nil {
+		die(err)
+	}
+
 	if cfg.jobs <= 0 {
 		cfg.jobs = runtime.GOMAXPROCS(0)
 	}

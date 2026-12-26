@@ -153,7 +153,7 @@ loadimprules(struct SufRules *rules, const char *src)
 	size_t i;
 	int rc;
 
-	rc = parse("<built-in-rules>", src, &ast, MODE_GNU);
+	rc = parse("<built-in-rules>", src, &ast, MODE_GNU, 0);
 	if (rc < 0)
 		return -1;
 	for (i = 0; i < ast.n; i++) {
@@ -178,7 +178,7 @@ loadimppatrules(struct PatRules *rules, const char *src)
 	size_t i;
 	int rc;
 
-	rc = parse("<built-in-pattern-rules>", src, &ast, MODE_GNU);
+	rc = parse("<built-in-pattern-rules>", src, &ast, MODE_GNU, 0);
 	if (rc < 0)
 		return -1;
 	for (i = 0; i < ast.n; i++) {

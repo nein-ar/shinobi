@@ -805,7 +805,7 @@ appendwords(char **line, const struct StrList *words)
 static char *
 makeflagsline(const struct SubGraph *sg)
 {
-	struct StrList counts, longs;
+	struct StrList counts, longs, incs;
 	char letters[sizeof("bikeRnrSsw")];
 	char *line;
 	size_t i, nletters, k;
@@ -813,6 +813,7 @@ makeflagsline(const struct SubGraph *sg)
 
 	memset(&counts, 0, sizeof(counts));
 	memset(&longs, 0, sizeof(longs));
+	memset(&incs, 0, sizeof(incs));
 	nletters = 0;
 	any = 0;
 	for (i = 0; i < sg->flags.n; i++) {
@@ -826,6 +827,9 @@ makeflagsline(const struct SubGraph *sg)
 		           strcmp(f, "--warn-undefined-variables") == 0) {
 			addstr(&longs, f);
 			any = 1;
+		} else if (f[0] == '-' && f[1] == 'I' && f[2]) {
+			addstr(&incs, f);
+			any = 1;
 		} else if (f[0] == '-' && f[1] && !f[2] && strchr("bikeRnrSsw", f[1])) {
 			for (k = 0; k < nletters && letters[k] != f[1]; k++)
 				;
@@ -837,6 +841,7 @@ makeflagsline(const struct SubGraph *sg)
 	if (!any) {
 		freestrs(&counts);
 		freestrs(&longs);
+		freestrs(&incs);
 		return 0;
 	}
 	for (k = 0; k < nletters && letters[k] != 'R'; k++)
@@ -857,9 +862,32 @@ makeflagsline(const struct SubGraph *sg)
 	line = cat3(MAKEFLAGS_PREFIX, letters, "");
 	appendwords(&line, &counts);
 	appendwords(&line, &longs);
+	appendwords(&line, &incs);
 	freestrs(&counts);
 	freestrs(&longs);
+	freestrs(&incs);
 	return line;
+}
+
+void
+subgraphincdirs(const struct SubGraph *sg, struct StrList *out)
+{
+	size_t i;
+
+	memset(out, 0, sizeof(*out));
+	for (i = 0; i < sg->flags.n; i++) {
+		const char *f = sg->flags.v[i];
+
+		if (f[0] != '-' || f[1] != 'I' || !f[2])
+			continue;
+		/* -I- drops the directories given before it, as make has it */
+		if (strcmp(f + 2, "-") == 0) {
+			freestrs(out);
+			memset(out, 0, sizeof(*out));
+		} else {
+			addstr(out, f + 2);
+		}
+	}
 }
 
 static int
@@ -1096,8 +1124,10 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	int nobuiltinrules, nobuiltinvars;
 	char *makeflags;
 	int havepre;
+	struct StrList incdirs;
 
 	memset(&ast, 0, sizeof(ast));
+	subgraphincdirs(sg, &incdirs);
 	memset(&pre, 0, sizeof(pre));
 	memset(&rs, 0, sizeof(rs));
 	freegraph(&sg->graph);
@@ -1139,7 +1169,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	nenvassigns = sg->envassigns.n;
 	goalidx = flagidx = (size_t)-1;
 	makeflags = makeflagsline(sg);
-	havepre = sg->envassigns.n || sg->assigns.n || sg->goals.n || makeflags != 0;
+	havepre = sg->envassigns.n || sg->assigns.n || sg->evals.n || sg->goals.n || makeflags != 0;
 	if (havepre) {
 		char *assignsrc;
 		struct StrList allassigns;
@@ -1162,8 +1192,9 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 			free(makeflags);
 		}
 		assignsrc = appendassigns(xstrdup(""), &allassigns);
+		assignsrc = appendassigns(assignsrc, &sg->evals);
 		freestrs(&allassigns);
-		rc = parse("<command line>", assignsrc, &pre, sg->mode);
+		rc = parse("<command line>", assignsrc, &pre, sg->mode, &incdirs);
 		free(assignsrc);
 		if (rc < 0)
 			goto out;
@@ -1181,7 +1212,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 			k++;
 		}
 	}
-	rc = parse(path, src, &ast, sg->mode);
+	rc = parse(path, src, &ast, sg->mode, &incdirs);
 	if (rc < 0)
 		goto out;
 	nobuiltinrules = nobuiltinvars = 0;
@@ -1191,7 +1222,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 		if (strcmp(sg->flags.v[i], "-R") == 0)
 			nobuiltinvars = 1;
 	}
-	rc = eval(path, &ast, havepre ? &pre : 0, envoverride, nobuiltinrules, nobuiltinvars, sg->mode, &rs);
+	rc = eval(path, &ast, havepre ? &pre : 0, envoverride, nobuiltinrules, nobuiltinvars, sg->mode, &incdirs, &rs);
 	if (rc < 0)
 		goto out;
 	for (i = 0; i < sg->flags.n; i++) {
@@ -1223,6 +1254,7 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	if (rc >= 0)
 		markwantedtree(sg);
 out:
+	freestrs(&incdirs);
 	freeruleset(&rs);
 	freeast(&pre);
 	freeast(&ast);
@@ -1285,6 +1317,7 @@ freesubgraph(struct SubGraph *sg)
 	freestrs(&sg->pendingerr);
 	freestrs(&sg->envassigns);
 	freestrs(&sg->assigns);
+	freestrs(&sg->evals);
 	freestrs(&sg->flags);
 	freestrs(&sg->goals);
 	freegraph(&sg->graph);

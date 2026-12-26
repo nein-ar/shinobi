@@ -90,6 +90,7 @@ struct StrList {
 struct Pre {
 	struct PreLine *v;
 	size_t n;
+	const struct StrList *incdirs; /* the -I directories, searched for an include after its own place */
 };
 
 struct SubMake {
@@ -278,6 +279,7 @@ struct Graph {
 	int oneshell;
 	int silent; /* no recipe line is echoed: .SILENT with no prerequisites, or -s */
 	struct StrList silenttargets; /* the targets named by .SILENT, whose recipe lines are not echoed */
+	struct StrList phony; /* the names of .PHONY: a phony prerequisite needs no rule, as make has it */
 	struct Env env; /* the global env, shared by every target that does not keep its own */
 	char *shell; /* SHELL and .SHELLFLAGS as the makefile leaves them, each recipe line runs as shell flags line */
 	char *shellflags;
@@ -292,6 +294,7 @@ struct SubGraph {
 	struct StrList pending;
 	struct StrList envassigns;
 	struct StrList assigns;
+	struct StrList evals; /* -E texts, then the MAKEFILES includes: read before the makefile, as make reads them */
 	struct StrList flags;
 	struct StrList goals;
 	struct Graph graph;
@@ -299,11 +302,12 @@ struct SubGraph {
 	int wanted;
 };
 
-int preproc(const char *path, struct Pre *pre, enum ShinMode mode);
 void freepre(struct Pre *pre);
 int buildast(const char *path, const struct Pre *pre, struct Ast *ast, enum ShinMode mode);
-int eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, int nobuiltinrules, int nobuiltinvars, enum ShinMode mode, struct RuleSet *out);
-int parse(const char *path, const char *src, struct Ast *ast, enum ShinMode mode);
+int eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, int nobuiltinrules, int nobuiltinvars, enum ShinMode mode, const struct StrList *incdirs, struct RuleSet *out);
+int parse(const char *path, const char *src, struct Ast *ast, enum ShinMode mode, const struct StrList *incdirs);
+/* the -I directories of a subgraph, read from its flags, into out (the caller frees it) */
+void subgraphincdirs(const struct SubGraph *sg, struct StrList *out);
 void freeast(struct Ast *ast);
 void freeruleset(struct RuleSet *ruleset);
 int buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Graph *graph, enum ShinMode mode);

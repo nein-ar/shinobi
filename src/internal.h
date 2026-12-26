@@ -17,6 +17,7 @@ struct CallFrame {
 struct EvalCtx {
 	struct Env *env;
 	struct RuleSet *out;
+	const struct StrList *incdirs; /* the -I directories, for an include that a snippet of eval reads */
 	struct CallFrame *call;
 	const char *auto_target;
 	const struct StrList *auto_prereqs;
@@ -64,6 +65,7 @@ void arena_free(struct Arena *a);
 const char *intern(const char *s);
 char *readfile(const char *path);
 int loadmakefile(const char *path, char **path_out, char **src_out);
+const char *defaultinclude(void);
 char *appendassigns(char *src, const struct StrList *assigns);
 char *getcwddup(void);
 char *joinpath(const char *dir, const char *name);

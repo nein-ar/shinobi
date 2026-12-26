@@ -1,5 +1,6 @@
 #include "shinobi.h"
 #include "internal.h"
+#include "gnu/pattern.h"
 #include "posix.h"
 
 #include <errno.h>
@@ -504,6 +505,24 @@ rulemakes(const struct RuleSet *rules, const char *path)
 	return 0;
 }
 
+/* a pattern rule with a recipe or prerequisites makes the path it matches, as make's implicit rules do */
+static int
+patmakes(const struct RuleSet *rules, const char *path)
+{
+	size_t r, k;
+
+	for (r = 0; r < rules->nrules; r++) {
+		const struct RuleNode *rn = &rules->rules[r];
+		if (rn->dcolon || (rn->recipes.n == 0 && rn->prereqs.n == 0))
+			continue;
+		for (k = 0; k < rn->targets.n; k++) {
+			if (strchr(rn->targets.v[k], '%') && patmatches(rn->targets.v[k], path))
+				return 1;
+		}
+	}
+	return 0;
+}
+
 /* a rule of either kind names the path as a target */
 static int
 targetnamed(const struct RuleSet *rules, const char *path)
@@ -519,16 +538,17 @@ targetnamed(const struct RuleSet *rules, const char *path)
 	return 0;
 }
 
-/* the reason is the errno of the failed read, so a file that is there but unreadable says why */
+/* where an include that is not read is named: the reason is the errno of the check that finds it
+ * unreadable, which is made when it is said, so a file that is there but cannot be read says why */
 static char *
-missingmsg(const struct EvalCtx *ctx, const char *path, int err)
+locmsg(const struct EvalCtx *ctx, const char *path)
 {
 	int n;
 	char *s;
 
-	n = snprintf(0, 0, "%s:%d: %s: %s", ctx->cur_path, ctx->cur_line, path, strerror(err));
+	n = snprintf(0, 0, "%s:%d: %s", ctx->cur_path, ctx->cur_line, path);
 	s = xmalloc(n + 1);
-	snprintf(s, n + 1, "%s:%d: %s: %s", ctx->cur_path, ctx->cur_line, path, strerror(err));
+	snprintf(s, n + 1, "%s:%d: %s", ctx->cur_path, ctx->cur_line, path);
 	return s;
 }
 
@@ -553,17 +573,28 @@ resolveincludes(struct RuleSet *out)
 	struct StrList keep, keeperr;
 	size_t i;
 	int rc = 0;
+	int makefirst = 0;
 
 	memset(&keep, 0, sizeof(keep));
 	memset(&keeperr, 0, sizeof(keeperr));
 	for (i = 0; i < out->pending.n; i++) {
-		if (rulemakes(out, out->pending.v[i])) {
+		if (rulemakes(out, out->pending.v[i]) || patmakes(out, out->pending.v[i])) {
 			if (!hasword(&keep, out->pending.v[i])) {
 				addstr(&keep, out->pending.v[i]);
 				addstr(&keeperr, out->pendingerr.v[i]);
+				if (access(out->pending.v[i], F_OK) != 0)
+					makefirst = 1;
 			}
 		} else if (out->pendingerr.v[i][0] && access(out->pending.v[i], R_OK) != 0) {
-			fprintf(stderr, "%s\n", out->pendingerr.v[i] + 1);
+			int err = errno;
+
+			/* make remakes the includes before a missing one, in order, and stops at it: when one of
+			 * those is still to be made, this one is left to the next pass, which reads the makefile
+			 * again and then finds nothing before it to make. an include with a rule that exists is
+			 * remade only when out of date, which ninja decides, so it does not hold this one back */
+			if (makefirst)
+				break;
+			fprintf(stderr, "%s: %s\n", out->pendingerr.v[i] + 1, strerror(err));
 			/* a double-colon rule names it, but does not remake an include, and make stops without
 			 * a second message; only a file no rule names gets the no rule error */
 			if (!targetnamed(out, out->pending.v[i])) {
@@ -602,7 +633,7 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 
 		/* the parser read this file in already: only the rules that may make it are left to decide */
 		if (inc->inlined) {
-			char *m = missingmsg(ctx, paths.v[i], ENOENT);
+			char *m = locmsg(ctx, paths.v[i]);
 
 			addstr(&ctx->out->pending, paths.v[i]);
 			addpendingerr(&ctx->out->pendingerr, inc->optional, m);
@@ -639,7 +670,7 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 			path = single ? single : g.gl_pathv[j];
 			src = readfile(path);
 			if (!src) {
-				char *m = missingmsg(ctx, path, errno);
+				char *m = locmsg(ctx, path);
 
 				addstr(&ctx->out->pending, path);
 				addpendingerr(&ctx->out->pendingerr, inc->optional, m);
@@ -659,7 +690,7 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 			 * goals: it is left pending, and the runner remakes it and reads the file again. the
 			 * text of the entry only marks it as required, its message is not printed */
 			{
-				char *m = missingmsg(ctx, path, ENOENT);
+				char *m = locmsg(ctx, path);
 
 				addstr(&ctx->out->pending, path);
 				addpendingerr(&ctx->out->pendingerr, inc->optional, m);
@@ -857,7 +888,7 @@ evalsnippet(struct EvalCtx *ctx, const char *path, const char *src)
 	struct RuleSet *saved_out;
 	int rc;
 
-	if (parse(path, src, &ast, ctx->mode) < 0)
+	if (parse(path, src, &ast, ctx->mode, ctx->incdirs) < 0)
 		return -1;
 	/* recipe and graph expansion contexts do have an env but no mutable
 	 * ruleset because the graph has already been constructed by then.
@@ -882,7 +913,7 @@ evalsnippet(struct EvalCtx *ctx, const char *path, const char *src)
 }
 
 int
-eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, int nobuiltinrules, int nobuiltinvars, enum ShinMode mode, struct RuleSet *out)
+eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envoverride, int nobuiltinrules, int nobuiltinvars, enum ShinMode mode, const struct StrList *incdirs, struct RuleSet *out)
 {
 	struct Env env;
 	struct EvalCtx ctx;
@@ -899,6 +930,7 @@ eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envover
 	ctx.out = out;
 	ctx.cur_path = path;
 	ctx.mode = mode;
+	ctx.incdirs = incdirs;
 	if (pre) {
 		rc = evalnodes((const struct NodeList *)pre, out, &ctx);
 		if (rc < 0) {

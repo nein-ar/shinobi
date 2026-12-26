@@ -436,7 +436,7 @@ patruleviable(const struct PatRules *rules, const struct PatRule *rule, const st
 		 * the first pass prefers the rules whose prerequisites exist, as make does */
 		ok = pattargetexists(rules, graph, s) ||
 		     (target && (hasword(&target->prereqs, s) || hasword(&target->order_only, s))) ||
-		     (chain && (findctarget(graph, s) || patbuildable(rules, graph, s, depth)));
+		     (chain && (hasword(&graph->phony, s) || findctarget(graph, s) || patbuildable(rules, graph, s, depth)));
 		free(s);
 		if (!ok)
 			return 0;

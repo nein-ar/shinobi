@@ -13,7 +13,7 @@
 static void
 usage(FILE *fp, const char *argv0)
 {
-	fprintf(fp, "usage: %s [-age] [-G ninja|dot|compdb] [-M posix2024|posix2008|gnu] [-C dir] [-f file] [target ...]\n", argv0);
+	fprintf(fp, "usage: %s [-age] [-E string] [-G ninja|dot|compdb] [-I dir] [-M posix2024|posix2008|gnu] [-C dir] [-f file] [target ...]\n", argv0);
 }
 
 static int
@@ -428,6 +428,42 @@ main(int argc, char **argv)
 			free(assigns);
 			free(goals);
 			return 0;
+		} else if (strcmp(argv[i], "-E") == 0 || longcount(argv[i], "--eval")) {
+			const char *text = 0;
+
+			if (argv[i][1] == '-') {
+				const char *eq = strchr(argv[i], '=');
+
+				if (eq) {
+					text = eq + 1;
+				} else if (i + 1 < argc) {
+					text = argv[++i];
+				}
+			} else {
+				text = takearg(argc, argv, &i);
+			}
+			if (!text) {
+				fprintf(stderr, "specify a string\n\n");
+				usage(stderr, argv[0]);
+				free(assigns);
+				free(goals);
+				return 2;
+			}
+			addstr(&sg.evals, text);
+		} else if (argv[i][0] == '-' && argv[i][1] == 'I') {
+			const char *dir = takearg(argc, argv, &i);
+			char *flag;
+
+			if (!dir) {
+				fprintf(stderr, "specify a directory\n\n");
+				usage(stderr, argv[0]);
+				free(assigns);
+				free(goals);
+				return 2;
+			}
+			flag = cat3("-I", dir, "");
+			addstr(&sg.flags, flag);
+			free(flag);
 		} else if (argv[i][0] == '-' && argv[i][1] == 'C') {
 			const char *dir = takearg(argc, argv, &i);
 
@@ -492,6 +528,17 @@ main(int argc, char **argv)
 			goals[ngoals++] = argv[i];
 		}
 	}
+	{
+		/* MAKEFILES names makefiles read before the one that is made, after the -E texts, as make reads them */
+		const char *mf = getenv("MAKEFILES");
+
+		if (mf && mf[0]) {
+			char *line = cat3("-include ", mf, "");
+
+			addstr(&sg.evals, line);
+			free(line);
+		}
+	}
 	for (i = 0; i < (int)nassigns; i++)
 		addstr(&sg.assigns, assigns[i]);
 	for (i = 0; i < (int)ngoals; i++)
@@ -512,6 +559,7 @@ main(int argc, char **argv)
 	}
 	if (dump_ast) {
 		char *mkpath;
+		struct StrList incdirs;
 
 		mkpath = 0;
 		if (loadmakefile(path, &mkpath, &src) < 0) {
@@ -530,8 +578,10 @@ main(int argc, char **argv)
 		{
 			int rc;
 
-			rc = parse(path, src, &ast, mode);
+			subgraphincdirs(&sg, &incdirs);
+			rc = parse(path, src, &ast, mode, &incdirs);
 			if (rc < 0) {
+				freestrs(&incdirs);
 				free(assigns);
 				free(goals);
 				free(pathbuf);
@@ -552,7 +602,8 @@ main(int argc, char **argv)
 				}
 			}
 		}
-		if (eval(path, &ast, 0, env_override, 0, 0, mode, &rs) < 0) {
+		if (eval(path, &ast, 0, env_override, 0, 0, mode, &incdirs, &rs) < 0) {
+			freestrs(&incdirs);
 			free(assigns);
 			free(goals);
 			freeast(&ast);
@@ -561,6 +612,7 @@ main(int argc, char **argv)
 			freesubgraph(&sg);
 			return 2;
 		}
+		freestrs(&incdirs);
 		dumpruleset(&rs);
 		freeruleset(&rs);
 		freeast(&ast);

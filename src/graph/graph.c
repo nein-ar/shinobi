@@ -507,6 +507,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	graph->oneshell = ruleset->oneshell;
 	graph->silent = ruleset->silent;
 	addwords(&graph->silenttargets, &ruleset->silenttargets);
+	addwords(&graph->phony, &ruleset->phony);
 	ctx.mode = mode;
 	if (!ruleset->nobuiltinrules)
 		imprules(&gs.sufs, mode);
@@ -937,6 +938,7 @@ freegraph(struct Graph *graph)
 	}
 	freeenv(&graph->env);
 	freestrs(&graph->silenttargets);
+	freestrs(&graph->phony);
 	free(graph->shell);
 	free(graph->shellflags);
 	for (i = 0; i < graph->nsubs; i++)

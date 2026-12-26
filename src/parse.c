@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 /*
  * parse owns the first bit of the pipeline:
@@ -36,7 +37,7 @@ static struct Arena *g_ast_arena;
 static int preprocfile(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc,
                        enum ShinMode mode);
 static int preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc,
-                        struct SpecialTargets *targets, enum ShinMode mode);
+                        struct SpecialTargets *targets, enum ShinMode mode, const char *shown);
 static int preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc *inc,
                           struct SpecialTargets *targets, enum ShinMode mode, char **used);
 
@@ -613,34 +614,52 @@ dirpart(const char *path)
 	return xstrndup(path, (size_t)(slash - path));
 }
 
+/* the file an include names, as make looks for it: as named, in the directory of the including
+ * file, then in each -I directory. a file that is there is taken even when it cannot be read, so the
+ * read error is the one that is said. 0 when none of the places has it. */
+static char *
+findinclude(const char *dir, const char *incarg, const struct StrList *incdirs)
+{
+	char *full;
+	size_t i;
+
+	if (access(incarg, F_OK) == 0)
+		return xstrdup(incarg);
+	if (strcmp(dir, ".") != 0) {
+		full = joinpath(dir, incarg);
+		if (access(full, F_OK) == 0)
+			return full;
+		free(full);
+	}
+	for (i = 0; incdirs && i < incdirs->n; i++) {
+		full = joinpath(incdirs->v[i], incarg);
+		if (access(full, F_OK) == 0)
+			return full;
+		free(full);
+	}
+	return 0;
+}
+
 static int
 preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc *inc,
                struct SpecialTargets *targets, enum ShinMode mode, char **used)
 {
 	int rc;
 
-	rc = preprocfile0(incarg, 0, pre, inc, targets, mode);
-	if (rc == 0) {
-		*used = xstrdup(incarg);
-		return 0;
-	}
-	if (strcmp(dir, ".") == 0)
+	*used = findinclude(dir, incarg, pre->incdirs);
+	if (!*used)
 		return -1;
-	{
-		char *full;
-
-		full = joinpath(dir, incarg);
-		rc = preprocfile0(full, 0, pre, inc, targets, mode);
-		if (rc == 0)
-			*used = xstrdup(full);
-		free(full);
-		return rc;
+	rc = preprocfile0(*used, 0, pre, inc, targets, mode, incarg);
+	if (rc != 0) {
+		free(*used);
+		*used = 0;
 	}
+	return rc;
 }
 
 static int
 preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc,
-             struct SpecialTargets *targets, enum ShinMode mode)
+             struct SpecialTargets *targets, enum ShinMode mode, const char *shown)
 {
 	char *src, *dir;
 	const char *p;
@@ -648,7 +667,7 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 	struct PreLine line;
 
 	if (hasinc(inc, path)) {
-		dielikemake(path, 0, "include cycle", path);
+		dielikemake(shown, 0, "include cycle", shown);
 		return -1;
 	}
 	if (src_override) {
@@ -667,13 +686,13 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 	/* main file is added in eval, it would come before .POSIX */
 	if (inc->n > 1) {
 		memset(&line, 0, sizeof(line));
-		line.path = xstrdup(path);
+		line.path = xstrdup(shown);
 		line.text = cat3("MAKEFILE_LIST += ", path, "");
 		pre->v = xrealloc(pre->v, (pre->n + 1) * sizeof(pre->v[0]));
 		pre->v[pre->n++] = line;
 	}
 	while (readline(&p, &lineno, &line, targets->recipeprefix, defdepth > 0)) {
-		line.path = xstrdup(path);
+		line.path = xstrdup(shown);
 		if (!line.isrecipe) {
 			char *trim, *incarg;
 			int opt;
@@ -693,7 +712,7 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 
 					opt = haskw(trim, "-include") || haskw(trim, "sinclude");
 					if (mode == MODE_POSIX_2008 && opt) {
-						dielikemake(path, line.line0,
+						dielikemake(shown, line.line0,
 						            "optional includes are not valid in POSIX 2008", 0);
 						free(trim);
 						free(line.path);
@@ -704,7 +723,7 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 						return -2;
 					}
 					if (mode == MODE_POSIX_2024 && haskw(trim, "sinclude")) {
-						dielikemake(path, line.line0,
+						dielikemake(shown, line.line0,
 						            "'sinclude' is not valid in POSIX 2024; use '-include'", 0);
 						free(trim);
 						free(line.path);
@@ -781,23 +800,7 @@ preprocfile(const char *path, const char *src_override, struct Pre *pre, struct 
 	struct SpecialTargets targets;
 
 	initspecialtargets(&targets);
-	return preprocfile0(path, src_override, pre, inc, &targets, mode);
-}
-
-int
-preproc(const char *path, struct Pre *pre, enum ShinMode mode)
-{
-	struct Inc inc;
-
-	memset(pre, 0, sizeof(*pre));
-	memset(&inc, 0, sizeof(inc));
-	if (preprocfile(path, 0, pre, &inc, mode) < 0) {
-		free(inc.v);
-		freepre(pre);
-		return -1;
-	}
-	free(inc.v);
-	return 0;
+	return preprocfile0(path, src_override, pre, inc, &targets, mode, path);
 }
 
 void
@@ -1617,13 +1620,14 @@ buildast(const char *path, const struct Pre *pre, struct Ast *ast, enum ShinMode
 
 /* preprocess and parse */
 int
-parse(const char *path, const char *src, struct Ast *ast, enum ShinMode mode)
+parse(const char *path, const char *src, struct Ast *ast, enum ShinMode mode, const struct StrList *incdirs)
 {
 	struct Pre pre;
 	struct Inc inc;
 	int rc;
 
 	memset(&pre, 0, sizeof(pre));
+	pre.incdirs = incdirs;
 	memset(&inc, 0, sizeof(inc));
 	rc = preprocfile(path, src, &pre, &inc, mode);
 	free(inc.v);

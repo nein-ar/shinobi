@@ -289,15 +289,39 @@ readfile(const char *path)
 	return buf;
 }
 
+/* the default makefile names, in the order make looks for them */
+static const char *const defaults[] = {
+    "GNUmakefile",
+    "makefile",
+    "Makefile",
+    0,
+};
+
+/* the line that includes the default names as optional includes, for when none of them exists */
+const char *
+defaultinclude(void)
+{
+	static char *line;
+	size_t i, n;
+
+	if (line)
+		return line;
+	n = sizeof("-include") + 1;
+	for (i = 0; defaults[i]; i++)
+		n += strlen(defaults[i]) + 1;
+	line = xmalloc(n + 1);
+	strcpy(line, "-include");
+	for (i = 0; defaults[i]; i++) {
+		strcat(line, " ");
+		strcat(line, defaults[i]);
+	}
+	strcat(line, "\n");
+	return line;
+}
+
 int
 loadmakefile(const char *path, char **path_out, char **src_out)
 {
-	static const char *const defaults[] = {
-	    "GNUmakefile",
-	    "makefile",
-	    "Makefile",
-	    0,
-	};
 	size_t i;
 	char *src;
 	char *fullpath;
@@ -315,6 +339,12 @@ loadmakefile(const char *path, char **path_out, char **src_out)
 			fullpath = xstrdup(defaults[i]);
 			break;
 		}
+	}
+	if (!src && !path) {
+		/* no default makefile: the names are included, so each is remade by a rule that names it, as
+		 * make remakes them, and a name that stays missing is not an error */
+		fullpath = xstrdup(defaults[0]);
+		src = xstrdup(defaultinclude());
 	}
 	if (!src) {
 		free(fullpath);

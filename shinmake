@@ -12,9 +12,42 @@ die() {
 
 # make the included files a rule makes, then read them. shin exits 3 and lists them in build.pending, one
 # "required" or "optional" and a path per line. each is tried once: a failed remake of an optional one is
-# ignored, as make ignores it, and a required one that is still missing after its rule stops the run.
+# ignored, as make ignores it, and a required one that its rule ran for and that is still missing is left out.
 # SHINMAKE_PASSES bounds the chain of includes that include further ones.
 # $1 is the flag that quiets ninja, empty when ninja's status lines are wanted; the rest is shin's arguments
+# ninja prints a block of its own for a command that failed: a FAILED line, the command, and a last line. the
+# command has named the failed line already, in make's words, so the block is dropped here. ninja also prints
+# a command's stderr on its stdout, so the line the command wrote for make's report goes to stderr here, in
+# the order it was written. the status of ninja goes through a file, since the status of a pipe is that of
+# its last command.
+run_ninja() {
+	( "$ninja" "$@" 2>&1; printf '%s\n' "$?" >build.status ) | {
+		skip=
+		while IFS= read -r line; do
+			if [ -n "$skip" ]; then
+				skip=
+				continue
+			fi
+			case $line in
+			"FAILED: ["*) skip=1 ;;
+			"ninja: build stopped: subcommand failed.") ;;
+			"$progname: *** ["*"] Error "*|"$progname: ["*"] Error "*" (ignored)")
+				# a required include that fails after an optional one is reported as a failed remake instead
+				[ -n "$noerrline" ] || printf '%s\n' "$line" >&2 ;;
+			"ninja: error: "*)
+				say_graph_error "$line" ;;
+			*) if [ -n "$dryrun" ]; then printf '%b\n' "$line"; else printf '%s\n' "$line"; fi ;;
+			esac
+		done
+	}
+	status=1
+	read -r status <build.status || status=1
+	rm -f build.status
+	# a failed command gives make's status for a failed recipe, whatever the command exited with
+	[ "$status" -eq 0 ] || return 2
+	return 0
+}
+
 passes_until_done() {
 	quiet=$1
 	shift
@@ -28,6 +61,8 @@ passes_until_done() {
 		[ "$rc" -eq 3 ] || return "$rc"
 		[ "$passes" -lt "$max_passes" ] || die "included files still missing after $max_passes passes (SHINMAKE_PASSES)"
 		fresh=0
+		failed=
+		optfailed=
 		while read -r kind path msg; do
 			case " $tried " in
 			*" $path "*) continue ;;
@@ -38,20 +73,32 @@ passes_until_done() {
 				# make says nothing about an optional include it could not remake, so neither does this
 				if out=$("$ninja" $quiet "$path" 2>&1); then
 					[ -z "$out" ] || printf '%s\n' "$out"
+				else
+					optfailed=1
 				fi
-			elif out=$("$ninja" $quiet "$path" 2>&1); then
-				[ -z "$out" ] || printf '%s\n' "$out"
-			else
-				# make reports the include it could not read first, then why the remake stopped
-				[ -z "$msg" ] || printf '%s\n' "$msg" >&2
-				printf '%s\n' "$out" | while IFS= read -r line; do say_graph_error "$line"; done
-				exit 2
+			elif [ -n "$optfailed" ]; then
+				# make has an optional include that failed before this one, and then it does not give the
+				# Error block for a required one: it says the remake failed, at the include, and goes on
+				noerrline=1
+				run_ninja $quiet "$path" && ri=0 || ri=$?
+				noerrline=
+				[ "$ri" -eq 0 ] || failed="$failed${msg%": $path"}: Failed to remake makefile '$path'.
+"
+			elif ! run_ninja $quiet "$path"; then
+				# with -k make goes on with the other includes and says at the end which ones failed, as
+				# it does for a makefile it could not remake; without it the run stops here
+				[ -n "$keep" ] || exit 2
+				failed="$failed${msg%": $path"}: Failed to remake makefile '$path'.
+"
 			fi
 		done <build.pending
+		if [ -n "$failed" ]; then
+			printf '%s' "$failed" >&2
+			exit 2
+		fi
+		# an include that its rule made and that is still missing is left out, as make leaves it: the last
+		# pass wrote the graph with it left out
 		if [ "$fresh" -eq 0 ]; then
-			while read -r kind path msg; do
-				[ "$kind" = required ] && [ ! -e "$path" ] && die "$path is still missing after its rule ran"
-			done <build.pending
 			return 0
 		fi
 	done
@@ -211,6 +258,17 @@ while [ -n "$inherited" ]; do
 	s|k|n|i|r|R|S|w) inherit_opts="$inherit_opts -$c" ;;
 	esac
 done
+# the include directories are words of their own in MAKEFLAGS. they are options of shin, so they go in front
+# of the arguments, and the graph is read with them as well as the MAKEFLAGS written from it
+set -f
+inherit_incs=
+for word in ${MAKEFLAGS-}; do
+	case $word in
+	-I?*) inherit_incs="$inherit_incs $word" ;;
+	esac
+done
+set -- $inherit_incs "$@"
+set +f
 set -f
 MAKEFLAGS=$("$shin" --print-makeflags $inherit_opts "$@") || die "$shin could not read the options"
 set +f
@@ -257,36 +315,6 @@ fi
 
 passes_until_done "$quiet" "$@" || exit 2
 
-# ninja prints a block of its own for a command that failed: a FAILED line, the command, and a last line. the
-# command has named the failed line already, in make's words, so the block is dropped here. ninja also prints
-# a command's stderr on its stdout, so the line the command wrote for make's report goes to stderr here, in
-# the order it was written. the status of ninja goes through a file, since the status of a pipe is that of
-# its last command.
-run_ninja() {
-	( "$ninja" "$@" 2>&1; printf '%s\n' "$?" >build.status ) | {
-		skip=
-		while IFS= read -r line; do
-			if [ -n "$skip" ]; then
-				skip=
-				continue
-			fi
-			case $line in
-			"FAILED: ["*) skip=1 ;;
-			"ninja: build stopped: subcommand failed.") ;;
-			"$progname: *** ["*"] Error "*|"$progname: ["*"] Error "*" (ignored)")
-				printf '%s\n' "$line" >&2 ;;
-			*) if [ -n "$dryrun" ]; then printf '%b\n' "$line"; else printf '%s\n' "$line"; fi ;;
-			esac
-		done
-	}
-	status=1
-	read -r status <build.status || status=1
-	rm -f build.status
-	# a failed command gives make's status for a failed recipe, whatever the command exited with
-	[ "$status" -eq 0 ] || return 2
-	return 0
-}
-
 # goals that are clean are said so here, as make says it; ninja runs only when one of them is dirty
 if [ -z "$dryrun" ]; then
 	report_uptodate "$goals"
@@ -298,7 +326,6 @@ if [ -z "$dryrun" ]; then
 		exit 2
 	fi
 fi
-
 
 set --
 if [ -n "$jobs" ]; then
