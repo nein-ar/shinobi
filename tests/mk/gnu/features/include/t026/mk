@@ -1,4 +1,4 @@
-
-all:;@echo $(FOO)
+$(shell chmod 000 inc1)
+all:;@echo $(FOO); chmod 644 inc1
 include inc1
 inc1:; @ $@ && echo FOO := bar > $@
