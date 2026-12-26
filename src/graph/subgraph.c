@@ -1,6 +1,7 @@
 #include "internal.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -810,7 +811,7 @@ static char *
 makeflagsline(const struct SubGraph *sg)
 {
 	struct StrList counts, longs, incs;
-	char letters[sizeof("bikeRnrSsw")];
+	char letters[sizeof("bikeRnqrSsw")];
 	char *line;
 	size_t i, nletters, k;
 	int any;
@@ -834,7 +835,7 @@ makeflagsline(const struct SubGraph *sg)
 		} else if (f[0] == '-' && f[1] == 'I' && f[2]) {
 			addstr(&incs, f);
 			any = 1;
-		} else if (f[0] == '-' && f[1] && !f[2] && strchr("bikeRnrSsw", f[1])) {
+		} else if (f[0] == '-' && f[1] && !f[2] && strchr("bikeRnqrSsw", f[1])) {
 			for (k = 0; k < nletters && letters[k] != f[1]; k++)
 				;
 			if (k == nletters)
@@ -1293,6 +1294,13 @@ buildsubgraph(struct SubGraph *sg)
 	if (!sg->cwd)
 		sg->cwd = getcwddup();
 	rc = buildsubgraph0(sg, &stack);
+	if (rc > 0) {
+		/* a failed include is left as a sub-make recipe, which reports it. nothing above the
+		 * top makefile does, so the makefile named by -f is reported here, as make does. */
+		fprintf(stderr, "%s: %s: %s\n", shinprogname(), sg->makefile, strerror(errno));
+		fprintf(stderr, "%s: *** No rule to make target '%s'.  Stop.\n", shinprogname(), sg->makefile);
+		rc = -2;
+	}
 	if (rc < 0) {
 		while (stack.n)
 			popstack(&stack);

@@ -1,5 +1,6 @@
 #include "internal.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,6 +47,7 @@ shinmode_parse(const char *s, enum ShinMode *out)
 }
 
 static const char *progname = "shin";
+static const char *makename = "shin";
 
 void
 set_progname(const char *name)
@@ -57,6 +59,34 @@ const char *
 shinprogname(void)
 {
 	return progname;
+}
+
+/* the value of $(MAKE): the name the program was invoked by. */
+void
+set_makename(const char *name)
+{
+	makename = name;
+}
+
+const char *
+shinmakename(void)
+{
+	return makename;
+}
+
+/* a name with a slash that is not absolute is joined to the working directory now,
+ * so a later -C does not change what a sub-make runs. */
+char *
+absolutename(const char *name)
+{
+	char *cwd, *out;
+
+	if (!strchr(name, '/') || name[0] == '/')
+		return xstrdup(name);
+	cwd = getcwddup();
+	out = joinpath(cwd, name);
+	free(cwd);
+	return out;
 }
 
 void *
@@ -396,6 +426,10 @@ getcwddup(void)
 		buf = xmalloc(size);
 		if (getcwd(buf, size))
 			return buf;
+		if (errno != ERANGE) {
+			fprintf(stderr, "%s: cannot read the working directory: %s\n", shinprogname(), strerror(errno));
+			exit(2);
+		}
 		free(buf);
 		size *= 2;
 	}

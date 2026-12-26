@@ -198,7 +198,6 @@ seedenv(struct Env *env, int isposix, int envoverride, int nobuiltinvars, enum S
 	char *cwd;
 	size_t i;
 	static const struct DefaultVar makeinternal[] = {
-		{"MAKE", "make"},
 		{"SHELL", SHELL_DEFAULT},
 		{".SHELLFLAGS", SHELLFLAGS_DEFAULT},
 		{0, 0},
@@ -285,6 +284,8 @@ seedenv(struct Env *env, int isposix, int envoverride, int nobuiltinvars, enum S
 
 	/* make itself defines these, so -R keeps them, as the reference make does */
 	seeddefaults(env, makeinternal);
+	/* MAKE is the name this program was invoked by, so a recipe runs the same program again */
+	envsetvar(env, "MAKE", xstrdup(shinmakename()), 0, ORIGIN_DEFAULT, 0);
 	if (nobuiltinvars) {
 		/* -R drops the other default variables, the environment is still imported below */
 	} else if (mode == MODE_POSIX_2024) {

@@ -52,6 +52,9 @@ struct SpecialTargets {
 void *xmalloc(size_t n);
 void set_progname(const char *name);
 const char *shinprogname(void);
+void set_makename(const char *name);
+const char *shinmakename(void);
+char *absolutename(const char *name);
 void warnlikemake(const char *path, int line, const char *msg);
 void dielikemake(const char *path, int line, const char *msg, const char *detail);
 void *xrealloc(void *p, size_t n);

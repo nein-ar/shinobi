@@ -1,6 +1,7 @@
 #!/bin/sh
 # make on shin for the test suite: shinmake reads the options, makes the included files, asks shin for the
-# graph and runs ninja on it. the wrapper only names the shin and the ninja it uses, and its own program name.
+# graph and runs ninja on it. the wrapper only names the shin and the ninja it uses, and the name it was run
+# by, which is what $(MAKE) expands to.
 self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repo_dir=$(CDPATH= cd -- "$self_dir/.." && pwd)
-SHIN=${SHIN:-"$repo_dir/shin"} NINJA=${NINJA:-ninja} SHIN_PROGNAME="${0##*/}" exec "$repo_dir/shinmake" "$@"
+SHIN=${SHIN:-"$repo_dir/shin"} NINJA=${NINJA:-ninja} SHIN_PROGNAME="$0" exec "$repo_dir/shinmake" "$@"

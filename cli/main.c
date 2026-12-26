@@ -351,7 +351,7 @@ stdoption(struct SubGraph *sg, int argc, char **argv, int *i)
 		return 1;
 	}
 	if (a[0] == '-' && a[1] && a[1] != '-' && strspn(a + 1, "bikrRnsSwtqB") == strlen(a + 1)) {
-		if (strpbrk(a + 1, "tqB")) {
+		if (strpbrk(a + 1, "tB")) {
 			char *msg;
 
 			msg = cat3("option ", a, " is not taken by shin: the runner walks the graph");
@@ -382,6 +382,7 @@ main(int argc, char **argv)
 	};
 	const char *path;
 	const char *pname;
+	const char *base;
 	char *pathbuf;
 	char *src;
 	int dump_ast;
@@ -401,10 +402,16 @@ main(int argc, char **argv)
 	struct SubGraph sg;
 	int got;
 
-	/* needed for test runner outputs to have accurate 'prog:' prefix */
+	/* shinmake and the test wrapper name the make they stand for in SHIN_PROGNAME. it is
+	 * taken off the environment, so it is not read as a make variable. */
 	pname = getenv("SHIN_PROGNAME");
 	if (pname)
-		set_progname(pname);
+		unsetenv("SHIN_PROGNAME");
+	else
+		pname = argv[0];
+	base = strrchr(pname, '/');
+	set_progname(base ? base + 1 : pname);
+	set_makename(absolutename(pname));
 	path = 0;
 	pathbuf = 0;
 	dump_ast = 0;

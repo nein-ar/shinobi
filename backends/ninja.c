@@ -484,6 +484,23 @@ hascommands(const struct Target *t)
 	return t->recipes.n > 0 || t->commands;
 }
 
+/* a target whose every recipe line is a + line, which -q runs. */
+#define RECURSIVE_MARK ": __shin_recursive__ && "
+
+static int
+allrecursive(const struct Target *t)
+{
+	size_t i;
+
+	if (t->recipes.n == 0)
+		return 0;
+	for (i = 0; i < t->recipes.n; i++) {
+		if (!t->recipes.v[i].recursive)
+			return 0;
+	}
+	return 1;
+}
+
 static char *
 rulecmd(const struct Graph *graph, const struct Target *t)
 {
@@ -492,6 +509,14 @@ rulecmd(const struct Graph *graph, const struct Target *t)
 	struct Env merged;
 
 	cmd = graph->oneshell ? joinscript(graph, t) : joinrecipes(graph, t);
+	/* shinmake runs an edge of + lines only under -q, as make does, and finds it by this mark */
+	if (allrecursive(t)) {
+		char *marked;
+
+		marked = cat3(RECURSIVE_MARK, cmd, "");
+		free(cmd);
+		cmd = marked;
+	}
 	memset(&merged, 0, sizeof(merged));
 	vars = graphtargetenv(graph, t, &merged);
 	env = exportenv(vars);

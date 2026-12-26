@@ -3,7 +3,18 @@
 # flags, the jobs and the goals come from shin's own answers; the only option the runner takes is -C, which
 # moves to the directory before shin looks for the makefile.
 
-progname=${SHIN_PROGNAME:-${0##*/}}
+# the name this make was invoked by is what $(MAKE) expands to, as in the reference make. a relative
+# name with a slash is taken from the directory it was started in, before any -C moves away from it.
+self=${SHIN_PROGNAME:-$0}
+case $self in
+*/*)
+	case $self in
+	/*) ;;
+	*) dir=$(pwd) || { printf '%s: cannot read the working directory\n' "${self##*/}" >&2; exit 2; }
+	   self=$dir/$self ;;
+	esac ;;
+esac
+progname=${self##*/}
 
 die() {
 	printf '%s: %s\n' "$progname" "$*" >&2
@@ -136,9 +147,15 @@ goal_has_commands() {
 
 # a recipe of $(info) alone runs no command, but shin writes it as one that prints the text, marked
 # __shin_info__. such a goal is run now, so its text comes out as make's does, and it counts as up to date.
-goal_only_info() {
+# the edges of + lines only are marked __shin_recursive__ at their start. make runs those under -q alone, so
+# a goal whose other edges are all such runs now under -q and counts as up to date; without -q it is dirty.
+goal_runs_now() {
 	cmds=$(NINJA_STATUS= "$ninja" -f build.ninja -n -v "$1" 2>&1) || return 1
-	if printf '%s\n' "$cmds" | grep -qv ' # __shin_info__$'; then
+	if ! printf '%s\n' "$cmds" | grep -qv ' # __shin_info__$'; then
+		return 0
+	fi
+	[ -n "$question" ] || return 1
+	if printf '%s\n' "$cmds" | grep -qv -e ' # __shin_info__$' -e '^: __shin_recursive__ && '; then
 		return 1
 	fi
 	return 0
@@ -166,14 +183,17 @@ report_uptodate() {
 			say_graph_error "$out"
 			return 2
 		fi
-		if [ "$out" != "ninja: no work to do." ] && goal_only_info "$goal"; then
+		if [ "$out" != "ninja: no work to do." ] && goal_runs_now "$goal"; then
 			if ! "$ninja" --quiet -f build.ninja "$goal"; then
 				return 2
 			fi
 			out="ninja: no work to do."
 		fi
 		if [ "$out" = "ninja: no work to do." ]; then
-			if goal_has_commands "$goal"; then
+			# -q says nothing of a goal that is clean: its status is the answer
+			if [ -n "$question" ]; then
+				:
+			elif goal_has_commands "$goal"; then
 				printf "%s: '%s' is up to date.\n" "$progname" "$goal"
 			else
 				printf "%s: Nothing to be done for '%s'.\n" "$progname" "$goal"
@@ -197,7 +217,7 @@ envopts=${GNUMAKEFLAGS-}
 GNUMAKEFLAGS=
 export GNUMAKEFLAGS
 runshin() {
-	GNUMAKEFLAGS=$envopts "$shin" "$@"
+	GNUMAKEFLAGS=$envopts SHIN_PROGNAME=$self "$shin" "$@"
 }
 ninja=${NINJA:-ninja}
 
@@ -271,10 +291,10 @@ for word in ${MAKEFLAGS-}; do
 	-I?*) inherit_incs="$inherit_incs $word" ;;
 	esac
 done
-set -- $inherit_incs "$@"
+set -- $inherit_incs $inherit_opts "$@"
 set +f
 set -f
-MAKEFLAGS=$(runshin --print-makeflags $inherit_opts "$@") || die "$shin could not read the options"
+MAKEFLAGS=$(runshin --print-makeflags "$@") || die "$shin could not read the options"
 set +f
 export MAKEFLAGS
 
@@ -315,6 +335,10 @@ esac
 case $letters in
 *n*) dryrun=1 ;;
 esac
+question=
+case $letters in
+*q*) question=1 ;;
+esac
 
 goals=$(runshin --print-goals "$@") || die "$shin could not read the goals"
 
@@ -336,6 +360,10 @@ if [ -z "$dryrun" ]; then
 	fi
 	if [ "$uptodate_rc" -ne 1 ]; then
 		exit 2
+	fi
+	# -q runs nothing: a goal that needs making is the status 1
+	if [ -n "$question" ]; then
+		exit 1
 	fi
 fi
 

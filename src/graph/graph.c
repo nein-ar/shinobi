@@ -477,12 +477,49 @@ inheritenv(struct GraphState *gs, struct Graph *graph, char *seen, const struct 
 	}
 }
 
+/* whether the MAKEFLAGS value holds r or R. its words are option letters, a bare first word
+ * being the letters too; a long option or a variable assignment is not, and an option that takes
+ * an argument ends the letters of its word. */
+static int
+makeflagsnorules(struct Env *env)
+{
+	struct Var *v;
+	const char *s, *w;
+	size_t n, k;
+	int first, found;
+
+	v = findvar(env, "MAKEFLAGS");
+	if (!v || !v->val)
+		return 0;
+	found = 0;
+	first = 1;
+	for (s = v->val; ; s += n) {
+		s += strspn(s, " \t");
+		if (!*s)
+			break;
+		n = strcspn(s, " \t");
+		w = s;
+		/* a long option, and a variable assignment as the command line gives it, carry no letters */
+		if (!(w[0] == '-' && w[1] == '-') && !memchr(w, '=', n) && (w[0] == '-' || first)) {
+			for (k = w[0] == '-' ? 1 : 0; k < n; k++) {
+				if (w[k] == 'r' || w[k] == 'R')
+					found = 1;
+				if (strchr("CfIjlWoOE", w[k]))
+					break;
+			}
+		}
+		first = 0;
+	}
+	return found;
+}
+
 int
 buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Graph *graph, enum ShinMode mode)
 {
 	size_t i, j;
 	struct GraphState gs;
 	struct EvalCtx ctx;
+	int nobuiltinrules;
 
 	memset(graph, 0, sizeof(*graph));
 	memset(&gs, 0, sizeof(gs));
@@ -509,14 +546,18 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	addwords(&graph->silenttargets, &ruleset->silenttargets);
 	addwords(&graph->phony, &ruleset->phony);
 	ctx.mode = mode;
-	if (!ruleset->nobuiltinrules)
-		imprules(&gs.sufs, mode);
 
 	for (i = 0; i < ruleset->nvars; i++)
 		evalassign(&ctx, &ruleset->vars[i]);
 
 	for (i = 0; i < ruleset->ntvars; i++)
 		addtassign(&gs, &ruleset->tvars[i]);
+
+	/* the makefile may set MAKEFLAGS to -r or -R, which holds for the whole run, so the builtin
+	 * rules are decided once its assignments are in */
+	nobuiltinrules = ruleset->nobuiltinrules || makeflagsnorules(&gs.env);
+	if (!nobuiltinrules)
+		imprules(&gs.sufs, mode);
 
 	for (i = 0; i < gs.nrules; i++) {
 		if (!issufrule(&gs.rules[i]))
@@ -588,7 +629,7 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	} else {
 		addvpaths(&gs.patterns, &ruleset->vpaths);
 	}
-	if (!ruleset->nobuiltinrules && imppatrules(&gs.patterns, gs.mode) < 0) {
+	if (!nobuiltinrules && imppatrules(&gs.patterns, gs.mode) < 0) {
 		free(gs.tas);
 		freepatrule(&gs.patterns);
 		freesufrules(&gs.sufs);
