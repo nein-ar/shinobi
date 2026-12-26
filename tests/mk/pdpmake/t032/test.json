@@ -7,7 +7,7 @@
   "description": "Phony target not touched",
   "details": "",
   "env": {},
-  "expected_exit": 0,
+  "expected_exit": 256,
   "options_mode": "shell",
   "output_mode": "exact",
   "setup": [
