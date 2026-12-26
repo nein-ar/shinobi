@@ -331,6 +331,14 @@ joinscript(const struct Graph *graph, const struct Target *t)
 	return script;
 }
 
+/* a target with commands is up to date when nothing is run for it, while one with none has nothing to do.
+ * the generated file names the targets with commands, as ninja keeps no such fact of its own. */
+static int
+hascommands(const struct Target *t)
+{
+	return t->recipes.n > 0 || t->commands;
+}
+
 static char *
 rulecmd(const struct Graph *graph, const struct Target *t)
 {
@@ -532,6 +540,8 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 			continue;
 		if (!claimtarget(graph->v[i].name))
 			continue;
+		if (hascommands(&graph->v[i]))
+			fprintf(fp, "# commands %s\n", graph->v[i].name);
 		if (graph->v[i].recipes.n > 0) {
 			char *cmd;
 			int id;

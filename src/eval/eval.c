@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 /*
  * eval does the second pass over the built ast
@@ -530,7 +531,7 @@ resolveincludes(struct RuleSet *out)
 				addstr(&keep, out->pending.v[i]);
 				addstr(&keeperr, out->pendingerr.v[i]);
 			}
-		} else if (out->pendingerr.v[i][0]) {
+		} else if (out->pendingerr.v[i][0] && access(out->pending.v[i], F_OK) != 0) {
 			fprintf(stderr, "%s\n", out->pendingerr.v[i]);
 		}
 	}
@@ -557,6 +558,13 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 		const char *word;
 		glob_t g;
 		int grc;
+
+		/* the parser read this file in already: only the rules that may make it are left to decide */
+		if (inc->inlined) {
+			addstr(&ctx->out->pending, paths.v[i]);
+			addstr(&ctx->out->pendingerr, inc->optional ? "" : paths.v[i]);
+			continue;
+		}
 
 		memset(&g, 0, sizeof(g));
 		single = 0;
@@ -600,6 +608,11 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 				return -1;
 			}
 			free(src);
+			/* a file a rule makes is remade when it is out of date, as make does before it reads the
+			 * goals: it is left pending, and the runner remakes it and reads the file again. the
+			 * text of the entry only marks it as required, its message is not printed */
+			addstr(&ctx->out->pending, path);
+			addstr(&ctx->out->pendingerr, inc->optional ? "" : path);
 		}
 		if (single)
 			free(single);
@@ -842,6 +855,11 @@ eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envover
 	}
 	rc = evalnodes((const struct NodeList *)ast, out, &ctx);
 	resolveincludes(out);
+	/* a makefile a rule makes is remade and read again before the goals run, as make does */
+	if (rc == 0 && rulemakes(out, path)) {
+		addstr(&out->pending, path);
+		addstr(&out->pendingerr, path);
+	}
 	freeenv(&env);
 	freestrs(&ctx.exports);
 	out->unexports = ctx.unexports;

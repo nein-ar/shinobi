@@ -77,6 +77,7 @@ struct PreLine {
 	int line0;
 	int line1;
 	int isrecipe;
+	int inlined; /* an include whose text the preprocessor already read in */
 	char recipeprefix;
 };
 
@@ -142,6 +143,7 @@ struct RuleNode {
 struct IncludeNode {
 	int optional;
 	int sinclude;
+	int inlined; /* read in already: only its rules may make it */
 	char *path;
 };
 
@@ -254,6 +256,7 @@ struct Target {
 	int phony;
 	int wanted;
 	int norule; /* given an empty recipe: none is searched for */
+	int commands; /* a rule gave it commands, even ones that expand to nothing */
 	int implicit; /* made by a pattern rule, not written in the makefile */
 };
 

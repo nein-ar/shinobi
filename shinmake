@@ -3,8 +3,10 @@
 # flags, the jobs and the goals come from shin's own answers; the only option the runner takes is -C, which
 # moves to the directory before shin looks for the makefile.
 
+progname=${SHIN_PROGNAME:-${0##*/}}
+
 die() {
-	printf 'shinmake: %s\n' "$*" >&2
+	printf '%s: %s\n' "$progname" "$*" >&2
 	exit 2
 }
 
@@ -43,11 +45,97 @@ passes_until_done() {
 		done <build.pending
 		if [ "$fresh" -eq 0 ]; then
 			while read -r kind path; do
-				[ "$kind" = required ] && die "$path is still missing after its rule ran"
+				[ "$kind" = required ] && [ ! -e "$path" ] && die "$path is still missing after its rule ran"
 			done <build.pending
 			return 0
 		fi
 	done
+}
+
+# ninja says a graph error in its own words; make says it in these. a message that is not one of these is
+# printed as ninja said it.
+say_graph_error() {
+	case $1 in
+	"ninja: error: '"*", needed by '"*", missing and no known rule to make it")
+		rest=${1#"ninja: error: '"}
+		target=${rest%%"', needed by '"*}
+		rest=${rest#*"', needed by '"}
+		needer=${rest%%"', missing and no known rule to make it"}
+		printf "%s: *** No rule to make target '%s', needed by '%s'.  Stop.\n" "$progname" "$target" "$needer" >&2
+		;;
+	"ninja: error: unknown target '"*"'")
+		target=${1#"ninja: error: unknown target '"}
+		target=${target%"'"}
+		printf "%s: *** No rule to make target '%s'.  Stop.\n" "$progname" "$target" >&2
+		;;
+	*)
+		printf '%s\n' "$1" >&2
+		;;
+	esac
+}
+
+# make says what it did not remake, once per goal: "Nothing to be done" for a goal with no commands, "is up
+# to date" for one with commands, even an empty one. ninja names a clean goal by its own message, and shin
+# writes a "# commands NAME" line for each target that has commands. a goal whose graph is wrong stops the
+# run here, in make's words, with status 2.
+goal_has_commands() {
+	grep -Fqx "# commands $1" build.ninja
+}
+
+# a recipe of $(info) alone runs no command, but shin writes it as one that prints the text, marked
+# __shin_info__. such a goal is run now, so its text comes out as make's does, and it counts as up to date.
+goal_only_info() {
+	cmds=$(NINJA_STATUS= "$ninja" -f build.ninja -n -v "$1" 2>&1) || return 1
+	if printf '%s\n' "$cmds" | grep -qv ' # __shin_info__$'; then
+		return 1
+	fi
+	return 0
+}
+
+report_uptodate() {
+	all_clean=1
+	if [ -z "$1" ]; then
+		# the default line is in ninja's escaping, where a dollar is written as two
+		set -- "$(sed -n 's/^default //p' build.ninja 2>/dev/null | sed -n '1p' | sed 's/\$\(.\)/\1/g')"
+		if [ -z "$1" ]; then
+			printf '%s: *** No targets.  Stop.\n' "$progname" >&2
+			return 2
+		fi
+	fi
+	oldifs=$IFS
+	IFS='
+'
+	set -f
+	for goal in $1; do
+		IFS=$oldifs
+		set +f
+		out=$("$ninja" -f build.ninja -n "$goal" 2>&1)
+		if [ $? -ne 0 ]; then
+			say_graph_error "$out"
+			return 2
+		fi
+		if [ "$out" != "ninja: no work to do." ] && goal_only_info "$goal"; then
+			if ! "$ninja" --quiet -f build.ninja "$goal"; then
+				return 2
+			fi
+			out="ninja: no work to do."
+		fi
+		if [ "$out" = "ninja: no work to do." ]; then
+			if goal_has_commands "$goal"; then
+				printf "%s: '%s' is up to date.\n" "$progname" "$goal"
+			else
+				printf "%s: Nothing to be done for '%s'.\n" "$progname" "$goal"
+			fi
+		else
+			all_clean=0
+		fi
+		IFS='
+'
+		set -f
+	done
+	set +f
+	IFS=$oldifs
+	[ "$all_clean" -eq 1 ]
 }
 
 case $0 in
@@ -59,6 +147,8 @@ shin=${SHIN:-shin}
 ninja=${NINJA:-ninja}
 
 generate=
+uptodate=
+ninja_quiet=
 n=$#
 while [ "$n" -gt 0 ]; do
 	arg=$1
@@ -77,6 +167,12 @@ while [ "$n" -gt 0 ]; do
 	--generate)
 		generate=1
 		;;
+	--uptodate)
+		uptodate=1
+		;;
+	--quiet-ninja)
+		ninja_quiet=1
+		;;
 	*)
 		set -- "$@" "$arg"
 		;;
@@ -86,6 +182,13 @@ done
 # the wrapper of the test suite asks for the generation alone, with ninja quiet, and runs ninja itself
 if [ -n "$generate" ]; then
 	passes_until_done --quiet "$@"
+	exit $?
+fi
+
+# the wrapper asks whether every goal is clean, after the generation: 0 means nothing is left to run
+if [ -n "$uptodate" ]; then
+	goals=$("$shin" --print-goals "$@") || die "$shin could not read the goals"
+	report_uptodate "$goals"
 	exit $?
 fi
 
@@ -146,14 +249,25 @@ goals=$("$shin" --print-goals "$@") || die "$shin could not read the goals"
 # make -s hides ninja's status lines. only ninja takes --quiet, samu does not: the probe keeps the lines there
 quiet=
 case $letters in
-*s*)
-	if "$ninja" --quiet --version >/dev/null 2>&1; then
-		quiet=--quiet
-	fi
-	;;
+*s*) ninja_quiet=1 ;;
 esac
+if [ -n "$ninja_quiet" ] && "$ninja" --quiet --version >/dev/null 2>&1; then
+	quiet=--quiet
+fi
 
 passes_until_done "$quiet" "$@" || exit 2
+
+# goals that are clean are said so here, as make says it; ninja runs only when one of them is dirty
+if [ -z "$dryrun" ]; then
+	report_uptodate "$goals"
+	uptodate_rc=$?
+	if [ "$uptodate_rc" -eq 0 ]; then
+		exit 0
+	fi
+	if [ "$uptodate_rc" -ne 1 ]; then
+		exit 2
+	fi
+fi
 
 
 set --

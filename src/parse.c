@@ -38,7 +38,7 @@ static int preprocfile(const char *path, const char *src_override, struct Pre *p
 static int preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct Inc *inc,
                         struct SpecialTargets *targets, enum ShinMode mode);
 static int preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc *inc,
-                          struct SpecialTargets *targets, enum ShinMode mode);
+                          struct SpecialTargets *targets, enum ShinMode mode, char **used);
 
 static char *
 astdup(const char *s, size_t n)
@@ -609,13 +609,15 @@ dirpart(const char *path)
 
 static int
 preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc *inc,
-               struct SpecialTargets *targets, enum ShinMode mode)
+               struct SpecialTargets *targets, enum ShinMode mode, char **used)
 {
 	int rc;
 
 	rc = preprocfile0(incarg, 0, pre, inc, targets, mode);
-	if (rc == 0)
+	if (rc == 0) {
+		*used = xstrdup(incarg);
 		return 0;
+	}
 	if (strcmp(dir, ".") == 0)
 		return -1;
 	{
@@ -623,6 +625,8 @@ preprocinclude(const char *dir, const char *incarg, struct Pre *pre, struct Inc 
 
 		full = joinpath(dir, incarg);
 		rc = preprocfile0(full, 0, pre, inc, targets, mode);
+		if (rc == 0)
+			*used = xstrdup(full);
 		free(full);
 		return rc;
 	}
@@ -707,8 +711,24 @@ preprocfile0(const char *path, const char *src_override, struct Pre *pre, struct
 					kwlen = (haskw(trim, "-include") || haskw(trim, "sinclude")) ? 8 : 7;
 				incarg = trimdup(trim + kwlen, strlen(trim + kwlen));
 				if (isplainpath(incarg)) {
-					rc = preprocinclude(dir, incarg, pre, inc, targets, mode);
+					char *used = 0;
+
+					rc = preprocinclude(dir, incarg, pre, inc, targets, mode, &used);
 					if (rc == 0) {
+						struct PreLine mark;
+						int opt = haskw(trim, "-include") || haskw(trim, "sinclude");
+
+						/* the text is read in above, but a rule may make the file, so the
+						 * evaluator still sees the include, marked as read: it is then remade */
+						memset(&mark, 0, sizeof(mark));
+						mark.path = xstrdup(line.path);
+						mark.line0 = line.line0;
+						mark.line1 = line.line1;
+						mark.text = cat3(opt ? "-include " : "include ", used, "");
+						mark.inlined = 1;
+						pre->v = xrealloc(pre->v, (pre->n + 1) * sizeof(pre->v[0]));
+						pre->v[pre->n++] = mark;
+						free(used);
 						free(incarg);
 						free(line.path);
 						free(line.text);
@@ -798,6 +818,7 @@ parseinclude(const struct PreLine *line, const char *s, enum ShinMode mode)
 
 	memset(&state, 0, sizeof(state));
 	state.kind = NODE_INCLUDE;
+	state.data.include.inlined = line->inlined;
 	state.loc.line0 = line->line0;
 	state.loc.line1 = line->line1;
 

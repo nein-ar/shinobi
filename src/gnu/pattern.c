@@ -398,7 +398,10 @@ patbuildable(const struct PatRules *rules, const struct Graph *graph, const char
 	for (i = 0; i < rules->n && !ok; i++) {
 		char *stem;
 
-		if (!rules->v[i].recipes.n || !rules->v[i].prereqs.n || strcmp(rules->v[i].target, "%") == 0)
+		/* an empty rule, `%.x: ;`, makes its target with nothing to run, as make counts it */
+		if (!rules->v[i].empty && (!rules->v[i].recipes.n || !rules->v[i].prereqs.n))
+			continue;
+		if (strcmp(rules->v[i].target, "%") == 0)
 			continue;
 		for (d = 0; d < depth && patchain[d] != &rules->v[i]; d++)
 			;
@@ -429,9 +432,11 @@ patruleviable(const struct PatRules *rules, const struct PatRule *rule, const st
 			free(s);
 			return 0;
 		}
+		/* a name that some rule of the makefile mentions is only taken as makeable in the chain pass:
+		 * the first pass prefers the rules whose prerequisites exist, as make does */
 		ok = pattargetexists(rules, graph, s) ||
 		     (target && (hasword(&target->prereqs, s) || hasword(&target->order_only, s))) ||
-		     (chain && patbuildable(rules, graph, s, depth));
+		     (chain && (findctarget(graph, s) || patbuildable(rules, graph, s, depth)));
 		free(s);
 		if (!ok)
 			return 0;
@@ -464,6 +469,8 @@ instpatrule(const struct PatRules *rules, const struct Graph *graph, struct Targ
 			t->norule = 1;
 			t->implicit = 1;
 		}
+		if (rules->v[i].empty || rules->v[i].recipes.n > 0)
+			t->commands = 1;
 		/* prepend so $< is the inferred pattern source, before explicit prereqs */
 		if (rules->v[i].prereqs.n > 0) {
 			size_t np = rules->v[i].prereqs.n;

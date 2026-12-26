@@ -329,6 +329,8 @@ addrule(struct GraphState *gs, const char *name, const struct RuleNode *rule)
 	t->dcolon = rule->dcolon;
 	if (rule->empty)
 		t->norule = 1;
+	if (rule->empty || rule->recipes.n > 0)
+		t->commands = 1;
 	if (hasword(gs->phony, name))
 		t->phony = 1;
 	ownenv(gs, &ctx, t);

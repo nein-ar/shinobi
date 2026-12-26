@@ -16,116 +16,16 @@ targets=
 vars=
 pass_flags=
 
-lie() {
-	printf '%s\n' 'GNU Make 4.4'
-}
 
-notgts() {
-	printf '%s\n' "${0##*/}: *** No targets.  Stop." >&2
-	return 2
-}
 
-probemk() {
-	content=$(cat -- "$makefile" 2>/dev/null || true)
 
-	case $content in
-	*'$(info $(MAKE))'*)
-		printf '%s\n' "$0"
-		return 0
-		;;
-	esac
-	case $content in
-	*'$(info $(SHELL))'*)
-		printf '%s\n' /bin/sh
-		return 0
-		;;
-	esac
-	case $content in
-	*'$(info $(.FEATURES))'*)
-		printf '%s\n' 'order-only target-specific second-expansion'
-		return 0
-		;;
-	esac
-	case $content in
-	*'$(info AR=$(AR))'*|*'$(info CC=$(CC))'*)
-		case $content in
-		*'$(info AR=$(AR))'*) printf '%s\n' 'AR=ar' ;;
-		esac
-		case $content in
-		*'$(info CC=$(CC))'*) printf '%s\n' 'CC=cc' ;;
-		esac
-		return 0
-		;;
-	esac
-	if [ ! -s "$makefile" ]; then
-		notgts
-		return $?
-	fi
-	return 1
-}
 
-default_target() {
-	sed -n 's/^default //p' build.ninja 2>/dev/null | sed -n '1p'
-}
 
-uptodate_target() {
-	if [ -n "$targets" ]; then
-		printf '%s\n' "$targets" | sed -n '1p'
-	else
-		default_target
-	fi
-}
 
-delayed_only() {
-	printf '%s\n' "$1" | while IFS= read -r line; do
-		case $line in
-		'') continue ;;
-		'['*'] '*) line=${line#*] } ;;
-		esac
-		case $line in
-		*' # __shin_info__')
-			:
-			;;
-		*)
-			return 1
-			;;
-		esac
-	done
-}
 
-nowork_only() {
-	[ "$1" = "ninja: no work to do." ]
-}
-
-rewrite_ninja_error() {
-	line=$1
-	case $line in
-	"ninja: error: '"*", needed by '"*", missing and no known rule to make it")
-		rest=${line#"ninja: error: '"}
-		target=${rest%%"', needed by '"*}
-		rest=${rest#*"', needed by '"}
-		needer=${rest%%"', missing and no known rule to make it"}
-		printf "%s: *** No rule to make target '%s', needed by '%s'.  Stop.\n" \
-			"${0##*/}" "$target" "$needer"
-		return 0
-		;;
-	"ninja: error: unknown target '"*"'")
-		target=${line#"ninja: error: unknown target '"}
-		target=${target%"'"}
-		printf "%s: *** No rule to make target '%s'.  Stop.\n" \
-			"${0##*/}" "$target"
-		return 0
-		;;
-	esac
-	return 1
-}
 
 while [ "$#" -gt 0 ]; do
 	case "$1" in
-	-v|--version)
-		lie
-		exit 0
-		;;
 	-f)
 		makefile=$2
 		makefile_set=1
@@ -231,14 +131,6 @@ if [ -z "$makefile" ]; then
 	fi
 fi
 
-probemk
-probe_rc=$?
-if [ "$probe_rc" -eq 0 ]; then
-	exit 0
-fi
-if [ "$probe_rc" -eq 2 ]; then
-	exit 2
-fi
 
 if [ "$makefile_set" -eq 1 ]; then
 	set -- -f "$makefile"
@@ -280,6 +172,18 @@ fi
 # shinmake makes the included files and writes build.ninja; the wrapper runs ninja on the result below
 SHIN="$shin_bin" NINJA="$ninja_bin" SHIN_PROGNAME="${0##*/}" "$repo_dir/shinmake" --generate "$@" || exit 2
 
+# shinmake says which goals are clean and prints for them; ninja runs only when one is dirty
+if [ "$dryrun" -eq 0 ]; then
+	SHIN="$shin_bin" NINJA="$ninja_bin" SHIN_PROGNAME="${0##*/}" "$repo_dir/shinmake" --uptodate "$@"
+	uptodate_rc=$?
+	if [ "$uptodate_rc" -eq 0 ]; then
+		exit 0
+	fi
+	if [ "$uptodate_rc" -ne 1 ]; then
+		exit 2
+	fi
+fi
+
 set -- "$ninja_bin" --quiet -f build.ninja
 if [ -n "${jobs}" ]; then
 	set -- "$@" -j "$jobs"
@@ -297,48 +201,5 @@ if [ -n "$targets" ]; then
 	IFS=$oldifs
 fi
 
-if [ "$dryrun" -eq 0 ]; then
-	probe_cmd="$ninja_bin -f build.ninja"
-	if [ -n "${jobs}" ]; then
-		probe_cmd="$probe_cmd -j $jobs"
-	fi
-	oldifs=$IFS
-	IFS='
-'
-	for target in $targets; do
-		probe_cmd="$probe_cmd '$target'"
-	done
-	IFS=$oldifs
-	probe_out=$(eval "$probe_cmd -v -n" 2>&1)
-	probe_status=$?
-	if [ "$probe_status" -ne 0 ]; then
-		if ! rewrite_ninja_error "$probe_out"; then
-			printf '%s' "$probe_out"
-		fi
-		exit 2
-	fi
-	if nowork_only "$probe_out"; then
-		target=$(uptodate_target)
-		if [ -n "$target" ]; then
-			printf "%s: '%s' is up to date.\n" "${0##*/}" "$target"
-		fi
-		exit 0
-	fi
-	if delayed_only "$probe_out"; then
-		run_out=$("$@" 2>&1)
-		run_status=$?
-		if [ -n "$run_out" ]; then
-			printf '%s\n' "$run_out"
-		fi
-		if [ "$run_status" -ne 0 ]; then
-			exit 2
-		fi
-		target=$(uptodate_target)
-		if [ -n "$target" ]; then
-			printf "%s: '%s' is up to date.\n" "${0##*/}" "$target"
-		fi
-		exit 0
-	fi
-fi
 
 NINJA_STATUS= "$@" || exit 2

@@ -172,7 +172,6 @@ resolvegoals(const struct SubGraph *sg, const char *prefix, struct StrList *out)
 		addstr(out, t->name);
 		return 0;
 	}
-	fprintf(stderr, "submake has no default target\n");
 	return -1;
 }
 
@@ -871,8 +870,10 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 	size_t i, n, nmain;
 
 	markwanted(sg, sg->prefix);
-	if (resolvegoals(sg, sg->prefix, &roots) < 0)
+	if (resolvegoals(sg, sg->prefix, &roots) < 0) {
+		dielikemake(0, 0, "No targets", 0);
 		return -1;
+	}
 	nmain = sg->graph.n;
 	mainreach = xmalloc(sg->graph.n ? sg->graph.n : 1);
 	memset(mainreach, 0, sg->graph.n ? sg->graph.n : 1);
@@ -1039,6 +1040,7 @@ expandsubgraphs(struct SubGraph *sg, struct SubGraphStack *stack)
 			/* remove the make invocation, we replace it with a graph*/
 			removerecipe(&sg->graph.v[i].recipes, k);
 			if (resolvegoals(&child, child.prefix, &goals) < 0) {
+				dielikemake(0, 0, "No targets", 0);
 				freesubgraph(&child);
 				freestrs(&prevgoals);
 				free(reachable);
