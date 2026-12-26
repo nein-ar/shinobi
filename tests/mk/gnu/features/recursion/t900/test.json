@@ -6,6 +6,7 @@
   "details": "",
   "env": {},
   "expected_exit": 0,
+  "makefile_name": "Makefile",
   "options": "",
   "options_mode": "argv",
   "output_mode": "exact",

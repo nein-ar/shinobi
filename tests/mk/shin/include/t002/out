@@ -1,1 +1,2 @@
+echo "X = hello" > gen.mk
 X=hello

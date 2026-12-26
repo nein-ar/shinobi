@@ -73,7 +73,7 @@ static void
 astsplitwords(struct StrList *out, const char *s, size_t n);
 
 static void
-addrecipe_ast(struct RecipeList *dest, const char *raw);
+addrecipe_ast(struct RecipeList *dest, const char *raw, const char *path, int line);
 
 static int
 skipref(const char *s, size_t n, size_t *i);
@@ -430,10 +430,11 @@ astsplitwords(struct StrList *out, const char *s, size_t n)
 }
 
 static void
-addrecipe_ast(struct RecipeList *dest, const char *raw)
+addrecipe_ast(struct RecipeList *dest, const char *raw, const char *path, int line)
 {
 	struct Recipe *r;
 	const char *s;
+	char *where;
 	size_t n;
 
 	s = raw;
@@ -451,6 +452,11 @@ addrecipe_ast(struct RecipeList *dest, const char *raw)
 		n--;
 	r->body = astdup(s, n);
 	r->submake = parsesubmake(&r->sm, r->body);
+	n = strlen(path) + 32;
+	where = xmalloc(n);
+	snprintf(where, n, "%s:%d", path, line);
+	r->where = astdup(where, strlen(where));
+	free(where);
 }
 
 /* how many variable references are open at the end of s, so a backslash newline inside one is a space
@@ -993,7 +999,7 @@ parserule(const struct PreLine *line, const char *s, size_t n, size_t colon, int
 	if (semi != (size_t)-1) {
 		recipe = trimdup(rhs + semi + 1, rhsn - semi - 1);
 		if (recipe[0]) {
-			addrecipe_ast(&state.data.rule.recipes, recipe);
+			addrecipe_ast(&state.data.rule.recipes, recipe, line->path, line->line0);
 			free(recipe);
 		} else {
 			state.data.rule.empty = 1;
@@ -1455,7 +1461,7 @@ parseblock(const struct Pre *pre, size_t *i, struct NodeList *out, struct Node *
 			if (last_rule) {
 				if (!ruleinlist(out, last_rule))
 					last_rule = branchrule(out, last_rule, line);
-				addrecipe_ast(&last_rule->data.rule.recipes, line->text + 1);
+				addrecipe_ast(&last_rule->data.rule.recipes, line->text + 1, line->path, line->line0);
 				last_rule->loc.line1 = line->line1;
 				(*i)++;
 				continue;

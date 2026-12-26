@@ -2,6 +2,7 @@
 #include "internal.h"
 #include "posix.h"
 
+#include <errno.h>
 #include <glob.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -503,25 +504,55 @@ rulemakes(const struct RuleSet *rules, const char *path)
 	return 0;
 }
 
+/* a rule of either kind names the path as a target */
+static int
+targetnamed(const struct RuleSet *rules, const char *path)
+{
+	size_t r, k;
+
+	for (r = 0; r < rules->nrules; r++) {
+		for (k = 0; k < rules->rules[r].targets.n; k++) {
+			if (strcmp(rules->rules[r].targets.v[k], path) == 0)
+				return 1;
+		}
+	}
+	return 0;
+}
+
+/* the reason is the errno of the failed read, so a file that is there but unreadable says why */
 static char *
-missingmsg(const struct EvalCtx *ctx, const char *path)
+missingmsg(const struct EvalCtx *ctx, const char *path, int err)
 {
 	int n;
 	char *s;
 
-	n = snprintf(0, 0, "%s:%d: %s: No such file or directory", ctx->cur_path, ctx->cur_line, path);
+	n = snprintf(0, 0, "%s:%d: %s: %s", ctx->cur_path, ctx->cur_line, path, strerror(err));
 	s = xmalloc(n + 1);
-	snprintf(s, n + 1, "%s:%d: %s: No such file or directory", ctx->cur_path, ctx->cur_line, path);
+	snprintf(s, n + 1, "%s:%d: %s: %s", ctx->cur_path, ctx->cur_line, path, strerror(err));
 	return s;
 }
 
-/* a missing include may be made by a rule that comes after it, so it is decided once the whole file is
- * read: a file a rule makes is left pending for the runner, any other gets its error here */
+/* a required pending entry carries its message after an r, so one with no message, the makefile
+ * itself, is still required: an optional entry is the empty string */
 static void
+addpendingerr(struct StrList *errs, int optional, const char *msg)
+{
+	char *s;
+
+	s = optional ? xstrdup("") : cat3("r", msg, "");
+	addstr(errs, s);
+	free(s);
+}
+
+/* a missing include may be made by a rule that comes after it, so it is decided once the whole file is
+ * read: a file a rule makes is left pending for the runner, any other gets its error here, and a required
+ * one stops the makefile as make does, since no rule makes it. returns -1 when one stopped it */
+static int
 resolveincludes(struct RuleSet *out)
 {
 	struct StrList keep, keeperr;
 	size_t i;
+	int rc = 0;
 
 	memset(&keep, 0, sizeof(keep));
 	memset(&keeperr, 0, sizeof(keeperr));
@@ -531,14 +562,24 @@ resolveincludes(struct RuleSet *out)
 				addstr(&keep, out->pending.v[i]);
 				addstr(&keeperr, out->pendingerr.v[i]);
 			}
-		} else if (out->pendingerr.v[i][0] && access(out->pending.v[i], F_OK) != 0) {
-			fprintf(stderr, "%s\n", out->pendingerr.v[i]);
+		} else if (out->pendingerr.v[i][0] && access(out->pending.v[i], R_OK) != 0) {
+			fprintf(stderr, "%s\n", out->pendingerr.v[i] + 1);
+			/* a double-colon rule names it, but does not remake an include, and make stops without
+			 * a second message; only a file no rule names gets the no rule error */
+			if (!targetnamed(out, out->pending.v[i])) {
+				char *detail = cat3("'", out->pending.v[i], "'");
+
+				dielikemake(0, 0, "No rule to make target", detail);
+				free(detail);
+			}
+			rc = -1;
 		}
 	}
 	freestrs(&out->pending);
 	freestrs(&out->pendingerr);
 	out->pending = keep;
 	out->pendingerr = keeperr;
+	return rc;
 }
 
 static int
@@ -561,8 +602,11 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 
 		/* the parser read this file in already: only the rules that may make it are left to decide */
 		if (inc->inlined) {
+			char *m = missingmsg(ctx, paths.v[i], ENOENT);
+
 			addstr(&ctx->out->pending, paths.v[i]);
-			addstr(&ctx->out->pendingerr, inc->optional ? "" : paths.v[i]);
+			addpendingerr(&ctx->out->pendingerr, inc->optional, m);
+			free(m);
 			continue;
 		}
 
@@ -595,8 +639,11 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 			path = single ? single : g.gl_pathv[j];
 			src = readfile(path);
 			if (!src) {
+				char *m = missingmsg(ctx, path, errno);
+
 				addstr(&ctx->out->pending, path);
-				addstr(&ctx->out->pendingerr, inc->optional ? "" : missingmsg(ctx, path));
+				addpendingerr(&ctx->out->pendingerr, inc->optional, m);
+				free(m);
 				continue;
 			}
 			if (listmakefile(ctx, path, 0) < 0 || evalsnippet(ctx, path, src) < 0) {
@@ -611,8 +658,13 @@ evalinclude(struct EvalCtx *ctx, const struct IncludeNode *inc)
 			/* a file a rule makes is remade when it is out of date, as make does before it reads the
 			 * goals: it is left pending, and the runner remakes it and reads the file again. the
 			 * text of the entry only marks it as required, its message is not printed */
-			addstr(&ctx->out->pending, path);
-			addstr(&ctx->out->pendingerr, inc->optional ? "" : path);
+			{
+				char *m = missingmsg(ctx, path, ENOENT);
+
+				addstr(&ctx->out->pending, path);
+				addpendingerr(&ctx->out->pendingerr, inc->optional, m);
+				free(m);
+			}
 		}
 		if (single)
 			free(single);
@@ -785,6 +837,11 @@ evalnodes(const struct NodeList *in, struct RuleSet *out, struct EvalCtx *ctx)
 		out->secondary = 1;
 	if (out && targets.oneshell)
 		out->oneshell = 1;
+	if (out && targets.silent)
+		out->silent = 1;
+	if (out)
+		addwords(&out->silenttargets, &targets.silenttargets);
+	freestrs(&targets.silenttargets);
 	if (out)
 		out->posix = targets.posix;
 	freestrs(&targets.phony);
@@ -854,11 +911,12 @@ eval(const char *path, const struct Ast *ast, const struct Ast *pre, int envover
 		return -1;
 	}
 	rc = evalnodes((const struct NodeList *)ast, out, &ctx);
-	resolveincludes(out);
+	if (resolveincludes(out) < 0 && rc == 0)
+		rc = -1;
 	/* a makefile a rule makes is remade and read again before the goals run, as make does */
 	if (rc == 0 && rulemakes(out, path)) {
 		addstr(&out->pending, path);
-		addstr(&out->pendingerr, path);
+		addpendingerr(&out->pendingerr, 0, "");
 	}
 	freeenv(&env);
 	freestrs(&ctx.exports);
@@ -909,6 +967,7 @@ freeruleset(struct RuleSet *ruleset)
 	freestrs(&ruleset->phony);
 	freestrs(&ruleset->vpaths);
 	freestrs(&ruleset->unexports);
+	freestrs(&ruleset->silenttargets);
 	freestrs(&ruleset->pending);
 	freestrs(&ruleset->pendingerr);
 	memset(ruleset, 0, sizeof(*ruleset));

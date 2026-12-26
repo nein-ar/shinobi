@@ -13,6 +13,8 @@ initspecialtargets(struct SpecialTargets *targets)
 	targets->secondary = 0;
 	targets->oneshell = 0;
 	targets->secondexp = 0;
+	targets->silent = 0;
+	memset(&targets->silenttargets, 0, sizeof(targets->silenttargets));
 }
 
 void
@@ -54,6 +56,15 @@ handlespecialrule(struct SpecialTargets *targets, const struct RuleNode *rule)
 	}
 	if (rule->targets.n == 1 && strcmp(rule->targets.v[0], ".ONESHELL") == 0 && rule->prereqs.n == 0) {
 		targets->oneshell = 1;
+		return 1;
+	}
+	if (rule->targets.n == 1 && strcmp(rule->targets.v[0], ".SILENT") == 0) {
+		if (rule->prereqs.n == 0)
+			targets->silent = 1;
+		for (i = 0; i < rule->prereqs.n; i++) {
+			if (!hasword(&targets->silenttargets, rule->prereqs.v[i]))
+				addstr(&targets->silenttargets, rule->prereqs.v[i]);
+		}
 		return 1;
 	}
 	if (rule->targets.n == 1 && strcmp(rule->targets.v[0], ".EXPORT_ALL_VARIABLES") == 0) {

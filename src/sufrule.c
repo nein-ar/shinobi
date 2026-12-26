@@ -420,6 +420,7 @@ instsufrule(const struct SufRules *rules,
 					t->recipes.v[t->recipes.n].body = exp;
 					t->recipes.v[t->recipes.n].prefix = 0;
 					t->recipes.v[t->recipes.n].silent = rules->sufs[r].recipes.v[k].silent;
+					t->recipes.v[t->recipes.n].where = rules->sufs[r].recipes.v[k].where ? xstrdup(rules->sufs[r].recipes.v[k].where) : 0;
 					t->recipes.v[t->recipes.n].ignore = rules->sufs[r].recipes.v[k].ignore;
 					t->recipes.v[t->recipes.n].recursive = rules->sufs[r].recipes.v[k].recursive;
 					t->recipes.v[t->recipes.n].submake = rules->sufs[r].recipes.v[k].submake;
@@ -474,6 +475,7 @@ instsufrule(const struct SufRules *rules,
 				t->recipes.v[t->recipes.n].body = exp;
 				t->recipes.v[t->recipes.n].prefix = 0;
 				t->recipes.v[t->recipes.n].silent = rules->singlesuf[j].recipes.v[k].silent;
+				t->recipes.v[t->recipes.n].where = rules->singlesuf[j].recipes.v[k].where ? xstrdup(rules->singlesuf[j].recipes.v[k].where) : 0;
 				t->recipes.v[t->recipes.n].ignore = rules->singlesuf[j].recipes.v[k].ignore;
 				t->recipes.v[t->recipes.n].recursive = rules->singlesuf[j].recipes.v[k].recursive;
 				t->recipes.v[t->recipes.n].submake = rules->singlesuf[j].recipes.v[k].submake;

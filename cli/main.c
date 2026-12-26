@@ -624,8 +624,11 @@ main(int argc, char **argv)
 			freesubgraph(&sg);
 			return 2;
 		}
-		for (p = 0; p < sg.pending.n; p++)
-			fprintf(fp, "%s %s\n", sg.pendingerr.v[p][0] ? "required" : "optional", sg.pending.v[p]);
+		for (p = 0; p < sg.pending.n; p++) {
+			const char *err = sg.pendingerr.v[p];
+
+			fprintf(fp, "%s %s %s\n", err[0] ? "required" : "optional", sg.pending.v[p], err[0] ? err + 1 : "");
+		}
 		ok = fclose(fp) == 0;
 		free(pathbuf);
 		freesubgraph(&sg);

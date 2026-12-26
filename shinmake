@@ -28,7 +28,7 @@ passes_until_done() {
 		[ "$rc" -eq 3 ] || return "$rc"
 		[ "$passes" -lt "$max_passes" ] || die "included files still missing after $max_passes passes (SHINMAKE_PASSES)"
 		fresh=0
-		while read -r kind path; do
+		while read -r kind path msg; do
 			case " $tried " in
 			*" $path "*) continue ;;
 			esac
@@ -39,12 +39,17 @@ passes_until_done() {
 				if out=$("$ninja" $quiet "$path" 2>&1); then
 					[ -z "$out" ] || printf '%s\n' "$out"
 				fi
-			elif ! "$ninja" $quiet "$path"; then
+			elif out=$("$ninja" $quiet "$path" 2>&1); then
+				[ -z "$out" ] || printf '%s\n' "$out"
+			else
+				# make reports the include it could not read first, then why the remake stopped
+				[ -z "$msg" ] || printf '%s\n' "$msg" >&2
+				printf '%s\n' "$out" | while IFS= read -r line; do say_graph_error "$line"; done
 				exit 2
 			fi
 		done <build.pending
 		if [ "$fresh" -eq 0 ]; then
-			while read -r kind path; do
+			while read -r kind path msg; do
 				[ "$kind" = required ] && [ ! -e "$path" ] && die "$path is still missing after its rule ran"
 			done <build.pending
 			return 0
@@ -148,7 +153,6 @@ ninja=${NINJA:-ninja}
 
 generate=
 uptodate=
-ninja_quiet=
 n=$#
 while [ "$n" -gt 0 ]; do
 	arg=$1
@@ -170,9 +174,6 @@ while [ "$n" -gt 0 ]; do
 	--uptodate)
 		uptodate=1
 		;;
-	--quiet-ninja)
-		ninja_quiet=1
-		;;
 	*)
 		set -- "$@" "$arg"
 		;;
@@ -192,7 +193,8 @@ if [ -n "$uptodate" ]; then
 	exit $?
 fi
 
-MAKE=$make_name
+# as make has it, a MAKE in the environment names the make, and only without one is it this program
+MAKE=${MAKE:-$make_name}
 export MAKE
 # a sub-make started by $(MAKE) inherits the letters of the MAKEFLAGS it was given, as make does;
 # only the letters shin takes are passed on
@@ -246,16 +248,44 @@ esac
 
 goals=$("$shin" --print-goals "$@") || die "$shin could not read the goals"
 
-# make -s hides ninja's status lines. only ninja takes --quiet, samu does not: the probe keeps the lines there
+# make prints no status line of its own, the commands are echoed by the commands themselves. ninja prints
+# one line per edge unless it is quiet, and only ninja takes --quiet: samu keeps its lines
 quiet=
-case $letters in
-*s*) ninja_quiet=1 ;;
-esac
-if [ -n "$ninja_quiet" ] && "$ninja" --quiet --version >/dev/null 2>&1; then
+if "$ninja" --quiet --version >/dev/null 2>&1; then
 	quiet=--quiet
 fi
 
 passes_until_done "$quiet" "$@" || exit 2
+
+# ninja prints a block of its own for a command that failed: a FAILED line, the command, and a last line. the
+# command has named the failed line already, in make's words, so the block is dropped here. ninja also prints
+# a command's stderr on its stdout, so the line the command wrote for make's report goes to stderr here, in
+# the order it was written. the status of ninja goes through a file, since the status of a pipe is that of
+# its last command.
+run_ninja() {
+	( "$ninja" "$@" 2>&1; printf '%s\n' "$?" >build.status ) | {
+		skip=
+		while IFS= read -r line; do
+			if [ -n "$skip" ]; then
+				skip=
+				continue
+			fi
+			case $line in
+			"FAILED: ["*) skip=1 ;;
+			"ninja: build stopped: subcommand failed.") ;;
+			"$progname: *** ["*"] Error "*|"$progname: ["*"] Error "*" (ignored)")
+				printf '%s\n' "$line" >&2 ;;
+			*) if [ -n "$dryrun" ]; then printf '%b\n' "$line"; else printf '%s\n' "$line"; fi ;;
+			esac
+		done
+	}
+	status=1
+	read -r status <build.status || status=1
+	rm -f build.status
+	# a failed command gives make's status for a failed recipe, whatever the command exited with
+	[ "$status" -eq 0 ] || return 2
+	return 0
+}
 
 # goals that are clean are said so here, as make says it; ninja runs only when one of them is dirty
 if [ -z "$dryrun" ]; then
@@ -278,8 +308,10 @@ if [ -n "$keep" ]; then
 	set -- "$@" -k 0
 fi
 if [ -n "$dryrun" ]; then
-	set -- "$@" -n -v
-	# make -n prints the commands alone, without ninja's status prefix
+	# make -n prints the text of each line, which ninja prints as the description of its edge. the
+	# description is escaped, and run_ninja reads it back. nothing is quiet here.
+	set -- "$@" -n
+	quiet=
 	NINJA_STATUS=
 	export NINJA_STATUS
 fi
@@ -292,4 +324,5 @@ for goal in $goals; do
 done
 set +f
 IFS=$oldifs
-exec "$ninja" $quiet "$@"
+run_ninja $quiet "$@"
+exit $?

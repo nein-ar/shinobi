@@ -1,2 +1,4 @@
+print "one\n";
+print "two\n";
 one
 two

@@ -44,10 +44,13 @@ struct SpecialTargets {
 	int secondary; /* .SECONDARY */
 	int oneshell; /* .ONESHELL */
 	int secondexp; /* .SECONDEXPANSION */
+	int silent; /* .SILENT with no prerequisites: no recipe line is echoed */
+	struct StrList silenttargets; /* .SILENT with prerequisites: the targets whose recipe lines are not echoed */
 };
 
 void *xmalloc(size_t n);
 void set_progname(const char *name);
+const char *shinprogname(void);
 void warnlikemake(const char *path, int line, const char *msg);
 void dielikemake(const char *path, int line, const char *msg, const char *detail);
 void *xrealloc(void *p, size_t n);

@@ -104,6 +104,7 @@ struct SubMake {
 struct Recipe {
 	char *body;
 	char *prefix; /* the @ - + characters the line began with, a .ONESHELL script keeps them after its first line */
+	char *where; /* file:line of the line: make names it when the line fails. 0 for text no makefile line gave */
 	int silent;
 	int ignore;
 	int recursive;
@@ -208,9 +209,11 @@ struct RuleSet {
 	int export_all;
 	struct StrList unexports; /* named by unexport, the graph marks them so recipes do not inherit them */
 	struct StrList pending; /* missing includes: the runner makes those a rule makes, then shin reads them */
-	struct StrList pendingerr; /* per pending entry, the error for a missing include, empty if optional */
+	struct StrList pendingerr; /* per pending entry: empty if optional, else r and the error for a missing include */
 	int secondary;
 	int oneshell;
+	int silent; /* .SILENT with no prerequisites, or -s: no recipe line is echoed */
+	struct StrList silenttargets; /* .SILENT with prerequisites: their recipe lines are not echoed */
 	int posix;
 	int envoverride;
 	int nobuiltinrules; /* -r: no implicit rules, no suffix list */
@@ -273,6 +276,8 @@ struct Graph {
 	size_t nsubs;
 	int secondary;
 	int oneshell;
+	int silent; /* no recipe line is echoed: .SILENT with no prerequisites, or -s */
+	struct StrList silenttargets; /* the targets named by .SILENT, whose recipe lines are not echoed */
 	struct Env env; /* the global env, shared by every target that does not keep its own */
 	char *shell; /* SHELL and .SHELLFLAGS as the makefile leaves them, each recipe line runs as shell flags line */
 	char *shellflags;

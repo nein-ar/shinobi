@@ -1194,6 +1194,10 @@ buildsubgraph0(struct SubGraph *sg, struct SubGraphStack *stack)
 	rc = eval(path, &ast, havepre ? &pre : 0, envoverride, nobuiltinrules, nobuiltinvars, sg->mode, &rs);
 	if (rc < 0)
 		goto out;
+	for (i = 0; i < sg->flags.n; i++) {
+		if (strcmp(sg->flags.v[i], "-s") == 0)
+			rs.silent = 1;
+	}
 	addwords(&sg->pending, &rs.pending);
 	addwords(&sg->pendingerr, &rs.pendingerr);
 	if (sg->wanted) {

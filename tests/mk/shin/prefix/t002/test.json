@@ -8,7 +8,7 @@
   "expected_exit": 512,
   "options": "",
   "options_mode": "argv",
-  "output_mode": "regex",
+  "output_mode": "exact",
   "setup": [],
   "stdin": "",
   "suite": "shin",

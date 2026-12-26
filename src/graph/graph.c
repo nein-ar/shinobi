@@ -256,6 +256,7 @@ addstaticpatrecipe(struct Target *t, const struct Recipe *src, const char *stem)
 	t->recipes.v[t->recipes.n].body = exp;
 	t->recipes.v[t->recipes.n].prefix = 0;
 	t->recipes.v[t->recipes.n].silent = src->silent;
+	t->recipes.v[t->recipes.n].where = src->where ? xstrdup(src->where) : 0;
 	t->recipes.v[t->recipes.n].ignore = src->ignore;
 	t->recipes.v[t->recipes.n].recursive = src->recursive;
 	t->recipes.v[t->recipes.n].submake = src->submake;
@@ -504,6 +505,8 @@ buildgraph(const struct RuleSet *ruleset, const struct StrList *goals, struct Gr
 	ctx.export_all = ruleset->export_all;
 	graph->secondary = ruleset->secondary;
 	graph->oneshell = ruleset->oneshell;
+	graph->silent = ruleset->silent;
+	addwords(&graph->silenttargets, &ruleset->silenttargets);
 	ctx.mode = mode;
 	if (!ruleset->nobuiltinrules)
 		imprules(&gs.sufs, mode);
@@ -848,7 +851,9 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 				nr = &new_recipes.v[new_recipes.n++];
 				memset(nr, 0, sizeof(*nr));
 				nr->body = xstrdup(side_effects.v[j]);
-				nr->silent = r->silent;
+				/* the text of $(info) is printed by its command, make echoes no line for it */
+				nr->silent = 1;
+				nr->where = 0;
 				nr->ignore = r->ignore;
 			}
 			memset(&loop, 0, sizeof(loop));
@@ -861,6 +866,7 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 					nr = &new_recipes.v[new_recipes.n++];
 					*nr = *r;
 					nr->prefix = r->prefix ? xstrdup(r->prefix) : 0;
+					nr->where = r->where ? xstrdup(r->where) : 0;
 					memset(&nr->sm, 0, sizeof(nr->sm));
 					nr->body = loop.v[j];
 					nr->submake = parsesubmake(&nr->sm, nr->body);
@@ -879,6 +885,7 @@ expandgraph(struct Graph *graph, enum ShinMode mode)
 				nr = &new_recipes.v[new_recipes.n++];
 				*nr = *r;
 				nr->prefix = r->prefix ? xstrdup(r->prefix) : 0;
+				nr->where = r->where ? xstrdup(r->where) : 0;
 				nr->body = exp;
 					freesubmake(&nr->sm);
 					nr->submake = parsesubmake(&nr->sm, nr->body);
@@ -929,6 +936,7 @@ freegraph(struct Graph *graph)
 		freeenv(&graph->v[i].env);
 	}
 	freeenv(&graph->env);
+	freestrs(&graph->silenttargets);
 	free(graph->shell);
 	free(graph->shellflags);
 	for (i = 0; i < graph->nsubs; i++)

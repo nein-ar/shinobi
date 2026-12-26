@@ -205,28 +205,38 @@ trimright(const char *s)
 	return out;
 }
 
-/* the text of a script passed to the shell as one argument. a backslash and a newline are written as escapes
- * that printf %b reads back, so the shell sees the script as it was written, with its lines and quoting */
+/* a backslash and a newline are written as escapes that printf %b reads back, so a text given to a shell
+ * as one argument keeps its lines and its backslashes */
 static char *
-shellscript(const struct Graph *graph, const char *script)
+printfescape(const char *s)
 {
 	size_t i, n;
-	char *escaped, *quoted, *spec, *head, *out;
+	char *escaped;
 
-	escaped = xmalloc(2 * strlen(script) + 1);
+	escaped = xmalloc(2 * strlen(s) + 1);
 	n = 0;
-	for (i = 0; script[i]; i++) {
-		if (script[i] == '\\') {
+	for (i = 0; s[i]; i++) {
+		if (s[i] == '\\') {
 			escaped[n++] = '\\';
 			escaped[n++] = '\\';
-		} else if (script[i] == '\n') {
+		} else if (s[i] == '\n') {
 			escaped[n++] = '\\';
 			escaped[n++] = 'n';
 		} else {
-			escaped[n++] = script[i];
+			escaped[n++] = s[i];
 		}
 	}
 	escaped[n] = 0;
+	return escaped;
+}
+
+/* the text of a script passed to the shell as one argument, read back by printf %b */
+static char *
+shellscript(const struct Graph *graph, const char *script)
+{
+	char *escaped, *quoted, *spec, *head, *out;
+
+	escaped = printfescape(script);
 	quoted = shellquote(escaped);
 	free(escaped);
 	spec = shellspec(graph);
@@ -235,6 +245,88 @@ shellscript(const struct Graph *graph, const char *script)
 	free(quoted);
 	out = cat3(head, ")\"", "");
 	free(head);
+	return out;
+}
+
+/* make echoes a recipe line, as written, before it runs it, unless the line is silent: an @ on it, a silent
+ * target, .SILENT or -s. the echo is a printf put in front of the line, so it comes out in order with the
+ * output of the lines before it */
+static int
+isecho(const struct Graph *graph, const struct Target *t, int silent)
+{
+	return !silent && !graph->silent && !hasword(&graph->silenttargets, t->name);
+}
+
+static char *
+echoprefix(const char *text)
+{
+	char *escaped, *quoted, *out;
+
+	escaped = printfescape(text);
+	quoted = shellquote(escaped);
+	out = cat3("printf '%b\\n' ", quoted, " && ");
+	free(escaped);
+	free(quoted);
+	return out;
+}
+
+/* the description of an edge is the text make prints for its lines, as make -n prints it: ninja prints it
+ * in a dry run, and shinmake reads the escapes back. an edge with no recipe line of its own, such as the
+ * text of $(info), has none, and ninja then prints its command. */
+static char *
+describe(const struct Target *t)
+{
+	struct StrList texts;
+	char *joined, *esc, *out;
+	size_t i;
+
+	memset(&texts, 0, sizeof(texts));
+	for (i = 0; i < t->recipes.n; i++) {
+		char *text;
+
+		if (!t->recipes.v[i].where)
+			continue;
+		text = trimright(t->recipes.v[i].body);
+		if (text[0])
+			addstr(&texts, text);
+		free(text);
+	}
+	if (texts.n == 0) {
+		freestrs(&texts);
+		return xstrdup("");
+	}
+	joined = joinstrs(&texts, "\n");
+	freestrs(&texts);
+	esc = printfescape(joined);
+	free(joined);
+	out = escapeninja(esc, 0);
+	free(esc);
+	return out;
+}
+
+/* make names a recipe line that failed, by its place and its target, and stops. a line with a dash is
+ * ignored: it is named and the chain goes on. the command names the line itself, since ninja's report of
+ * a failed command is dropped by shinmake and only its status is kept. */
+static char *
+failreport(const char *where, const char *target, int ignore)
+{
+	char *prog, *qwhere, *qtarget, *a, *b, *c, *out;
+
+	prog = shellquote(shinprogname());
+	qwhere = shellquote(where);
+	qtarget = shellquote(target);
+	a = cat3(" || { st=$?; printf '", ignore ? "%s: [%s: %s] Error %s (ignored)\\n" : "%s: *** [%s: %s] Error %s\\n", "' ");
+	b = cat3(a, prog, " ");
+	c = cat3(b, qwhere, " ");
+	free(a);
+	free(b);
+	free(prog);
+	free(qwhere);
+	a = cat3(c, qtarget, " \"$st\" >&2; ");
+	free(c);
+	free(qtarget);
+	out = cat3(a, ignore ? "}" : "exit \"$st\"; }", "");
+	free(a);
 	return out;
 }
 
@@ -262,9 +354,10 @@ joinrecipes(const struct Graph *graph, const struct Target *t)
 		} else {
 			char *normalized = normalizebody(raw);
 
-			/* an ignored line gets its own shell: an exit, a comment or a trailing separator
-			 * in it would otherwise reach the group around it */
-			if (wrap || t->recipes.v[i].ignore) {
+			/* a line with a dash, or with a place to report its failure, gets its own shell: an exit, a
+			 * comment or a trailing separator in it would otherwise reach the chain around it, and the
+			 * report is joined after the line with a ||, which a comment would swallow */
+			if (wrap || t->recipes.v[i].ignore || t->recipes.v[i].where) {
 				char *quoted = shellquote(normalized);
 
 				body = cat3(spec, " ", quoted);
@@ -274,12 +367,32 @@ joinrecipes(const struct Graph *graph, const struct Target *t)
 				body = normalized;
 			}
 		}
-		if (t->recipes.v[i].ignore) {
-			/* the status is dropped inside the group, so a failure of an earlier line still ends the chain */
-			char *kept = cat3("{ ", body, " || true; }");
+		if (t->recipes.v[i].where) {
+			char *rep = failreport(t->recipes.v[i].where, t->name, t->recipes.v[i].ignore);
+			char *kept;
 
+			/* an ignored line is a group of its own: its failure is named and does not end the chain */
+			if (t->recipes.v[i].ignore) {
+				char *inner = cat3("{ ", body, rep);
+
+				kept = cat3(inner, "; }", "");
+				free(inner);
+			} else {
+				kept = cat3(body, rep, "");
+			}
+			free(rep);
 			free(body);
 			body = kept;
+		}
+		if (isecho(graph, t, t->recipes.v[i].silent)) {
+			char *text = trimright(raw);
+			char *echo = echoprefix(text);
+			char *both = cat3(echo, body, "");
+
+			free(text);
+			free(echo);
+			free(body);
+			body = both;
 		}
 		bodies.v = xrealloc(bodies.v, (bodies.n + 1) * sizeof(bodies.v[0]));
 		bodies.v[bodies.n++] = body;
@@ -298,14 +411,18 @@ static char *
 joinscript(const struct Graph *graph, const struct Target *t)
 {
 	size_t i;
-	struct StrList lines;
+	struct StrList lines, texts;
 	char *joined, *script;
 
 	memset(&lines, 0, sizeof(lines));
+	memset(&texts, 0, sizeof(texts));
 	for (i = 0; i < t->recipes.n; i++) {
 		const struct Recipe *r = &t->recipes.v[i];
 		char *text = trimright(r->body);
 		char *line = text;
+
+		if (text[0])
+			addstr(&texts, text);
 
 		/* the prefixes of a later line are script, they were only read off so the expansion would not */
 		if (i > 0 && r->prefix && r->prefix[0]) {
@@ -320,11 +437,34 @@ joinscript(const struct Graph *graph, const struct Target *t)
 	freestrs(&lines);
 	script = shellscript(graph, joined);
 	free(joined);
-	/* only the dash of the first line counts for the whole script, as the reference make has it: ninja
-	 * has no per-edge ignore, so the status of the script is discarded here */
-	if (t->recipes.n > 0 && t->recipes.v[0].ignore) {
-		char *kept = cat3(script, " || true", "");
+	/* the script is echoed as its lines are written, before the shell runs it, and only the first line's
+	 * @ counts for all of them, as with the lines of a script that make runs in one shell */
+	if (texts.n > 0 && isecho(graph, t, t->recipes.v[0].silent)) {
+		char *block = joinstrs(&texts, "\n");
+		char *echo = echoprefix(block);
+		char *both = cat3(echo, script, "");
 
+		free(block);
+		free(echo);
+		free(script);
+		script = both;
+	}
+	freestrs(&texts);
+	/* only the first line counts for the whole script, as make has it: the script is named by the place of
+	 * that line, and a dash on it ignores the failure of the script */
+	if (t->recipes.n > 0 && t->recipes.v[0].where) {
+		char *rep = failreport(t->recipes.v[0].where, t->name, t->recipes.v[0].ignore);
+		char *kept;
+
+		if (t->recipes.v[0].ignore) {
+			char *inner = cat3("{ ", script, rep);
+
+			kept = cat3(inner, "; }", "");
+			free(inner);
+		} else {
+			kept = cat3(script, rep, "");
+		}
+		free(rep);
 		free(script);
 		script = kept;
 	}
@@ -613,13 +753,13 @@ genninjafile(const struct Graph *graph, const char *path, const char *prefix, in
 				}
 			}
 			fprintf(fp, "\n");
-			/* a target name can hold a $, which ninja reads as a variable */
-			escaped = escapeninja(graph->v[i].name, 0);
-			if (prefix && prefix[0])
-				fprintf(fp, "  description = [%s] build %s\n\n", prefix, escaped);
-			else
-				fprintf(fp, "  description = build %s\n\n", escaped);
-			free(escaped);
+			/* what make -n prints for the edge, see describe */
+			{
+				char *desc = describe(&graph->v[i]);
+
+				fprintf(fp, "  description = %s\n\n", desc);
+				free(desc);
+			}
 		} else if (graph->v[i].defined || graph->v[i].phony || graph->v[i].prereqs.n > 0 ||
 		           graph->v[i].impprereqs.n > 0 || graph->v[i].order_only.n > 0) {
 			escaped = escapeninja(graph->v[i].name, 1);

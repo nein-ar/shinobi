@@ -53,6 +53,12 @@ set_progname(const char *name)
 	progname = name;
 }
 
+const char *
+shinprogname(void)
+{
+	return progname;
+}
+
 void *
 xmalloc(size_t n)
 {
@@ -689,6 +695,7 @@ addrecipes(struct RecipeList *dest, const struct RecipeList *src)
 	for (i = 0; i < src->n; i++) {
 		dest->v[dest->n].body = xstrdup(src->v[i].body);
 		dest->v[dest->n].prefix = src->v[i].prefix ? xstrdup(src->v[i].prefix) : 0;
+		dest->v[dest->n].where = src->v[i].where ? xstrdup(src->v[i].where) : 0;
 		dest->v[dest->n].silent = src->v[i].silent;
 		dest->v[dest->n].ignore = src->v[i].ignore;
 		dest->v[dest->n].recursive = src->v[i].recursive;
@@ -1094,6 +1101,7 @@ freerecipes(struct RecipeList *list)
 	for (i = 0; i < list->n; i++) {
 		free(list->v[i].body);
 		free(list->v[i].prefix);
+		free(list->v[i].where);
 	}
 	for (i = 0; i < list->n; i++)
 		freesubmake(&list->v[i].sm);
