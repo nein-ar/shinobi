@@ -125,6 +125,8 @@ void envdelta(struct Env *delta, struct Env *global, const struct Env *full);
 void envmerge(struct Env *dst, const struct Env *global, const struct Env *delta);
 const struct Env *graphtargetenv(const struct Graph *graph, const struct Target *t, struct Env *buf);
 void evalassign(struct EvalCtx *ctx, const struct AssignNode *in);
+int makeflagsset(struct Env *env, const char *letters);
+void dropbuiltinvars(struct Env *env);
 
 char *fnwildcard(const char *patterns);
 char *fnshell(const char *cmd);

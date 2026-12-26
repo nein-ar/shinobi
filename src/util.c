@@ -385,6 +385,42 @@ loadmakefile(const char *path, char **path_out, char **src_out)
 	return 0;
 }
 
+/* whether the MAKEFLAGS value holds one of the letters. its words are option letters, a bare first
+ * word being the letters too; a long option or a variable assignment is not, and an option that
+ * takes an argument ends the letters of its word. */
+int
+makeflagsset(struct Env *env, const char *letters)
+{
+	struct Var *v;
+	const char *s, *w;
+	size_t n, k;
+	int first, found;
+
+	v = findvar(env, "MAKEFLAGS");
+	if (!v || !v->val)
+		return 0;
+	found = 0;
+	first = 1;
+	for (s = v->val; ; s += n) {
+		s += strspn(s, " \t");
+		if (!*s)
+			break;
+		n = strcspn(s, " \t");
+		w = s;
+		/* a long option, and a variable assignment as the command line gives it, carry no letters */
+		if (!(w[0] == '-' && w[1] == '-') && !memchr(w, '=', n) && (w[0] == '-' || first)) {
+			for (k = w[0] == '-' ? 1 : 0; k < n; k++) {
+				if (strchr(letters, w[k]))
+					found = 1;
+				if (strchr("CfIjlWoOE", w[k]))
+					break;
+			}
+		}
+		first = 0;
+	}
+	return found;
+}
+
 char *
 appendassigns(char *src, const struct StrList *assigns)
 {

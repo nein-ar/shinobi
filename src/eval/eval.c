@@ -115,8 +115,19 @@ assignexported(const struct EvalCtx *ctx, const struct AssignNode *in)
 	return ctx->export_all;
 }
 
+static void assignvar(struct EvalCtx *ctx, const struct AssignNode *in);
+
+/* a MAKEFLAGS that holds R drops the builtin variables from its assignment on, as make does. */
 void
 evalassign(struct EvalCtx *ctx, const struct AssignNode *in)
+{
+	assignvar(ctx, in);
+	if (strcmp(in->lhs, "MAKEFLAGS") == 0 && makeflagsset(ctx->env, "R"))
+		dropbuiltinvars(ctx->env);
+}
+
+static void
+assignvar(struct EvalCtx *ctx, const struct AssignNode *in)
 {
 	struct Env *env;
 	struct Var *v;

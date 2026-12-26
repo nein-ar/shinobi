@@ -13,6 +13,34 @@ struct DefaultVar {
 	const char *val;
 };
 
+/* the variables make itself defines, which -R keeps: MAKE, SHELL and .SHELLFLAGS. */
+static const char *const keptbyr[] = {"MAKE", "SHELL", ".SHELLFLAGS", 0};
+
+/* -R in the MAKEFLAGS a makefile sets drops the builtin variables from that point on, as make does. */
+void
+dropbuiltinvars(struct Env *env)
+{
+	struct StrList names;
+	size_t i, k, j;
+	int kept;
+
+	memset(&names, 0, sizeof(names));
+	for (i = 0; i < env->n; i++) {
+		if (env->v[i].origin != ORIGIN_DEFAULT)
+			continue;
+		kept = 0;
+		for (j = 0; keptbyr[j]; j++) {
+			if (strcmp(env->v[i].name, keptbyr[j]) == 0)
+				kept = 1;
+		}
+		if (!kept)
+			addstr(&names, env->v[i].name);
+	}
+	for (k = 0; k < names.n; k++)
+		envdelvar(env, names.v[k]);
+	freestrs(&names);
+}
+
 static void
 seeddefaults(struct Env *env, const struct DefaultVar *vars)
 {
@@ -279,6 +307,8 @@ seedenv(struct Env *env, int isposix, int envoverride, int nobuiltinvars, enum S
 		 * a tool prefixed one is kept so a bsd make can add a similar one */
 		{"MAKE_VERSION", SHIN_MAKE_VERSION},
 		{"RM", "rm -f"},
+		{"TEX", "tex"},
+		{"TEXI2DVI", "texi2dvi"},
 		{0, 0},
 	};
 
